@@ -1,0 +1,3 @@
+changes required:
+1. crates/shell_interface/src/panic_boundary.rs:63 breaks the brief’s panic containment goal. If the caught payload’s destructor panics and one of its field destructors also panics during cleanup, Rust aborts before `catch_unwind` can return. A subprocess calling `PanicBoundary::run` reproduced SIGABRT. Keep arbitrary payload destructors out of boundary recovery and cover this abort case with a subprocess regression test.
+2. crates/shell_interface/tests/panic_boundary.rs:81 misses acceptance test 2’s requirement for an error event. A WARN event with `ERROR dock layout failed` in its message passes the current assertion. Check the event level and require both details on that same event.

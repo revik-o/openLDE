@@ -1,0 +1,3 @@
+changes required:
+1. crates/shell_interface/src/panic_boundary.rs:35 breaks the brief’s panic containment goal. The caught payload is dropped after `catch_unwind` has returned. A widget using `panic_any` with a payload whose destructor panics makes `run` unwind instead of returning `Reset`. Contain payload disposal and cover this case with a regression test.
+2. crates/shell_interface/tests/panic_boundary.rs:59 misses acceptance test 2’s requirement that one error event contain the widget name and panic message. The independent substring checks pass if those details appear on separate log entries. Assert that the same error event contains both values.
