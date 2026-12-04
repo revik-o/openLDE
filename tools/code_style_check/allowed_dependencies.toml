@@ -32,3 +32,9 @@ openlde_session = [
 ]
 openlde_portal_backend = ["openlde_theme", "openlde_configuration"]
 openlde_end_to_end_testing = ["openlde_configuration"]
+
+[allowed_for_tests]
+openlde_compositor = ["openlde_end_to_end_testing"]
+openlde_shell_interface = ["openlde_end_to_end_testing"]
+openlde_session = ["openlde_end_to_end_testing"]
+openlde_portal_backend = ["openlde_end_to_end_testing"]

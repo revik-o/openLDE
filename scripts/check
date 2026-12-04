@@ -26,6 +26,7 @@ run_stage style cargo run --quiet --locked -p code_style_check
 run_stage clippy cargo clippy --workspace --all-targets --locked -- -D warnings
 run_stage tests cargo test --workspace --locked --quiet
 run_stage guards scripts/test_guards
+run_stage roadmap scripts/check_roadmap
 run_stage adapters scripts/sync_agent_adapters --check
 run_stage duplicates scripts/check_duplicates
 run_stage licences .tools/venv/bin/reuse lint

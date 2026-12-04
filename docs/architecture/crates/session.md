@@ -11,7 +11,7 @@ The `openlde` binary. Starts the process, builds the calloop event loop, the ser
 
 ## Boundaries
 
-- May depend on: `openlde_compositor`, `openlde_window_management`, `openlde_input`, `openlde_shell_interface`, `openlde_application_launch`, `openlde_system_services`, `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
+- May depend on: `openlde_compositor`, `openlde_window_management`, `openlde_input`, `openlde_shell_interface`, `openlde_application_launch`, `openlde_system_services`, `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
 - Built in: M1 (startup and backends), M8 (crash-loop guard, safe mode).
 
 ## Public interface

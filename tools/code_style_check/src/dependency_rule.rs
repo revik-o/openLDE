@@ -25,15 +25,30 @@ struct Package {
     dependencies: Vec<Dependency>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Builder)]
 struct Dependency {
     name: String,
     path: Option<String>,
+    kind: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct AllowedDependencies {
     allowed: BTreeMap<String, BTreeSet<String>>,
+    #[serde(default)]
+    allowed_for_tests: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl AllowedDependencies {
+    fn permits(&self, package: &str, dependency: &Dependency) -> bool {
+        let listed = |table: &BTreeMap<String, BTreeSet<String>>| {
+            table
+                .get(package)
+                .is_some_and(|names| names.contains(&dependency.name))
+        };
+        let only_for_tests = dependency.kind.as_deref() == Some("dev");
+        listed(&self.allowed) || (only_for_tests && listed(&self.allowed_for_tests))
+    }
 }
 
 pub fn check_dependencies(root: &Path) -> Result<Vec<Violation>, String> {
@@ -81,7 +96,7 @@ fn package_violations(
 ) -> Vec<Violation> {
     let manifest = Path::new(&package.manifest_path);
     let manifest = manifest.strip_prefix(root).unwrap_or(manifest);
-    let Some(permitted) = allowed.allowed.get(&package.name) else {
+    if !allowed.allowed.contains_key(&package.name) {
         return vec![Violation::at_file_start(
             manifest,
             RULE,
@@ -90,11 +105,13 @@ fn package_violations(
                 package.name
             ),
         )];
-    };
+    }
     package
         .dependencies
         .iter()
-        .filter(|dependency| dependency.path.is_some() && !permitted.contains(&dependency.name))
+        .filter(|dependency| {
+            dependency.path.is_some() && !allowed.permits(&package.name, dependency)
+        })
         .map(|dependency| {
             Violation::at_file_start(
                 manifest,

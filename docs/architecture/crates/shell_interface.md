@@ -11,7 +11,7 @@ The shell UI painted into pixel buffers: dock, start menu, popups, splash screen
 
 ## Boundaries
 
-- May depend on: `openlde_theme`, `openlde_configuration`, `openlde_window_management`, `openlde_application_launch`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
+- May depend on: `openlde_theme`, `openlde_configuration`, `openlde_window_management`, `openlde_application_launch`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
 - Built in: M2 (dock, start menu, UI spike), M4 (splash), M5 (system popups), M6 (lock screen).
 
 ## Public interface

@@ -1,7 +1,7 @@
 Task: M0 Foundation (kickoff session, interactive lead)
 Branch: milestone/m0-foundation
-Step: 6 of 8, roadmap: split milestones 1 to 8 into docs/roadmap/tasks.json
-Last green commit: ce207fc
-Next action: write docs/roadmap/tasks.json with every M1 to M8 task, then briefs for the first M1 tasks
+Step: 7 of 8, state: questions for the human, the M0 checklist, the journal
+Last green commit: 089046e
+Next action: write docs/state/QUESTIONS.md entries and docs/testing/manual/M0-checklist.md, append the journal, then create docs/state/STOP
 Blockers: none
-Updated: 2026-12-04 20:38 UTC by lead (claude-opus-5-5, interactive)
+Updated: 2026-12-04 20:54 UTC by lead (claude-opus-5-5, interactive)

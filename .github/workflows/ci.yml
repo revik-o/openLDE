@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "milestone/**", "task/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages for Smithay and the services
+        run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          pkg-config clang python3-venv libwayland-dev libinput-dev libgbm-dev libdrm-dev
+          libseat-dev libxkbcommon-dev libudev-dev libegl-dev libgles-dev libpixman-1-dev
+          libpipewire-0.3-dev libdbus-1-dev libfontconfig-dev
+      - name: Rust toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@v2
+      - name: scripts/check
+        run: scripts/check
+      - name: Check logs
+        if: failure()
+        run: tail -n 60 target/check/*.log
+
+  advisories:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories

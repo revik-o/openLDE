@@ -23,6 +23,8 @@ COPYING_PROGRAMS = {"cp", "install", "rsync"}
 HISTORY_REWRITING_GIT = {"rebase", "filter-branch", "filter-repo", "replace"}
 SAFE_DELETE_ROOTS = (REPOSITORY, Path("/tmp"))
 REDIRECT_OPERATORS = {">", ">>", ">|", "&>", "&>>"}
+HEREDOC_START = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+SHELL_PROGRAMS = {"bash", "sh", "zsh", "dash"}
 
 
 def main():
@@ -77,7 +79,7 @@ def handle_session_start(vendor, event):
         "## Last scripts/check result\n" + (read_repository_text("target/check/last_result") or "not run in this checkout yet"),
     ]
     steering = read_repository_text("docs/state/STEER.md")
-    if steering.count("\n") > 2:
+    if len([paragraph for paragraph in steering.split("\n\n") if paragraph.strip()]) > 2:
         sections.append("docs/state/STEER.md contains directions from the human for the lead.")
     if (REPOSITORY / "docs/state/STOP").exists():
         sections.append("docs/state/STOP exists: finish the current step, close the session and start no new task.")
@@ -235,8 +237,25 @@ def changed_directory(tokens, working_directory):
     return str((Path(working_directory) / target).resolve())
 
 
+def feeds_shell(line):
+    return any(Path(token).name in SHELL_PROGRAMS for token in tokens_of(line.split("<<")[0]))
+
+
+def without_heredoc_bodies(command):
+    kept, delimiter = [], None
+    for line in command.split("\n"):
+        if delimiter is not None:
+            delimiter = None if line.strip() == delimiter else delimiter
+            continue
+        kept.append(line)
+        match = HEREDOC_START.search(line)
+        if match and not feeds_shell(line):
+            delimiter = match.group(2)
+    return "\n".join(kept)
+
+
 def shell_denial(command, working_directory):
-    for segment in split_segments(command):
+    for segment in split_segments(without_heredoc_bodies(command)):
         tokens = tokens_of(segment)
         working_directory = changed_directory(tokens, working_directory)
         reason = (

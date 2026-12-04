@@ -9,7 +9,7 @@ The second binary, `xdg-desktop-portal-openlde`, which `xdg-desktop-portal` call
 
 ## Boundaries
 
-- May depend on: `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
+- May depend on: `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
 - Built in: M2 (settings portal for dark mode), M6 (screenshots and screen sharing).
 
 ## Public interface

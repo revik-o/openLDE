@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+import json
+import re
+import sys
+from pathlib import Path
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+DEFAULT_TASKS_FILE = REPOSITORY / "docs/roadmap/tasks.json"
+BRIEFS = REPOSITORY / "docs/roadmap/briefs"
+TASK_FIELDS = (
+    "id", "title", "milestone", "crate", "type", "tier", "dependencies",
+    "acceptance_tests", "files", "manual_check", "status", "routing",
+)
+MILESTONE_FIELDS = ("id", "title", "goal", "human_check", "exit_criteria", "status")
+TASK_STATUSES = {"todo", "in_progress", "review", "done", "blocked"}
+MILESTONE_STATUSES = {"planned", "in_progress", "awaiting_human", "done"}
+TASK_TYPES = {
+    "feature", "test_infrastructure", "spike", "research", "refactor", "housekeeping",
+    "documentation", "packaging", "quality", "bug", "gate",
+}
+TIERS = {"small", "mid", "big"}
+NON_CRATE_AREAS = {"workspace", "harness", "documentation", "scenarios", "packaging"}
+STARTED_STATUSES = {"in_progress", "review", "done"}
+
+
+def known_areas():
+    crates = {path.name for path in (REPOSITORY / "crates").iterdir() if path.is_dir()}
+    return crates | NON_CRATE_AREAS | {"code_style_check"}
+
+
+def milestone_problems(milestones):
+    problems = []
+    for milestone in milestones:
+        missing = [field for field in MILESTONE_FIELDS if field not in milestone]
+        problems += [f"milestone {milestone.get('id', '?')}: missing {field}" for field in missing]
+        if milestone.get("status") not in MILESTONE_STATUSES:
+            problems.append(f"milestone {milestone.get('id', '?')}: unknown status {milestone.get('status')!r}")
+    return problems
+
+
+def field_problems(task, milestone_order, areas):
+    name = task.get("id", "?")
+    problems = [f"{name}: missing {field}" for field in TASK_FIELDS if field not in task]
+    checks = [
+        (re.fullmatch(r"T-\d{4}", str(task.get("id", ""))), f"id must look like T-0123, not {task.get('id')!r}"),
+        (task.get("milestone") in milestone_order, f"unknown milestone {task.get('milestone')!r}"),
+        (task.get("status") in TASK_STATUSES, f"unknown status {task.get('status')!r}"),
+        (task.get("type") in TASK_TYPES, f"unknown type {task.get('type')!r}"),
+        (task.get("tier") in TIERS, f"unknown tier {task.get('tier')!r}"),
+        (task.get("crate") in areas, f"unknown crate or area {task.get('crate')!r}"),
+        (isinstance(task.get("acceptance_tests"), list) and task.get("acceptance_tests"), "needs acceptance tests"),
+        (isinstance(task.get("files"), list) and task.get("files"), "needs files"),
+        (isinstance(task.get("routing"), dict), "routing must be an object"),
+    ]
+    return problems + [f"{name}: {message}" for passed, message in checks if not passed]
+
+
+def dependency_problems(task, tasks_by_id, milestone_order):
+    name = task.get("id", "?")
+    problems = []
+    for dependency in task.get("dependencies", []):
+        other = tasks_by_id.get(dependency)
+        if other is None:
+            problems.append(f"{name}: unknown dependency {dependency}")
+        elif milestone_order.get(other.get("milestone"), 0) > milestone_order.get(task.get("milestone"), 0):
+            problems.append(f"{name}: depends on {dependency} from a later milestone")
+        elif task.get("status") == "done" and other.get("status") != "done":
+            problems.append(f"{name}: done while dependency {dependency} is not")
+    if task.get("status") in STARTED_STATUSES and not (BRIEFS / f"{name}.md").is_file():
+        problems.append(f"{name}: status {task.get('status')} needs docs/roadmap/briefs/{name}.md")
+    return problems
+
+
+def cycle_problems(tasks_by_id):
+    state = {}
+    problems = []
+
+    def visit(task_id, trail):
+        if state.get(task_id) == "done":
+            return
+        if state.get(task_id) == "visiting":
+            problems.append("dependency cycle: " + " -> ".join(trail + [task_id]))
+            return
+        state[task_id] = "visiting"
+        for dependency in tasks_by_id.get(task_id, {}).get("dependencies", []):
+            visit(dependency, trail + [task_id])
+        state[task_id] = "done"
+
+    for task_id in tasks_by_id:
+        visit(task_id, [])
+    return problems
+
+
+def roadmap_problems(roadmap):
+    milestones = roadmap.get("milestones", [])
+    tasks = roadmap.get("tasks", [])
+    milestone_order = {milestone.get("id"): index for index, milestone in enumerate(milestones)}
+    identifiers = [task.get("id") for task in tasks]
+    duplicates = sorted({identifier for identifier in identifiers if identifiers.count(identifier) > 1})
+    tasks_by_id = {task.get("id"): task for task in tasks}
+    areas = known_areas()
+    problems = milestone_problems(milestones) + [f"duplicate id {identifier}" for identifier in duplicates]
+    for task in tasks:
+        problems += field_problems(task, milestone_order, areas)
+        problems += dependency_problems(task, tasks_by_id, milestone_order)
+    return problems + cycle_problems(tasks_by_id)
+
+
+def main():
+    tasks_file = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_TASKS_FILE
+    try:
+        roadmap = json.loads(tasks_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        print(f"roadmap: cannot read {tasks_file}: {error}")
+        return 1
+    problems = roadmap_problems(roadmap)
+    for problem in problems:
+        print(f"roadmap: {problem}")
+    tasks = roadmap.get("tasks", [])
+    counts = {status: sum(task.get("status") == status for task in tasks) for status in sorted(TASK_STATUSES)}
+    print(f"roadmap: {len(tasks)} tasks, " + ", ".join(f"{count} {status}" for status, count in counts.items()))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

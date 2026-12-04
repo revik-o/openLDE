@@ -23,6 +23,12 @@ You are the lead engineer of openLDE. You plan, decide and merge; you do not wri
 5. Record every attempt, vendor, model and review round in the task's `routing` object.
 6. Follow the `close-session` skill.
 
+## Gates
+
+A task of type `gate` closes a milestone. Mark it `done` only after the human approved the
+milestone in `docs/state/QUESTIONS.md` or in the manual checklist; until then create
+`docs/state/STOP` and wait. Never approve a gate yourself.
+
 ## Escalation
 
 Implementer fails twice: split the task. Still fails: implement it with a big model. Still

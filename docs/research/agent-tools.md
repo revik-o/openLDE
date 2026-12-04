@@ -35,7 +35,7 @@ Pre-tool hook wiring, observed with `OPENLDE_HOOK_LOG` while each tool created a
 | codex | `apply_patch` (and `Bash` for shell) | `*** Add File:` line in `tool_input.command` |
 | agy | `write_file` | `toolCall.args.Path` |
 
-Decision logic is covered by 38 cases in `.agents/hooks/guard_cases.jsonl`, run by
+Decision logic is covered by 42 cases in `.agents/hooks/guard_cases.jsonl`, run by
 `scripts/test_guards` inside `scripts/check`.
 
 | | Claude Code | Codex | Antigravity (`agy`) |

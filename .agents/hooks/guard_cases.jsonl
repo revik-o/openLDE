@@ -36,3 +36,7 @@
 {"expect": "allow", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "cd REPOSITORY/docs && cat > README.md <<'EOF'\nx\nEOF"}, "cwd": "REPOSITORY/app-refs"}}
 {"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "cd REPOSITORY/app-refs && echo x > notes.txt"}, "cwd": "REPOSITORY"}}
 {"expect": "allow", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "python3 -c 'print(len(values) > 1)' 2>&1"}, "cwd": "REPOSITORY/app-refs"}}
+{"expect": "allow", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "cat > .github/workflows/ci.yml <<'EOF'\n      - run: sudo apt-get install pkg-config\nEOF\nscripts/check"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "bash <<'EOF'\nsudo rm -rf /opt/example\nEOF"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "cat > app-refs/notes.txt <<'EOF'\nhello\nEOF"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "cat <<'EOF' > README.md\nhello\nEOF\nrm -rf /opt/example"}, "cwd": "REPOSITORY"}}
