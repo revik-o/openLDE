@@ -833,6 +833,9 @@ dependencies = [
 [[package]]
 name = "openlde_configuration"
 version = "0.1.0"
+dependencies = [
+ "bon",
+]
 
 [[package]]
 name = "openlde_end_to_end_testing"

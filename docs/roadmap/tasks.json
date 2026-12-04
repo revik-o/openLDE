@@ -233,8 +233,24 @@
         "docs/architecture/crates/configuration.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "google",
+          "model": "gemini-4-neon-high",
+          "attempts": 1
+        },
+        "implementer_small": {
+          "vendor": "openai",
+          "model": "gpt-6-luna",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "google",
+          "model": "gemini-4-carbon-high",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1004",
