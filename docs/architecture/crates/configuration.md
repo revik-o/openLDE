@@ -8,6 +8,12 @@ Configuration files, defaults, the command line and live reload.
 - Live reload: file changes become configuration events on the services runtime.
 - The command line shared by both binaries (`CommandLine`).
 
+## Command line flow
+
+`CommandLine` parses the arguments into `SessionOptions`, using `BackendChoice` for automatic, DRM, nested or headless selection. `--socket` supplies an optional Wayland socket name and `--safe-mode` sets the safe-mode flag. `--help` and `--version` are informational requests; malformed or unknown options produce a `CommandLineError` with usage text. Both the `openlde` and portal backend binaries use this shared parser.
+
+The command line is user-visible, but the binaries currently print “nothing to run yet” after successful parsing because session startup is still planned.
+
 ## Boundaries
 
 - May depend on: none. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.

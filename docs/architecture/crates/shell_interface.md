@@ -9,6 +9,10 @@ The shell UI painted into pixel buffers: dock, start menu, popups, splash screen
 - Layout and painting run inside `catch_unwind` panic boundaries: a panicking widget resets to its empty state.
 - Snapshot tests render every surface offscreen in light and dark.
 
+## Main types and data flow
+
+`PanicBoundary` wraps one widget operation. A successful operation returns `BoundaryOutcome::Completed`; a panic increments the reset count, logs the widget name and panic message, then returns `BoundaryOutcome::Reset`. Callers can use `unwrap_or_reset` to select a fallback view. This boundary contains shell UI work and does not access Smithay or compositor state.
+
 ## Boundaries
 
 - May depend on: `openlde_theme`, `openlde_configuration`, `openlde_window_management`, `openlde_application_launch`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.

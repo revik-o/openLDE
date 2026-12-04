@@ -12,6 +12,8 @@ Pure window management logic: floating windows, focus order, workspaces and the 
 
 `WindowList` is the one model of all windows, read by the compositor, the dock and the overview. The compositor chooses each `WindowIdentifier`; the list knows nothing about surfaces.
 
+`WindowRecord` carries the identifier, title, application identifier and `WindowState`. Events from the compositor update this model through `add`, `remove`, `raise` and `set_state`; consumers read records in bottom-to-top order or ask for the topmost record. Stacking order is kept separate from visibility and state policy.
+
 - The list holds each identifier at most once and keeps the records in stacking order, bottom first.
 - `add` puts a record on top. A record with an identifier already in the list replaces the old one.
 - `raise` moves a window to the top; `set_state` changes the state and leaves the order alone.

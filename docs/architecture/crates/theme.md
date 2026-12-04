@@ -9,6 +9,10 @@ Design tokens taken from the exports in `app-refs/`: colours, spacing, radii and
 - `Colour` stores four RGBA byte channels constructed from `[red, green, blue, alpha]` and exposes each channel as a `u8`.
 - `TitleBarTokens::for_scheme` provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `icon/default`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (40 px height, 24 px button diameter, 28 px button spacing, 12 px corner radius, per ADR-0020).
 
+## Main types and data flow
+
+`ColourScheme` selects light or dark values. `TitleBarTokens::for_scheme` returns the corresponding `Colour` values and geometry; callers pass those values to title-bar rendering. The tokens are compile-time constants, so runtime code does not read design exports.
+
 ## Boundaries
 
 - May depend on: none. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.

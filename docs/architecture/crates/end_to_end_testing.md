@@ -15,6 +15,10 @@ performs one registry roundtrip to collect the advertised interface names.
 pixels in little-endian byte order. Accordingly, `Colour` stores each pixel's bytes in
 blue, green, red, alpha order.
 
+## Main types and data flow
+
+`TestClient` connects to a Wayland socket and reads advertised global names after a registry roundtrip. `SharedMemoryBuffer` validates its dimensions, allocates a memfd, fills it with the selected `Colour`, and exposes pixel reads for assertions. Connection, registry, I/O and invalid-dimension failures are returned as `TestClientError`.
+
 ## Boundaries
 
 - May depend on: `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.

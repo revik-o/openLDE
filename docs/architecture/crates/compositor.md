@@ -1,6 +1,6 @@
 # Crate `compositor` (`openlde_compositor`)
 
-Smithay state, Wayland protocols, outputs and rendering. Everything that touches Smithay lives here.
+Owns Smithay state, Wayland protocols, outputs and rendering. Everything that touches Smithay lives here. The workspace pins Smithay to the ADR-0004 master revision and enables the M1 Wayland frontend, desktop, winit, EGL, GL and pixman features.
 
 ## Responsibilities
 
@@ -8,6 +8,10 @@ Smithay state, Wayland protocols, outputs and rendering. Everything that touches
 - Backends: DRM/KMS with libinput and libseat, and the nested winit backend for development.
 - Render list: client surfaces plus one texture layer per shell surface, with damage tracking and direct scanout.
 - Never blocks: slow work is sent to the services runtime and comes back as a channel message.
+
+## Main types and data flow
+
+No compositor types are public yet. Smithay-facing state stays inside this crate; the window management model uses `WindowIdentifier` and `WindowRecord` rather than Smithay types. The compositor receives client and backend events, updates the window model, builds render elements from client and shell surfaces, and submits frames to the selected backend. Work that may wait is handed to the services runtime and returned as a message.
 
 ## Boundaries
 
