@@ -536,7 +536,12 @@
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/configuration/src/",
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/Cargo.toml",
+        "docs/architecture/crates/configuration.md",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
       "status": "todo",
@@ -550,7 +555,8 @@
       "type": "feature",
       "tier": "mid",
       "dependencies": [
-        "T-1013"
+        "T-1013",
+        "T-1016"
       ],
       "acceptance_tests": [
         "crates/compositor/tests/pointer.rs::pointer_enter_reaches_surface_under_cursor",
@@ -559,7 +565,10 @@
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/Cargo.toml",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
       "status": "todo",
@@ -653,7 +662,10 @@
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/Cargo.toml",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
       "status": "todo",
@@ -980,7 +992,8 @@
       "type": "feature",
       "tier": "small",
       "dependencies": [
-        "T-1018"
+        "T-1018",
+        "T-1010"
       ],
       "acceptance_tests": [
         "crates/window_management/tests/transients.rs::dialog_is_centred_on_parent",
@@ -1060,7 +1073,10 @@
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/Cargo.toml",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
       "status": "todo",
@@ -1394,7 +1410,8 @@
       "files": [
         "crates/session/src/",
         "crates/session/Cargo.toml",
-        "docs/architecture/crates/session.md"
+        "docs/architecture/crates/session.md",
+        "Cargo.toml"
       ],
       "manual_check": null,
       "status": "todo",
