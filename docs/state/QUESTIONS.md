@@ -2,3 +2,143 @@
 
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
+
+## Q-0009 (2026-12-04): Push the milestone branch and merge it into main?
+
+M0 is on the local branch `milestone/m0-foundation`, one commit per green step on top of
+`Initial commit`; nothing is pushed. `origin` is `git@github.com:revik-o/openLDE.git`.
+
+- A: push the branch, open a pull request and merge it after your review (CI runs on it).
+- B: merge locally into `main` after your review, then push `main`.
+- C: keep everything local for now.
+
+Recommendation: A, so the CI workflow in `.github/workflows/ci.yml` runs once before the loop
+starts. From M1 on, the lead squashes each task into one commit on `main` (ADR-0015).
+
+Answer:
+
+## Q-0008 (2026-12-04): Export the Figma variables and icons into app-refs/?
+
+`app-refs/` holds 22 PNG canvases only. The colours in `docs/research/design-references.md`
+were sampled from pixels, so they are close but not exact, and alpha, blur and shadows are
+unknown.
+
+- A: add the colour, spacing, radius and text-style variables as JSON, and the custom icons
+  (start button, tray, popup glyphs) as SVG.
+- B: keep PNGs only; the theme tasks measure from pixels.
+
+Recommendation: A, before M2 starts (task T-2001 reads them). Agents never write to `app-refs/`.
+
+Answer:
+
+## Q-0007 (2026-12-04): Budget and usage caps per vendor
+
+The plan asks for a budget per vendor and milestone. Today `roles.toml` caps each Claude
+session through `max_budget_usd` (lead 40, implementer_big 30, implementer 15, reviewer 10,
+doc_writer 3 USD); every session also ends after 180 minutes, Codex and Antigravity sessions
+are otherwise bounded only by their own usage limits, and
+`run_role` moves to the next vendor when one reports a limit. `docs/state/sessions.log`
+records model, duration and, where reported, cost and tokens.
+
+- A: subscriptions only: no dollar cap, the lead reports usage weekly in the journal.
+- B: a monthly dollar cap per vendor that you name; the lead creates `docs/state/STOP` when the
+  ledger reaches it.
+- C: other limits you name.
+
+Recommendation: A for the first 20 M1 tasks, then B with caps set from the measured cost per
+task.
+
+Answer:
+
+## Q-0006 (2026-12-04): Confirm the model roster and Antigravity as the Google tool
+
+Two deviations from the plan, both verified on this machine (`docs/research/models.md`,
+`docs/research/agent-tools.md`):
+
+1. The big OpenAI model is `gpt-6.2-sol`: Codex lists `gpt-6.1-sol` as "previous generation"
+   (ADR-0010).
+2. Google models run through the Antigravity CLI (`agy`), which reads `AGENTS.md`,
+   `.agents/skills/` and `.agents/hooks.json` natively; Gemini CLI is not installed (ADR-0009).
+
+- A: confirm both.
+- B: keep `gpt-6.1-sol` and/or install Gemini CLI instead (the `.gemini/` adapter is ready).
+
+Recommendation: A.
+
+Answer:
+
+## Q-0005 (2026-12-04): Where should the unattended agent loop run?
+
+The plan recommends a machine or virtual machine just for the agents, without personal files or
+SSH keys, and a GitHub token limited to the two repositories. Milestone 0 ran on your own
+workstation under your account. The hooks block edits and deletes outside the repository, but
+agents can still read your home directory and use your SSH key for `git push`.
+
+- A: a dedicated virtual machine (KVM works here) with its own GitHub token.
+- B: a separate Linux user account on this machine with its own token.
+- C: keep running here as you.
+
+Recommendation: A or B before `scripts/agent_loop.sh` runs unattended; C is fine for
+interactive sessions you watch.
+
+Answer:
+
+## Q-0004 (2026-12-04): Licence for the design exports in app-refs/
+
+`REUSE.toml` marks `app-refs/**` as `LicenseRef-openLDE-design-references` with a placeholder
+text in `LICENSES/`. The canvases show third-party logos (Telegram, browsers, and others),
+which stay their owners' trademarks whatever licence you choose.
+
+- A: CC-BY-SA-4.0 for your own design work, with a note that third-party logos are excluded.
+- B: GPL-3.0-only like the code.
+- C: all rights reserved, used only to develop openLDE (keep the LicenseRef and write its text).
+
+Recommendation: A; it fits design assets better than GPL and lets others reuse the look with
+credit.
+
+Answer:
+
+## Q-0003 (2026-12-04): Install system packages for M1 and later
+
+Missing on this machine (`docs/research/machine-setup.md`), and agents may not use `sudo`:
+
+```sh
+sudo apt install libinput-dev libgbm-dev libdrm-dev libpam0g-dev mmdebstrap
+```
+
+- `libinput-dev`, `libgbm-dev`, `libdrm-dev`: Smithay's DRM/KMS and libinput backends
+  (T-1041, T-1042). Earlier M1 tasks (headless and nested) build without them.
+- `libpam0g-dev`: the lock screen's authentication (M6).
+- `mmdebstrap`: one candidate for building the virtual machine image without root; T-1057
+  researches the options and may ask for a different tool.
+
+Recommendation: install them now, so the loop is not blocked at T-1041.
+
+Answer:
+
+## Q-0002 (2026-12-04): Settings repository name
+
+M7 builds the settings app in its own repository. The plan calls it `linux-de-settings`; the
+project is now openLDE (ADR-0001).
+
+- A: `openLDE-settings`.
+- B: another name.
+
+Recommendation: A. Nothing is needed before M5 ends.
+
+Answer:
+
+## Q-0001 (2026-12-04): Approve milestone 0
+
+Milestone 0 is done: research notes, decision records, the agent organisation, the workspace
+with its checks and CI, and 297 tasks for M1 to M8. Please go through
+`docs/testing/manual/M0-checklist.md` (about one hour), then answer here.
+
+- A: approved; the lead marks T-0001 done, removes `docs/state/STOP` and the loop may start.
+- B: changes needed: list them; the lead turns them into tasks or decision records first.
+
+Recommendation: review the checklist, especially the task list (`docs/roadmap/tasks.json`)
+and the rules in `clippy.toml` and `tools/code_style_check/`, which agents cannot change later
+without you.
+
+Answer:
