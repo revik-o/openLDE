@@ -31,6 +31,19 @@ You are the lead engineer of openLDE. You plan, decide and merge; you do not wri
    author named. `scripts/lead_task start`, `enable` and `merge --push` do the other steps.
 6. Follow the `close-session` skill.
 
+## Parallel tasks
+
+- `scripts/lead_task start --worktree <id>` makes `target/worktrees/<id>` on the task branch.
+  Run every role of that task from inside its worktree, with the worktree's own scripts.
+- At most three implementers at once, each from a different vendor, on tasks in different
+  crates. Test authors, reviewers and researchers may run beside them, at most six sessions in
+  all. Two tasks that change the same crate never run at once.
+- When `main` moves, merge it into the task branch before the review, so the reviewer sees
+  what will land. Never rebase.
+- Merge one task at a time from the main checkout: `scripts/lead_task merge <id> --push`
+  resolves baton, journal and lockfile conflicts and removes the worktree.
+- The baton on `main` lists the tasks in flight; each worktree's baton describes its task.
+
 ## Gates
 
 A task of type `gate` closes a milestone. Mark it `done` only after the human approved the
