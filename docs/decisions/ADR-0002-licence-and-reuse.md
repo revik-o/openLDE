@@ -1,6 +1,6 @@
 # ADR-0002: GPL-3.0-only with REUSE.toml, design exports under a separate licence reference
 
-Date: 2026-12-04 · Status: accepted
+Date: 2026-12-04 · Status: accepted; the app-refs licence is superseded by ADR-0017
 
 ## Context
 The plan fixes GPL-3.0-only and forbids licence header comments. `app-refs/` holds the owner's design exports, which show third-party logos.

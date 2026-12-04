@@ -18,3 +18,5 @@
 | [ADR-0014](ADR-0014-background-role-runs.md) | Roles run in the background and the lead waits in short steps |
 | [ADR-0015](ADR-0015-milestone-branch.md) | Milestone 0 is reviewed on a branch before it reaches main |
 | [ADR-0016](ADR-0016-crate-boundaries.md) | Crate dependency graph |
+| [ADR-0017](ADR-0017-design-exports-licence.md) | Design exports are CC-BY-SA-4.0 |
+| [ADR-0018](ADR-0018-agents-on-the-workstation.md) | The agent loop runs on the human's workstation |

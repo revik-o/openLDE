@@ -9,7 +9,7 @@
       "exit_criteria": [
         "the human approved the setup and the task list"
       ],
-      "status": "awaiting_human"
+      "status": "done"
     },
     {
       "id": "M1",
@@ -23,7 +23,7 @@
         "the human's checklist passed",
         "crate pages, the changelog and the user guide are current"
       ],
-      "status": "planned"
+      "status": "in_progress"
     },
     {
       "id": "M2",
@@ -98,7 +98,7 @@
     {
       "id": "M7",
       "title": "Settings app",
-      "goal": "The settings app in its own repository over the versioned D-Bus API; starts after M5, in parallel with M6. Tasks here cover the API side and the new repository",
+      "goal": "The settings app in its own repository, openLDE-settings over the versioned D-Bus API; starts after M5, in parallel with M6. Tasks here cover the API side and the new repository",
       "human_check": "Walk through every settings page, 1 hour",
       "exit_criteria": [
         "every task of the milestone is done",
@@ -142,8 +142,14 @@
         "docs/roadmap/tasks.json"
       ],
       "manual_check": "Review the setup and the task list, 1 hour",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "lead": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1001",
@@ -647,8 +653,8 @@
         "T-0001"
       ],
       "acceptance_tests": [
-        "crates/theme/tests/decoration_tokens.rs::title_bar_height_matches_design",
-        "crates/theme/tests/decoration_tokens.rs::dark_and_light_title_bars_differ"
+        "crates/theme/tests/decoration_tokens.rs::title_bar_colours_equal_the_surface_titlebar_variables",
+        "crates/theme/tests/decoration_tokens.rs::title_bar_height_matches_the_telegram_window_svg"
       ],
       "files": [
         "crates/theme/src/",
@@ -1794,13 +1800,13 @@
         "T-1070"
       ],
       "acceptance_tests": [
-        "crates/theme/tests/colours.rs::light_dock_background_matches_design",
-        "crates/theme/tests/colours.rs::dark_popup_background_matches_design",
-        "crates/theme/tests/colours.rs::every_light_token_has_a_dark_counterpart"
+        "crates/theme/tests/colours.rs::every_colour_variable_in_the_design_json_has_an_equal_token",
+        "crates/theme/tests/colours.rs::every_light_token_has_a_dark_counterpart",
+        "crates/theme/tests/colours.rs::translucent_tokens_keep_their_alpha"
       ],
       "files": [
-        "crates/theme/src/",
         "crates/theme/Cargo.toml",
+        "crates/theme/src/",
         "docs/architecture/crates/theme.md"
       ],
       "manual_check": null,
@@ -1818,12 +1824,12 @@
         "T-1070"
       ],
       "acceptance_tests": [
-        "crates/theme/tests/metrics.rs::dock_height_matches_design",
-        "crates/theme/tests/metrics.rs::start_menu_corner_radius_matches_design"
+        "crates/theme/tests/metrics.rs::every_variable_in_metrics_json_has_an_equal_token",
+        "crates/theme/tests/metrics.rs::dock_height_matches_the_dock_panel_svg"
       ],
       "files": [
-        "crates/theme/src/",
         "crates/theme/Cargo.toml",
+        "crates/theme/src/",
         "docs/architecture/crates/theme.md"
       ],
       "manual_check": null,
@@ -1841,11 +1847,11 @@
         "T-1070"
       ],
       "acceptance_tests": [
-        "crates/theme/tests/typography.rs::text_styles_cover_title_body_and_caption"
+        "crates/theme/tests/typography.rs::text_styles_match_the_ui_kit_components_svg"
       ],
       "files": [
-        "crates/theme/src/",
         "crates/theme/Cargo.toml",
+        "crates/theme/src/",
         "docs/architecture/crates/theme.md"
       ],
       "manual_check": null,
@@ -6206,7 +6212,7 @@
     },
     {
       "id": "T-7001",
-      "title": "Create the settings repository with the same agent folder and rules",
+      "title": "Create the openLDE-settings repository with the same agent folder and rules",
       "milestone": "M7",
       "crate": "harness",
       "type": "housekeeping",

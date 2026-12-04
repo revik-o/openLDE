@@ -7,9 +7,11 @@ What do the exports in `app-refs/` show, which milestone needs each, and what va
 measured from them before the theme crate exists?
 
 ## Answer
-22 PNG canvases, 11 states in light and dark, about 2018 by 1267 pixels each. There are no
-variable JSON files or SVG icons yet, so tokens must be measured from pixels; exporting the
-Figma variables as JSON would make the theme crate exact (question in QUESTIONS.md).
+22 PNG canvases, 11 states in light and dark, about 2018 by 1267 pixels each. Since
+2026-12-04 the human also exported the Figma variables (`app-refs/json/Theme Light.json`,
+`Theme Dark.json`, `Metrics.json`) and every canvas, the dock panel, the icon set and the UI kit
+components as SVG (`app-refs/svg/`). The theme crate takes its tokens from the JSON files; the
+pixel samples below remain only as a cross-check.
 
 ## Evidence
 
@@ -43,8 +45,18 @@ Colours measured with `magick <file> -format "%[hex:p{x,y}]" info:` (approximate
 The dock is a floating bar about 52 pixels high with rounded corners at the bottom edge; the
 start menu is a rounded panel anchored above the dock's left end.
 
+## Variables in app-refs/json
+
+30 colour variables per scheme, named `surface/*`, `text/*`, `icon/*`, `border/*`, `accent/*`,
+`control/*`, `status/*` and `dock/*`, several with alpha (for example `surface/popover` at 0.78,
+so popups are translucent), and 11 metrics: `radius/sm` 8, `md` 12, `lg` 16, `xl` 20, `full`
+999 and `space/2xs` 2, `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 24. Text styles and sizes such as
+the dock height are not variables; they come from `app-refs/svg/UI Kit/Components.svg` and
+`app-refs/svg/Dock panel.svg`.
+
 ## Risks and unknowns
-- Pixel sampling misses exact values, alpha and blur; Figma variables as JSON would fix that.
+- Blur behind translucent popovers is visible in the canvases but not a variable; the M2 theme
+  tasks decide how to render it.
 - Icons for third-party apps are trademarks; openLDE uses the icon theme at runtime instead.
 
 ## Recommendation

@@ -15,7 +15,7 @@ M0 is on the local branch `milestone/m0-foundation`, one commit per green step o
 Recommendation: A, so the CI workflow in `.github/workflows/ci.yml` runs once before the loop
 starts. From M1 on, the lead squashes each task into one commit on `main` (ADR-0015).
 
-Answer:
+Answer: (Human answer) Simply, after review just push into main
 
 ## Q-0008 (2026-12-04): Export the Figma variables and icons into app-refs/?
 
@@ -29,7 +29,7 @@ unknown.
 
 Recommendation: A, before M2 starts (task T-2001 reads them). Agents never write to `app-refs/`.
 
-Answer:
+Answer: (Human answer) A. I've prepare all staff. Look into `app-refs/json/` and `app-refs/svg/`
 
 ## Q-0007 (2026-12-04): Budget and usage caps per vendor
 
@@ -48,7 +48,7 @@ records model, duration and, where reported, cost and tokens.
 Recommendation: A for the first 20 M1 tasks, then B with caps set from the measured cost per
 task.
 
-Answer:
+Answer: (Human answer) A.
 
 ## Q-0006 (2026-12-04): Confirm the model roster and Antigravity as the Google tool
 
@@ -65,7 +65,7 @@ Two deviations from the plan, both verified on this machine (`docs/research/mode
 
 Recommendation: A.
 
-Answer:
+Answer: (Human answer) A. And Gemini CLI has installed as `agy`
 
 ## Q-0005 (2026-12-04): Where should the unattended agent loop run?
 
@@ -81,7 +81,7 @@ agents can still read your home directory and use your SSH key for `git push`.
 Recommendation: A or B before `scripts/agent_loop.sh` runs unattended; C is fine for
 interactive sessions you watch.
 
-Answer:
+Answer: (Human answer) Let's use C option. I would like to see the Linux DE and how it works
 
 ## Q-0004 (2026-12-04): Licence for the design exports in app-refs/
 
@@ -96,7 +96,7 @@ which stay their owners' trademarks whatever licence you choose.
 Recommendation: A; it fits design assets better than GPL and lets others reuse the look with
 credit.
 
-Answer:
+Answer: (Human answer) A. CC-BY-SA-4.0
 
 ## Q-0003 (2026-12-04): Install system packages for M1 and later
 
@@ -114,7 +114,7 @@ sudo apt install libinput-dev libgbm-dev libdrm-dev libpam0g-dev mmdebstrap
 
 Recommendation: install them now, so the loop is not blocked at T-1041.
 
-Answer:
+Answer: (Human answer) Done
 
 ## Q-0002 (2026-12-04): Settings repository name
 
@@ -126,7 +126,7 @@ project is now openLDE (ADR-0001).
 
 Recommendation: A. Nothing is needed before M5 ends.
 
-Answer:
+Answer: (Human answer) openLDE-settings
 
 ## Q-0001 (2026-12-04): Approve milestone 0
 
@@ -141,4 +141,4 @@ Recommendation: review the checklist, especially the task list (`docs/roadmap/ta
 and the rules in `clippy.toml` and `tools/code_style_check/`, which agents cannot change later
 without you.
 
-Answer:
+Answer: (Human answer) Approved
