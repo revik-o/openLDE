@@ -238,10 +238,20 @@ def deny(vendor, reason):
     sys.exit(2)
 
 
+def log_invocation(vendor, tool_name, paths, command):
+    log_path = os.environ.get("OPENLDE_HOOK_LOG")
+    if not log_path:
+        return
+    record = {"vendor": vendor, "tool": tool_name, "paths": paths, "command": command[:200]}
+    with open(log_path, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record) + "\n")
+
+
 def handle_before_tool(vendor, event):
     tool_name, arguments = tool_call(vendor, event)
     working_directory = event.get("cwd") or os.getcwd()
     command = shell_command(arguments)
+    log_invocation(vendor, tool_name, edited_paths(tool_name, arguments), command)
     reason = shell_denial(command, working_directory) if command and tool_name != "apply_patch" else None
     for path_text in edited_paths(tool_name, arguments):
         reason = reason or file_denial(repository_relative(path_text, working_directory))
