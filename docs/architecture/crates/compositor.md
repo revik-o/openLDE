@@ -13,6 +13,7 @@ Smithay state, Wayland protocols, outputs and rendering. Everything that touches
 
 - May depend on: `openlde_window_management`, `openlde_input`, `openlde_shell_interface`, `openlde_application_launch`, `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
 - Built in: M1 onward.
+- Smithay is pinned to the ADR-0004 master revision with the M1 Wayland frontend, desktop, winit, EGL, GL and pixman features. DRM, GBM and libinput features arrive with T-1041 and T-1042.
 
 ## Public interface
 

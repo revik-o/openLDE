@@ -14,6 +14,7 @@ openlde_shell_interface.workspace = true
 openlde_application_launch.workspace = true
 openlde_theme.workspace = true
 openlde_configuration.workspace = true
+smithay.workspace = true
 
 [lints]
 workspace = true
