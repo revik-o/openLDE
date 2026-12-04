@@ -13,6 +13,7 @@ BATON = REPOSITORY / "docs/state/CURRENT.md"
 JOURNAL_DIRECTORY = REPOSITORY / "docs/state/journal"
 LEDGER = REPOSITORY / "docs/state/sessions.log"
 MAIN_BRANCH = "main"
+TASK_PATTERN = re.compile(r"\bT-\d{4}\b")
 ATTRIBUTION = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 
@@ -20,8 +21,8 @@ def now():
     return datetime.now(timezone.utc)
 
 
-def git(*arguments, check=True):
-    completed = subprocess.run(["git", *arguments], cwd=REPOSITORY, capture_output=True, text=True)
+def git(*arguments, check=True, directory=REPOSITORY):
+    completed = subprocess.run(["git", *arguments], cwd=directory, capture_output=True, text=True)
     if check and completed.returncode != 0:
         raise SystemExit(f"lead_task: git {' '.join(arguments)} failed:\n{completed.stdout}{completed.stderr}")
     return completed.stdout.strip()
@@ -48,7 +49,8 @@ def short_name(title):
 
 
 def branch_of(task):
-    return f"task/{task['id']}-{short_name(task['title'])}"
+    existing = git("branch", "--list", "--format=%(refname:short)", f"task/{task['id']}-*").splitlines()
+    return existing[0] if len(existing) == 1 else f"task/{task['id']}-{short_name(task['title'])}"
 
 
 def write_baton(task, branch, step, next_action, author):
@@ -81,19 +83,31 @@ def commit(message):
 def start(options):
     roadmap = load_roadmap()
     task = find_task(roadmap, options.task)
+    branch = branch_of(task)
+    if options.worktree:
+        worktree = REPOSITORY / "target/worktrees" / task["id"]
+        git("worktree", "add", "-q", "-b", branch, str(worktree), options.base)
+        (worktree / ".tools").symlink_to(REPOSITORY / ".tools")
+        completed = subprocess.run([str(worktree / "scripts/lead_task"), "--author", options.author, "start", "--here", task["id"]])
+        print(worktree)
+        return completed.returncode
     if git("status", "--porcelain"):
         raise SystemExit("lead_task: the tree is not clean")
-    branch = branch_of(task)
-    git("switch", "-q", "-c", branch, options.base)
+    if not options.here:
+        git("switch", "-q", "-c", branch, options.base)
     write_baton(task, branch, "1 of 4, test author writes the failing acceptance tests",
                 f"scripts/run_role test_author {task['id']}", options.author)
     commit(f"{task['id']}: start")
     print(branch)
+    return 0
 
 
 def latest_run(task_id, role):
     entries = [json.loads(line).get("ledger", {}) for line in LEDGER.read_text().splitlines() if line.strip()]
-    matching = [entry for entry in entries if entry.get("task") == task_id and entry.get("role") == role and entry.get("model")]
+    matching = [
+        entry for entry in entries
+        if task_id in TASK_PATTERN.findall(entry.get("task", "")) and entry.get("role") == role and entry.get("model")
+    ]
     if not matching:
         raise SystemExit(f"lead_task: no ledger entry for {task_id} {role}")
     return matching, matching[-1]
@@ -141,14 +155,48 @@ def enable(options):
     print(f"enabled in {len(files)} files")
 
 
+def conflicted_paths():
+    return git("diff", "--name-only", "--diff-filter=U").splitlines()
+
+
+def staged_version(stage, relative):
+    return subprocess.run(["git", "show", f":{stage}:{relative}"], cwd=REPOSITORY, capture_output=True, text=True).stdout
+
+
+def union_merge(relative):
+    versions = [staged_version(stage, relative) for stage in (2, 1, 3)]
+    files = [REPOSITORY / "target" / f"union_{name}" for name in ("ours", "base", "theirs")]
+    for file, content in zip(files, versions):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(content, encoding="utf-8")
+    subprocess.run(["git", "merge-file", "--union", *map(str, files)], cwd=REPOSITORY)
+    (REPOSITORY / relative).write_text(files[0].read_text(encoding="utf-8"), encoding="utf-8")
+
+
+def resolve_conflicts():
+    for relative in conflicted_paths():
+        if relative == "docs/state/CURRENT.md" or relative.startswith("docs/state/journal/"):
+            union_merge(relative)
+        elif relative == "Cargo.lock":
+            (REPOSITORY / relative).write_text(staged_version(2, relative), encoding="utf-8")
+            subprocess.run(["cargo", "metadata", "--format-version", "1", "--offline"], cwd=REPOSITORY, capture_output=True)
+        else:
+            raise SystemExit(f"lead_task: resolve {relative} by hand, then commit the squash yourself")
+        git("add", relative)
+
+
 def merge(options):
     roadmap = load_roadmap()
     task = find_task(roadmap, options.task)
-    branch = git("branch", "--show-current")
-    if branch == MAIN_BRANCH or git("status", "--porcelain"):
-        raise SystemExit("lead_task: run merge on the clean task branch")
-    git("switch", "-q", MAIN_BRANCH)
-    git("merge", "--squash", branch)
+    branch = branch_of(task)
+    current = git("branch", "--show-current")
+    if git("status", "--porcelain"):
+        raise SystemExit("lead_task: the tree is not clean")
+    if current != MAIN_BRANCH:
+        git("switch", "-q", MAIN_BRANCH)
+    merged = subprocess.run(["git", "merge", "--squash", branch], cwd=REPOSITORY, capture_output=True, text=True)
+    if merged.returncode != 0:
+        resolve_conflicts()
     roadmap = load_roadmap()
     task = find_task(roadmap, options.task)
     task["status"] = "done"
@@ -159,6 +207,9 @@ def merge(options):
     commit(f"{task['id']}: {task['title']}")
     if options.push:
         git("push", "-q", "origin", MAIN_BRANCH)
+    worktree = REPOSITORY / "target/worktrees" / task["id"]
+    if worktree.is_dir():
+        git("worktree", "remove", "--force", str(worktree))
     print(git("log", "--oneline", "-1"))
 
 
@@ -169,6 +220,8 @@ def main():
     start_parser = commands.add_parser("start")
     start_parser.add_argument("task")
     start_parser.add_argument("--base", default=MAIN_BRANCH)
+    start_parser.add_argument("--worktree", action="store_true")
+    start_parser.add_argument("--here", action="store_true")
     route_parser = commands.add_parser("route")
     route_parser.add_argument("task")
     route_parser.add_argument("role")
@@ -184,8 +237,8 @@ def main():
     merge_parser.add_argument("--note")
     merge_parser.add_argument("--push", action="store_true")
     options = parser.parse_args()
-    {"start": start, "route": route, "adopt": adopt, "enable": enable, "merge": merge}[options.command](options)
-    return 0
+    commands_by_name = {"start": start, "route": route, "adopt": adopt, "enable": enable, "merge": merge}
+    return commands_by_name[options.command](options) or 0
 
 
 if __name__ == "__main__":
