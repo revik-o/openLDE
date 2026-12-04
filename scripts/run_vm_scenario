@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+name=${1:?usage: scripts/run_vm_scenario <scenario name>}
+scenario="tests/scenarios/$name.toml"
+image=${OPENLDE_VM_IMAGE:-.tools/vm/openlde-test.qcow2}
+[ -f "$scenario" ] || { echo "run_vm_scenario: no scenario file $scenario" >&2; exit 1; }
+[ -e /dev/kvm ] || { echo "run_vm_scenario: /dev/kvm is missing, the virtual machine layer needs KVM" >&2; exit 3; }
+[ -f "$image" ] || { echo "run_vm_scenario: image $image is missing, build it with scripts/build_vm_image (milestone 1)" >&2; exit 3; }
+exec cargo run --quiet --locked -p openlde_end_to_end_testing --bin scenario_runner -- \
+  --image "$image" --scenario "$scenario" --output "tests/scenarios/output/$name"

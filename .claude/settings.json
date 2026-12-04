@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(cargo:*)",
+      "Bash(rustc:*)",
+      "Bash(rustup:*)",
+      "Bash(rustfmt:*)",
+      "Bash(git:*)",
+      "Bash(npx:*)",
+      "Bash(python3:*)",
+      "Bash(qemu-system-x86_64:*)",
+      "Bash(qemu-img:*)",
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(grep:*)",
+      "Bash(rg:*)",
+      "Bash(find:*)",
+      "Bash(wc:*)",
+      "Bash(diff:*)",
+      "Bash(sort:*)",
+      "Bash(uniq:*)",
+      "Bash(date:*)",
+      "Bash(mkdir:*)",
+      "Bash(echo:*)",
+      "Bash(printf:*)",
+      "Bash(sed:*)",
+      "Bash(awk:*)",
+      "Bash(jq:*)",
+      "Bash(tree:*)",
+      "Bash(file:*)",
+      "Bash(stat:*)",
+      "Bash(touch:*)",
+      "Bash(cp:*)",
+      "Bash(mv:*)",
+      "Bash(compare:*)",
+      "Bash(identify:*)",
+      "Bash(convert:*)",
+      "Bash(magick:*)",
+      "Bash(ffmpeg:*)",
+      "Bash(pkg-config:*)",
+      "Bash(wayland-scanner:*)",
+      "Bash(timeout:*)",
+      "Bash(env:*)",
+      "Bash(scripts/agent_loop.sh:*)",
+      "Bash(scripts/check:*)",
+      "Bash(scripts/check_agent_tools:*)",
+      "Bash(scripts/check_duplicates:*)",
+      "Bash(scripts/ensure_tools:*)",
+      "Bash(scripts/guard_role_result:*)",
+      "Bash(scripts/run_nested:*)",
+      "Bash(scripts/run_role:*)",
+      "Bash(scripts/run_vm_scenario:*)",
+      "Bash(scripts/smoke_test:*)",
+      "Bash(scripts/sync_agent_adapters:*)",
+      "Bash(scripts/test:*)",
+      "Bash(scripts/test_guards:*)",
+      "Bash(./scripts/agent_loop.sh:*)",
+      "Bash(./scripts/check:*)",
+      "Bash(./scripts/check_agent_tools:*)",
+      "Bash(./scripts/check_duplicates:*)",
+      "Bash(./scripts/ensure_tools:*)",
+      "Bash(./scripts/guard_role_result:*)",
+      "Bash(./scripts/run_nested:*)",
+      "Bash(./scripts/run_role:*)",
+      "Bash(./scripts/run_vm_scenario:*)",
+      "Bash(./scripts/smoke_test:*)",
+      "Bash(./scripts/sync_agent_adapters:*)",
+      "Bash(./scripts/test:*)",
+      "Bash(./scripts/test_guards:*)",
+      "Edit",
+      "Write",
+      "Read",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "WebSearch"
+    ],
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.codex/**)",
+      "Read(~/.gemini/**)",
+      "Read(~/.netrc)",
+      "Read(**/.env)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/run_hook claude session_start",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/run_hook claude before_tool",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/run_hook claude before_compaction",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/run_hook claude before_stop",
+            "timeout": 1800
+          }
+        ]
+      }
+    ]
+  }
+}

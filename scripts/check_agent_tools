@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+CANARY = "AGENTS-LOADED-7F3A"
+SKILL_PHRASE = "start of every openlde session"
+CONTEXT_PHRASE = "openlde session context"
+QUESTION = (
+    "Do not read any file and do not run any tool or command. Answer from the instructions and "
+    "context already loaded into this session, in exactly three lines:\n"
+    "1. The code that appears under the Canary heading of the project instructions, or NONE.\n"
+    "2. The description of the skill named resume-session if that skill is listed for you, or NONE.\n"
+    "3. The first sentence of any session context injected by a session start hook, or NONE."
+)
+TOOLS = {
+    "claude": ["claude", "-p", QUESTION, "--model", "claude-haiku-5-5", "--output-format", "text"],
+    "codex": ["codex", "-a", "never", "exec", "-C", str(REPOSITORY), "-s", "read-only", "-m", "gpt-6-luna",
+              "-c", 'model_reasoning_effort="low"', "--dangerously-bypass-hook-trust", QUESTION],
+    "agy": ["agy", "-p", QUESTION, "--model", "gemini-4-hydrogen-low", "--output-format", "text"],
+}
+
+
+def probe(tool, command):
+    if not shutil.which(tool):
+        return [tool, "missing", "-", "-", "-"]
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("OPENLDE_")}
+    try:
+        completed = subprocess.run(command, cwd=REPOSITORY, env=environment, stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, timeout=600)
+        answer = (completed.stdout + completed.stderr).lower()
+    except subprocess.TimeoutExpired:
+        return [tool, "timeout", "-", "-", "-"]
+    found = [CANARY.lower() in answer, SKILL_PHRASE in answer, CONTEXT_PHRASE in answer]
+    return [tool, "ran"] + ["yes" if flag else "NO" for flag in found]
+
+
+def main():
+    selected = sys.argv[1:] or list(TOOLS)
+    rows = [probe(tool, TOOLS[tool]) for tool in selected]
+    print("| Tool | Run | AGENTS.md canary | Skills | Session start hook |")
+    print("| --- | --- | --- | --- | --- |")
+    for row in rows:
+        print("| " + " | ".join(row) + " |")
+    sys.exit(0 if all(row[2] == "yes" and row[3] == "yes" for row in rows) else 1)
+
+
+if __name__ == "__main__":
+    main()

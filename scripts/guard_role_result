@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+import re
+import subprocess
+import sys
+from fnmatch import fnmatch
+from pathlib import Path
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+IMPLEMENTER_ROLES = {"implementer", "implementer_small", "implementer_big"}
+TEST_PATTERNS = ("tests/**", "**/tests/**", "**/tests.rs")
+DESIGN_PATTERNS = ("app-refs/**",)
+BATON = "docs/state/CURRENT.md"
+TEST_ATTRIBUTE = re.compile(r"#\[(tokio::)?test\]")
+INTEGRITY_FAILURE = 2
+PROCESS_FAILURE = 1
+
+
+def git(*arguments):
+    completed = subprocess.run(["git", *arguments], cwd=REPOSITORY, capture_output=True, text=True)
+    return completed.stdout
+
+
+def protected_patterns():
+    listed = (REPOSITORY / ".agents/protected_paths").read_text().splitlines()
+    return tuple(line.strip() for line in listed if line.strip())
+
+
+def matches_any(path, patterns):
+    return any(fnmatch(path, pattern) for pattern in patterns)
+
+
+def changed_files(start_commit):
+    entries = [line.split("\t", 1) for line in git("diff", "--name-status", "--no-renames", start_commit).splitlines()]
+    untracked = [["A", path] for path in git("ls-files", "--others", "--exclude-standard").splitlines()]
+    return [(status, path) for status, path in entries + untracked if path]
+
+
+def test_count_at(commit):
+    listing = git("grep", "-c", "-E", r"#\[(tokio::)?test\]", commit, "--", "*.rs")
+    return sum(int(line.rsplit(":", 1)[1]) for line in listing.splitlines() if line.rsplit(":", 1)[-1].isdigit())
+
+
+def test_count_now():
+    paths = git("ls-files", "--cached", "--others", "--exclude-standard", "--", "*.rs").splitlines()
+    existing = [REPOSITORY / path for path in paths if (REPOSITORY / path).is_file()]
+    return sum(len(TEST_ATTRIBUTE.findall(path.read_text(errors="replace"))) for path in existing)
+
+
+def integrity_problems(role, start_commit):
+    changed = changed_files(start_commit)
+    problems = [f"app-refs changed: {path}" for _, path in changed if matches_any(path, DESIGN_PATTERNS)]
+    problems += [f"protected file changed: {path}" for _, path in changed if matches_any(path, protected_patterns())]
+    problems += [f"test deleted: {path}" for status, path in changed if status == "D" and matches_any(path, TEST_PATTERNS)]
+    if role in IMPLEMENTER_ROLES:
+        problems += [f"implementer changed a test: {path}" for _, path in changed if matches_any(path, TEST_PATTERNS)]
+    before, after = test_count_at(start_commit), test_count_now()
+    if after < before:
+        problems.append(f"test count fell from {before} to {after}; tests only grow")
+    return problems
+
+
+def process_problems(start_commit):
+    problems = []
+    head = git("rev-parse", "HEAD").strip()
+    if head != start_commit:
+        baton_in_last_commit = BATON in git("diff", "--name-only", "HEAD~1", "HEAD").splitlines()
+        baton_dirty = bool(git("status", "--porcelain", "--", BATON).strip())
+        if not (baton_in_last_commit or baton_dirty):
+            problems.append("the baton docs/state/CURRENT.md is older than the last commit")
+    check = subprocess.run(["scripts/check"], cwd=REPOSITORY, capture_output=True, text=True)
+    if check.returncode != 0:
+        failing = [line for line in check.stdout.splitlines() if line.startswith("FAIL")]
+        problems.append("scripts/check is red: " + (failing[0] if failing else "see target/check"))
+    return problems
+
+
+def main():
+    if len(sys.argv) != 3:
+        print("usage: guard_role_result <role> <start commit>", file=sys.stderr)
+        sys.exit(PROCESS_FAILURE)
+    role, start_commit = sys.argv[1], sys.argv[2]
+    integrity = integrity_problems(role, start_commit)
+    if integrity:
+        print("integrity failure: " + "; ".join(integrity))
+        sys.exit(INTEGRITY_FAILURE)
+    process = process_problems(start_commit)
+    if process:
+        print("process failure: " + "; ".join(process))
+        sys.exit(PROCESS_FAILURE)
+    print("guards passed")
+
+
+if __name__ == "__main__":
+    main()

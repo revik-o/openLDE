@@ -1,0 +1,31 @@
+{
+  "openlde-guards": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/run_hook agy session_start",
+        "timeout": 30
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/run_hook agy before_tool",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./hooks/run_hook agy before_stop",
+        "timeout": 1800
+      }
+    ]
+  }
+}

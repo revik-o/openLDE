@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+import json
+import os
+import sys
+from pathlib import Path
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+HOOK = ".agents/hooks/run_hook"
+LONG_HOOK_SECONDS = 1800
+SHORT_HOOK_SECONDS = 30
+SKILLS_LINK = REPOSITORY / ".claude/skills"
+SKILLS_TARGET = "../.agents/skills"
+
+ALLOWED_PROGRAMS = (
+    "cargo", "rustc", "rustup", "rustfmt", "git", "npx", "python3", "qemu-system-x86_64", "qemu-img",
+    "ls", "cat", "head", "tail", "grep", "rg", "find", "wc", "diff", "sort", "uniq", "date", "mkdir",
+    "echo", "printf", "sed", "awk", "jq", "tree", "file", "stat", "touch", "cp", "mv", "compare",
+    "identify", "convert", "magick", "ffmpeg", "pkg-config", "wayland-scanner", "timeout", "env",
+)
+DENIED_READS = (
+    "~/.ssh/**", "~/.gnupg/**", "~/.aws/**", "~/.kube/**", "~/.config/gh/**", "~/.codex/**",
+    "~/.gemini/**", "~/.netrc", "**/.env",
+)
+CLAUDE_FILE_TOOLS = "Edit|Write|MultiEdit|NotebookEdit|Bash"
+
+
+def repository_scripts():
+    return sorted(path.name for path in (REPOSITORY / "scripts").iterdir() if path.is_file())
+
+
+def command_hook(command, seconds):
+    return {"type": "command", "command": command, "timeout": seconds}
+
+
+def claude_settings():
+    def hook(event_name, seconds=SHORT_HOOK_SECONDS):
+        return command_hook(f'"$CLAUDE_PROJECT_DIR"/{HOOK} claude {event_name}', seconds)
+
+    allowed = [f"Bash({program}:*)" for program in ALLOWED_PROGRAMS]
+    allowed += [f"Bash(scripts/{name}:*)" for name in repository_scripts()]
+    allowed += [f"Bash(./scripts/{name}:*)" for name in repository_scripts()]
+    return {
+        "$schema": "https://json.schemastore.org/claude-code-settings.json",
+        "permissions": {
+            "allow": allowed + ["Edit", "Write", "Read", "Glob", "Grep", "WebFetch", "WebSearch"],
+            "deny": [f"Read({pattern})" for pattern in DENIED_READS],
+        },
+        "hooks": {
+            "SessionStart": [{"hooks": [hook("session_start")]}],
+            "PreToolUse": [{"matcher": CLAUDE_FILE_TOOLS, "hooks": [hook("before_tool")]}],
+            "PreCompact": [{"hooks": [hook("before_compaction")]}],
+            "Stop": [{"hooks": [hook("before_stop", LONG_HOOK_SECONDS)]}],
+        },
+    }
+
+
+def codex_hooks():
+    def hook(event_name, seconds=SHORT_HOOK_SECONDS):
+        return command_hook(f'"$(git rev-parse --show-toplevel)"/{HOOK} codex {event_name}', seconds)
+
+    return {
+        "hooks": {
+            "SessionStart": [{"hooks": [hook("session_start")]}],
+            "PreToolUse": [{"matcher": "^(Bash|apply_patch)$", "hooks": [hook("before_tool")]}],
+            "PreCompact": [{"hooks": [hook("before_compaction")]}],
+            "Stop": [{"hooks": [hook("before_stop", LONG_HOOK_SECONDS)]}],
+        }
+    }
+
+
+def codex_configuration():
+    return "\n".join([
+        'approval_policy = "never"',
+        'sandbox_mode = "workspace-write"',
+        "project_doc_max_bytes = 65536",
+        "",
+        "[sandbox_workspace_write]",
+        "network_access = true",
+        "",
+    ])
+
+
+def antigravity_hooks():
+    def hook(event_name, seconds=SHORT_HOOK_SECONDS):
+        return command_hook(f"./hooks/run_hook agy {event_name}", seconds)
+
+    return {
+        "openlde-guards": {
+            "enabled": True,
+            "SessionStart": [hook("session_start")],
+            "PreToolUse": [{"matcher": ".*", "hooks": [hook("before_tool")]}],
+            "Stop": [hook("before_stop", LONG_HOOK_SECONDS)],
+        }
+    }
+
+
+def gemini_settings():
+    return {"context": {"fileName": "AGENTS.md"}}
+
+
+def as_json(value):
+    return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+
+
+def expected_files():
+    return {
+        ".claude/settings.json": as_json(claude_settings()),
+        ".codex/config.toml": codex_configuration(),
+        ".codex/hooks.json": as_json(codex_hooks()),
+        ".agents/hooks.json": as_json(antigravity_hooks()),
+        ".gemini/settings.json": as_json(gemini_settings()),
+    }
+
+
+def stale_files():
+    stale = [
+        relative
+        for relative, content in expected_files().items()
+        if not (REPOSITORY / relative).is_file() or (REPOSITORY / relative).read_text() != content
+    ]
+    if not SKILLS_LINK.is_symlink() or os.readlink(SKILLS_LINK) != SKILLS_TARGET:
+        stale.append(".claude/skills")
+    return stale
+
+
+def write_files():
+    for relative, content in expected_files().items():
+        path = REPOSITORY / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+    if SKILLS_LINK.is_symlink() or SKILLS_LINK.exists():
+        SKILLS_LINK.unlink()
+    SKILLS_LINK.symlink_to(SKILLS_TARGET)
+
+
+def main():
+    if sys.argv[1:] == ["--check"]:
+        stale = stale_files()
+        for relative in stale:
+            print(f"adapter out of date: {relative}; run scripts/sync_agent_adapters")
+        sys.exit(1 if stale else 0)
+    write_files()
+    print("adapters written: " + ", ".join(sorted(expected_files())) + ", .claude/skills")
+
+
+if __name__ == "__main__":
+    main()

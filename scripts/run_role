@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import tomllib
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+ROLES_FILE = REPOSITORY / ".agents/roles.toml"
+TASKS_FILE = REPOSITORY / "docs/roadmap/tasks.json"
+LEDGER = REPOSITORY / "docs/state/sessions.log"
+SESSIONS_DIRECTORY = REPOSITORY / "target/agent_sessions"
+LIMITS_FILE = REPOSITORY / ".tools/vendor_limits.json"
+GUARD = REPOSITORY / "scripts/guard_role_result"
+TASK_PATTERN = re.compile(r"\bT-\d{4}\b")
+LIMIT_PATTERN = re.compile(
+    r"usage limit|rate limit|quota|limit reached|resource_exhausted|too many requests|"
+    r"credit balance|hit your limit|\b429\b",
+    re.IGNORECASE,
+)
+LIMIT_PAUSE = timedelta(hours=1)
+WAIT_SECONDS = 540
+STILL_RUNNING = 75
+NO_CANDIDATE = 3
+VENDORS_BY_PREFIX = {"claude": "anthropic", "gpt": "openai", "gemini": "google"}
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def git(*arguments):
+    completed = subprocess.run(["git", *arguments], cwd=REPOSITORY, capture_output=True, text=True)
+    return completed.stdout.strip()
+
+
+def vendor_of(model):
+    return VENDORS_BY_PREFIX.get(model.split("-")[0], model.split("-")[0])
+
+
+def load_roles():
+    with ROLES_FILE.open("rb") as handle:
+        return tomllib.load(handle)
+
+
+def task_record(task_id):
+    if not task_id or not TASKS_FILE.is_file():
+        return {}
+    tasks = json.loads(TASKS_FILE.read_text()).get("tasks", [])
+    return next((task for task in tasks if task.get("id") == task_id), {})
+
+
+def excluded_vendors(role_configuration, task_id):
+    routing = task_record(task_id).get("routing", {})
+    other_roles = role_configuration.get("vendor_differs_from", [])
+    return {routing[other]["vendor"] for other in other_roles if routing.get(other, {}).get("vendor")}
+
+
+def limited_tools():
+    if not LIMITS_FILE.is_file():
+        return set()
+    limits = json.loads(LIMITS_FILE.read_text())
+    return {tool for tool, until in limits.items() if datetime.fromisoformat(until) > now()}
+
+
+def record_limit(tool):
+    limits = json.loads(LIMITS_FILE.read_text()) if LIMITS_FILE.is_file() else {}
+    limits[tool] = (now() + LIMIT_PAUSE).isoformat()
+    LIMITS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    LIMITS_FILE.write_text(json.dumps(limits, indent=2))
+
+
+def candidates(role_configuration, task_id, forced):
+    listed = [forced] if forced else role_configuration["candidates"]
+    excluded = excluded_vendors(role_configuration, task_id)
+    limited = limited_tools()
+    pairs = [candidate.split(":", 1) for candidate in listed]
+    return [
+        (tool, model)
+        for tool, model in pairs
+        if shutil.which(tool) and tool not in limited and vendor_of(model) not in excluded
+    ]
+
+
+def compose_prompt(role, role_configuration, task):
+    role_prompt = (REPOSITORY / role_configuration["prompt"]).read_text()
+    task_ids = TASK_PATTERN.findall(task)
+    brief = f"\nBrief: docs/roadmap/briefs/{task_ids[0]}.md" if task_ids else ""
+    return (
+        f"You are the {role} of openLDE, running unattended through scripts/run_role.\n"
+        "Read AGENTS.md first; it ends with a Canary section. Nobody will answer questions during "
+        "this session: write them to docs/state/QUESTIONS.md and continue.\n\n"
+        f"{role_prompt}\nTask: {task}{brief}\nToday: {now():%Y-%m-%d %H:%M} UTC.\n"
+    )
+
+
+def command_for(tool, model, prompt, role_configuration):
+    effort = role_configuration.get("effort", "high")
+    if tool == "claude":
+        return [
+            "claude", "-p", prompt, "--model", model, "--effort", effort, "--output-format", "json",
+            "--permission-mode", "acceptEdits",
+            "--max-budget-usd", str(role_configuration.get("max_budget_usd", 10)),
+        ]
+    if tool == "codex":
+        writable = json.dumps([str(Path.home() / ".cargo"), str(Path.home() / ".npm"), "/tmp"])
+        return [
+            "codex", "-a", "never", "exec", "-C", str(REPOSITORY), "-s", "workspace-write",
+            "-m", model, "-c", f'model_reasoning_effort="{effort}"',
+            "-c", f"sandbox_workspace_write.writable_roots={writable}",
+            "-c", "sandbox_workspace_write.network_access=true",
+            "--json", "--dangerously-bypass-hook-trust", prompt,
+        ]
+    return ["agy", "-p", prompt, "--model", model, "--output-format", "json", "--dangerously-skip-permissions"]
+
+
+def run_session(command, environment, log_path, timeout_seconds):
+    with log_path.open("w") as log:
+        process = subprocess.Popen(
+            command, cwd=REPOSITORY, env=environment, stdin=subprocess.DEVNULL,
+            stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+        )
+        try:
+            exit_code = process.wait(timeout=timeout_seconds)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            exit_code = 124
+    return exit_code, log_path.read_text(errors="replace")
+
+
+def json_lines(output):
+    for line in output.splitlines():
+        try:
+            parsed = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict):
+            yield parsed
+
+
+def session_summary(output):
+    events = list(json_lines(output))
+    try:
+        whole = json.loads(output)
+        events = [whole] if isinstance(whole, dict) else events
+    except json.JSONDecodeError:
+        pass
+    messages = [event.get("result") or event.get("response") or event.get("text") for event in events]
+    messages += [event.get("item", {}).get("text") for event in events if event.get("type") == "item.completed"]
+    usage = [event.get("usage") for event in events if event.get("usage")]
+    cost = next((event.get("total_cost_usd") for event in events if "total_cost_usd" in event), None)
+    final = next((message for message in reversed(messages) if isinstance(message, str) and message), None)
+    return {"final_message": final or output[-2000:], "usage": usage[-1] if usage else None, "cost_usd": cost}
+
+
+def append_ledger(entry):
+    LEDGER.parent.mkdir(parents=True, exist_ok=True)
+    with LEDGER.open("a") as handle:
+        handle.write(json.dumps({"ledger": entry}) + "\n")
+
+
+def rescue(role, start_commit):
+    branch = f"rescue/{now():%Y-%m-%d-%H%M%S}-{role}"
+    git("switch", "-c", branch)
+    git("add", "-A")
+    git("commit", "--allow-empty", "--no-verify", "-m", f"rescue: rejected {role} result")
+    git("switch", "-")
+    git("reset", "--hard", start_commit)
+    return branch
+
+
+def guard(role, start_commit):
+    completed = subprocess.run([str(GUARD), role, start_commit], cwd=REPOSITORY, capture_output=True, text=True)
+    return completed.returncode, completed.stdout.strip()
+
+
+def attempt(role, role_configuration, task, options):
+    run_id = options.run_id or f"{now():%Y%m%d-%H%M%S}-{role}"
+    SESSIONS_DIRECTORY.mkdir(parents=True, exist_ok=True)
+    timeout_seconds = int(role_configuration.get("timeout_minutes", 180)) * 60
+    prompt = compose_prompt(role, role_configuration, task)
+    task_ids = TASK_PATTERN.findall(task)
+    for tool, model in candidates(role_configuration, task_ids[0] if task_ids else "", options.candidate):
+        environment = dict(os.environ, OPENLDE_ROLE=role, OPENLDE_TASK=task_ids[0] if task_ids else "none",
+                           OPENLDE_VENDOR=vendor_of(model), OPENLDE_MODEL=model, OPENLDE_RUN_ID=run_id)
+        log_path = SESSIONS_DIRECTORY / f"{run_id}-{tool}.log"
+        started = time.monotonic()
+        exit_code, output = run_session(command_for(tool, model, prompt, role_configuration), environment, log_path, timeout_seconds)
+        if exit_code != 0 and LIMIT_PATTERN.search(output[-4000:]):
+            record_limit(tool)
+            append_ledger({"run_id": run_id, "role": role, "task": task, "tool": tool, "model": model, "outcome": "usage_limit"})
+            continue
+        return run_id, tool, model, exit_code, output, round(time.monotonic() - started)
+    return run_id, None, None, NO_CANDIDATE, "no available candidate for this role", 0
+
+
+def run_foreground(role, task, options):
+    roles = load_roles()
+    if role not in roles:
+        print(f"run_role: unknown role {role}; roles are {', '.join(roles)}", file=sys.stderr)
+        return 1
+    if role != "lead" and git("status", "--porcelain"):
+        print("run_role: commit or stash first; non-lead roles start on a clean tree", file=sys.stderr)
+        return 1
+    start_commit = git("rev-parse", "HEAD")
+    run_id, tool, model, exit_code, output, seconds = attempt(role, roles[role], task, options)
+    if tool is None:
+        print(f"run_role: {output}", file=sys.stderr)
+        return NO_CANDIDATE
+    guard_code, guard_report = guard(role, start_commit)
+    rescued = rescue(role, start_commit) if guard_code == 2 else None
+    summary = session_summary(output)
+    entry = {
+        "run_id": run_id, "time": now().isoformat(timespec="seconds"), "role": role, "task": task,
+        "tool": tool, "vendor": vendor_of(model), "model": model, "exit_code": exit_code,
+        "seconds": seconds, "accepted": exit_code == 0 and guard_code == 0, "guard": guard_report,
+        "rescue_branch": rescued, "cost_usd": summary["cost_usd"], "usage": summary["usage"],
+    }
+    append_ledger(entry)
+    (SESSIONS_DIRECTORY / f"{run_id}.json").write_text(json.dumps(dict(entry, final_message=summary["final_message"]), indent=2))
+    print(summary["final_message"])
+    print(f"run_role: {role} on {tool}:{model} {'accepted' if entry['accepted'] else 'rejected'}; {guard_report}")
+    return 0 if entry["accepted"] else 1
+
+
+def run_background(role, task, candidate):
+    run_id = f"{now():%Y%m%d-%H%M%S}-{role}"
+    SESSIONS_DIRECTORY.mkdir(parents=True, exist_ok=True)
+    forced = ["--candidate", candidate] if candidate else []
+    with (SESSIONS_DIRECTORY / f"{run_id}.out").open("w") as output:
+        process = subprocess.Popen([sys.argv[0], "--run-id", run_id, *forced, role, task], cwd=REPOSITORY,
+                                   stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                                   start_new_session=True)
+    (SESSIONS_DIRECTORY / f"{run_id}.pid").write_text(str(process.pid))
+    print(f"run_role: started {run_id}; wait with scripts/run_role --wait {run_id}")
+    return 0
+
+
+def is_alive(run_id):
+    pid_path = SESSIONS_DIRECTORY / f"{run_id}.pid"
+    if not pid_path.is_file():
+        return False
+    try:
+        os.kill(int(pid_path.read_text()), 0)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def wait_for(run_id):
+    result_path = SESSIONS_DIRECTORY / f"{run_id}.json"
+    deadline = time.monotonic() + WAIT_SECONDS
+    while time.monotonic() < deadline and not result_path.is_file() and is_alive(run_id):
+        time.sleep(5)
+    if not result_path.is_file() and not is_alive(run_id):
+        output_path = SESSIONS_DIRECTORY / f"{run_id}.out"
+        print(output_path.read_text()[-3000:] if output_path.is_file() else "no output")
+        print(f"run_role: {run_id} ended without a result")
+        return 1
+    if not result_path.is_file():
+        print(f"run_role: {run_id} is still running; call scripts/run_role --wait {run_id} again")
+        return STILL_RUNNING
+    result = json.loads(result_path.read_text())
+    print(result["final_message"])
+    print(f"run_role: {run_id} {'accepted' if result['accepted'] else 'rejected'}; {result['guard']}")
+    return 0 if result["accepted"] else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Start an openLDE agent role headless.")
+    parser.add_argument("role", nargs="?")
+    parser.add_argument("task", nargs="?", default="")
+    parser.add_argument("--candidate", help="force one candidate, for example codex:gpt-6.1-terra")
+    parser.add_argument("--background", action="store_true", help="start detached and print the run id")
+    parser.add_argument("--wait", metavar="RUN_ID", help="wait up to nine minutes for a background run")
+    parser.add_argument("--run-id", help=argparse.SUPPRESS)
+    options = parser.parse_args()
+    if options.wait:
+        return wait_for(options.wait)
+    if not options.role:
+        parser.print_usage()
+        return 1
+    if options.background:
+        return run_background(options.role, options.task, options.candidate)
+    return run_foreground(options.role, options.task, options)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

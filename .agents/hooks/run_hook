@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+from datetime import datetime, timezone
+from fnmatch import fnmatch
+from pathlib import Path
+
+REPOSITORY = Path(__file__).resolve().parents[2]
+VENDORS = ("claude", "codex", "agy")
+IMPLEMENTER_ROLES = {"implementer", "implementer_small", "implementer_big"}
+TEST_PATTERNS = ("tests/**", "**/tests/**", "**/tests.rs")
+DESIGN_PATTERNS = ("app-refs/**",)
+PATH_KEYS = ("file_path", "notebook_path", "path", "Path", "TargetFile", "AbsolutePath", "FilePath")
+COMMAND_KEYS = ("command", "CommandLine", "cmd")
+PATCH_MARKERS = ("*** Update File: ", "*** Add File: ", "*** Delete File: ", "*** Move to: ")
+DELETING_PROGRAMS = {"rm", "rmdir", "unlink", "shred", "trash", "trash-put"}
+WRITING_PROGRAMS = {"rm", "mv", "truncate", "chmod", "chown", "touch", "ln", "tee", "sed", "perl"}
+COPYING_PROGRAMS = {"cp", "install", "rsync"}
+HISTORY_REWRITING_GIT = {"rebase", "filter-branch", "filter-repo", "replace"}
+SAFE_DELETE_ROOTS = (REPOSITORY, Path("/tmp"))
+
+
+def main():
+    if len(sys.argv) != 3 or sys.argv[1] not in VENDORS:
+        print("usage: run_hook <claude|codex|agy> <event>", file=sys.stderr)
+        sys.exit(1)
+    vendor, event_name = sys.argv[1], sys.argv[2]
+    event = read_event()
+    handlers = {
+        "session_start": handle_session_start,
+        "before_tool": handle_before_tool,
+        "before_compaction": handle_before_compaction,
+        "before_stop": handle_before_stop,
+    }
+    handlers.get(event_name, lambda vendor, event: None)(vendor, event)
+
+
+def read_event():
+    raw = sys.stdin.read()
+    try:
+        return json.loads(raw) if raw.strip() else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def role():
+    return os.environ.get("OPENLDE_ROLE", "")
+
+
+def run_text(arguments, timeout=30):
+    try:
+        completed = subprocess.run(
+            arguments, cwd=REPOSITORY, capture_output=True, text=True, timeout=timeout
+        )
+        return (completed.stdout + completed.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return f"unavailable: {error}"
+
+
+def read_repository_text(relative):
+    path = REPOSITORY / relative
+    return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+
+
+def handle_session_start(vendor, event):
+    sections = [
+        "openLDE session context. Read AGENTS.md first if it is not loaded, then follow the resume-session skill.",
+        f"Role: {role() or 'interactive'}; task: {os.environ.get('OPENLDE_TASK', 'none')}",
+        "## Baton (docs/state/CURRENT.md)\n" + (read_repository_text("docs/state/CURRENT.md") or "missing"),
+        "## git status --short\n" + (run_text(["git", "status", "--short"]) or "clean"),
+        "## git log --oneline -10\n" + run_text(["git", "log", "--oneline", "-10"]),
+        "## Last scripts/check result\n" + (read_repository_text("target/check/last_result") or "not run in this checkout yet"),
+    ]
+    steering = read_repository_text("docs/state/STEER.md")
+    if steering.count("\n") > 2:
+        sections.append("docs/state/STEER.md contains directions from the human for the lead.")
+    if (REPOSITORY / "docs/state/STOP").exists():
+        sections.append("docs/state/STOP exists: finish the current step, close the session and start no new task.")
+    emit_context(vendor, "\n\n".join(sections))
+
+
+def emit_context(vendor, text):
+    if vendor == "agy":
+        print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": text}}]}))
+    else:
+        print(text)
+
+
+def tool_call(vendor, event):
+    if vendor == "agy":
+        call = event.get("toolCall") or {}
+        return call.get("name", ""), call.get("args") or {}
+    return event.get("tool_name", ""), event.get("tool_input") or {}
+
+
+def flatten(value):
+    if isinstance(value, list):
+        return " ".join(str(part) for part in value)
+    return value if isinstance(value, str) else ""
+
+
+def edited_paths(tool_name, arguments):
+    if tool_name == "apply_patch":
+        patch = "\n".join(flatten(arguments.get(key)) for key in ("command", "patch", "input"))
+        return [line.split(": ", 1)[1].strip() for line in patch.splitlines() if line.startswith(PATCH_MARKERS)]
+    return [arguments[key] for key in PATH_KEYS if isinstance(arguments.get(key), str)]
+
+
+def shell_command(arguments):
+    return next((flatten(arguments[key]) for key in COMMAND_KEYS if key in arguments), "")
+
+
+def repository_relative(path_text, working_directory):
+    path = Path(os.path.expanduser(path_text))
+    if not path.is_absolute():
+        path = Path(working_directory) / path
+    try:
+        return path.resolve().relative_to(REPOSITORY).as_posix()
+    except ValueError:
+        return None
+
+
+def protected_patterns():
+    listed = read_repository_text(".agents/protected_paths").splitlines()
+    return tuple(line.strip() for line in listed if line.strip())
+
+
+def matches_any(relative, patterns):
+    return any(fnmatch(relative, pattern) for pattern in patterns)
+
+
+def file_denial(relative):
+    if relative is None:
+        return "editing files outside the repository is not allowed" if role() else None
+    if matches_any(relative, DESIGN_PATTERNS):
+        return "app-refs/ is the read-only design source of truth"
+    if role() and matches_any(relative, protected_patterns()):
+        return f"{relative} is protected by .agents/protected_paths; ask the human in docs/state/QUESTIONS.md"
+    if role() in IMPLEMENTER_ROLES and matches_any(relative, TEST_PATTERNS):
+        return f"implementers may not edit tests: {relative}"
+    return None
+
+
+def split_segments(command):
+    return [segment for segment in re.split(r"&&|\|\||;|\||\n", command) if segment.strip()]
+
+
+def tokens_of(segment):
+    try:
+        return shlex.split(segment)
+    except ValueError:
+        return segment.split()
+
+
+def git_denial(tokens):
+    if "git" not in tokens:
+        return None
+    arguments = tokens[tokens.index("git") + 1:]
+    words = [argument for argument in arguments if not argument.startswith("-")]
+    subcommand = words[0] if words else ""
+    forced_push = subcommand == "push" and (
+        any(flag in arguments for flag in ("--force", "-f", "--force-with-lease", "--mirror", "--delete", "-d"))
+        or any(word.startswith("+") for word in words[1:])
+    )
+    rewriting = subcommand in HISTORY_REWRITING_GIT or (subcommand == "commit" and "--amend" in arguments)
+    hard_reset = subcommand == "reset" and "--hard" in arguments and any(word != "HEAD" for word in words[1:])
+    removing = subcommand in {"reflog", "update-ref"} or (subcommand == "branch" and "-D" in arguments)
+    if forced_push or rewriting or hard_reset or removing:
+        return f"git {subcommand} rewrites or deletes history, which AGENTS.md forbids"
+    return None
+
+
+def outside_safe_roots(argument, working_directory):
+    if "$" in argument or argument.startswith("~"):
+        return True
+    path = Path(argument) if Path(argument).is_absolute() else Path(working_directory) / argument
+    resolved = path.resolve()
+    return not any(resolved == root or root in resolved.parents for root in SAFE_DELETE_ROOTS)
+
+
+def delete_denial(tokens, working_directory):
+    program = Path(tokens[0]).name if tokens else ""
+    if program == "sudo":
+        return "sudo is not allowed"
+    targets = [token for token in tokens[1:] if not token.startswith("-")]
+    if program == "find" and "-delete" in tokens:
+        targets = targets[:1]
+    elif program not in DELETING_PROGRAMS:
+        return None
+    outside = [target for target in targets if outside_safe_roots(target, working_directory)]
+    return f"deleting outside the repository is not allowed: {' '.join(outside)}" if outside else None
+
+
+def written_targets(tokens, segment):
+    program = Path(tokens[0]).name if tokens else ""
+    redirected = re.findall(r">>?\s*['\"]?([^\s'\"]+)", segment)
+    operands = [token for token in tokens[1:] if not token.startswith("-")]
+    if program in WRITING_PROGRAMS:
+        return redirected + operands
+    if program in COPYING_PROGRAMS:
+        return redirected + operands[-1:]
+    if program == "git" and any(word in tokens for word in ("checkout", "restore")):
+        return redirected + operands
+    return redirected
+
+
+def protected_write_denial(tokens, segment, working_directory):
+    protected = DESIGN_PATTERNS + (protected_patterns() if role() else ())
+    for target in written_targets(tokens, segment):
+        relative = repository_relative(target, working_directory)
+        if relative is not None and matches_any(relative, protected):
+            return f"{relative} is protected; shell writes to it are blocked"
+    return None
+
+
+def shell_denial(command, working_directory):
+    for segment in split_segments(command):
+        tokens = tokens_of(segment)
+        reason = (
+            git_denial(tokens)
+            or delete_denial(tokens, working_directory)
+            or protected_write_denial(tokens, segment, working_directory)
+        )
+        if reason:
+            return reason
+    return None
+
+
+def deny(vendor, reason):
+    if vendor == "agy":
+        print(json.dumps({"decision": "deny", "reason": reason}))
+        sys.exit(0)
+    print(f"Blocked by openLDE guard: {reason}", file=sys.stderr)
+    sys.exit(2)
+
+
+def handle_before_tool(vendor, event):
+    tool_name, arguments = tool_call(vendor, event)
+    working_directory = event.get("cwd") or os.getcwd()
+    command = shell_command(arguments)
+    reason = shell_denial(command, working_directory) if command and tool_name != "apply_patch" else None
+    for path_text in edited_paths(tool_name, arguments):
+        reason = reason or file_denial(repository_relative(path_text, working_directory))
+    if reason:
+        deny(vendor, reason)
+
+
+def handle_before_compaction(vendor, event):
+    now = datetime.now(timezone.utc)
+    journal = REPOSITORY / "docs/state/journal" / f"{now:%Y-%m-%d}.md"
+    journal.parent.mkdir(parents=True, exist_ok=True)
+    baton = read_repository_text("docs/state/CURRENT.md")
+    step = next((line for line in baton.splitlines() if line.startswith("Step:")), "Step: unknown")
+    entry = (
+        f"\n## {now:%H:%M} UTC checkpoint before compaction ({role() or 'interactive'}, "
+        f"{os.environ.get('OPENLDE_TASK', 'no task')}, {vendor})\n\n{step}\n\n```text\n"
+        f"{run_text(['git', 'diff', '--stat', 'HEAD']) or 'no uncommitted changes'}\n```\n"
+    )
+    with journal.open("a", encoding="utf-8") as handle:
+        handle.write(entry)
+
+
+def handle_before_stop(vendor, event):
+    already_continuing = event.get("stop_hook_active") or event.get("continuation_active")
+    if not role() or already_continuing:
+        return
+    completed = subprocess.run(["scripts/check"], cwd=REPOSITORY, capture_output=True, text=True)
+    if completed.returncode == 0:
+        return
+    summary = "\n".join(completed.stdout.strip().splitlines()[-15:])
+    reason = (
+        "scripts/check is red. Fix it, or stash your attempt so HEAD (the last green commit) "
+        f"remains, then update the baton and the journal before stopping.\n{summary}"
+    )
+    if vendor == "agy":
+        print(json.dumps({"decision": "continue", "reason": reason}))
+        return
+    print(reason, file=sys.stderr)
+    sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

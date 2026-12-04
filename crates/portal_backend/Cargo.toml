@@ -1,0 +1,19 @@
+[package]
+name = "openlde_portal_backend"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "xdg-desktop-portal-openlde"
+path = "src/main.rs"
+
+[dependencies]
+openlde_theme.workspace = true
+openlde_configuration.workspace = true
+
+[lints]
+workspace = true

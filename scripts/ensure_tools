@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+command -v cargo > /dev/null || { echo "ensure_tools: install Rust with rustup" >&2; exit 1; }
+command -v npx > /dev/null || { echo "ensure_tools: install Node.js, jscpd runs through npx" >&2; exit 1; }
+command -v python3 > /dev/null || { echo "ensure_tools: install Python 3.11 or newer" >&2; exit 1; }
+cargo dupes --version > /dev/null 2>&1 || cargo install --locked cargo-dupes@0.2.1
+cargo deny --version > /dev/null 2>&1 || cargo install --locked cargo-deny@0.20.2
+if [ ! -x .tools/venv/bin/reuse ]; then
+  python3 -m venv .tools/venv
+  .tools/venv/bin/pip install --quiet reuse==6.3.0
+fi

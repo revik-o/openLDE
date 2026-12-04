@@ -1,0 +1,32 @@
+[lints.rust]
+unsafe_code = "forbid"
+unused_qualifications = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+min_ident_chars = "deny"
+absolute_paths = "deny"
+wildcard_imports = "deny"
+cognitive_complexity = "deny"
+too_many_lines = "deny"
+excessive_nesting = "deny"
+type_complexity = "deny"
+too_many_arguments = "deny"
+needless_range_loop = "deny"
+manual_filter_map = "deny"
+manual_find = "deny"
+needless_for_each = "allow"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"

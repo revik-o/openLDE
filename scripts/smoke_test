@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cargo build --quiet --locked -p openlde_session -p openlde_portal_backend
+workspace_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+[ "$(target/debug/openlde --version)" = "openlde $workspace_version" ]
+[ "$(target/debug/xdg-desktop-portal-openlde --version)" = "xdg-desktop-portal-openlde $workspace_version" ]
+echo "smoke: both binaries start and report version $workspace_version"

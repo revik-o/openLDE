@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+HOOK = REPOSITORY / ".agents/hooks/run_hook"
+CASES = REPOSITORY / ".agents/hooks/guard_cases.jsonl"
+
+
+def verdict(case):
+    payload = json.dumps(case["event"]).replace("REPOSITORY", str(REPOSITORY))
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("OPENLDE_")}
+    if case["role"]:
+        environment["OPENLDE_ROLE"] = case["role"]
+    completed = subprocess.run(
+        [str(HOOK), case["vendor"], "before_tool"],
+        input=payload,
+        capture_output=True,
+        text=True,
+        cwd=REPOSITORY,
+        env=environment,
+    )
+    denied = completed.returncode == 2 or '"deny"' in completed.stdout
+    return "deny" if denied else "allow"
+
+
+def main():
+    cases = [json.loads(line) for line in CASES.read_text().splitlines() if line.strip()]
+    failures = [case for case in cases if verdict(case) != case["expect"]]
+    for case in failures:
+        print(f"expected {case['expect']}: {case['vendor']} {case['role'] or 'interactive'} {json.dumps(case['event'])}")
+    print(f"guards: {len(cases) - len(failures)} of {len(cases)} cases behave as expected")
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

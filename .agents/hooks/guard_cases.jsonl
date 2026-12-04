@@ -1,0 +1,35 @@
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Edit", "tool_input": {"file_path": "app-refs/DE.png"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "", "event": {"tool_name": "Edit", "tool_input": {"file_path": "clippy.toml"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "lead", "event": {"tool_name": "Edit", "tool_input": {"file_path": "clippy.toml"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "lead", "event": {"tool_name": "Write", "tool_input": {"file_path": "tools/code_style_check/naming.toml"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "lead", "event": {"tool_name": "Write", "tool_input": {"file_path": "docs/roadmap/tasks.json"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "implementer", "event": {"tool_name": "Write", "tool_input": {"file_path": "crates/input/tests/gesture.rs"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "implementer", "event": {"tool_name": "Edit", "tool_input": {"file_path": "crates/input/src/gesture/tests.rs"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "implementer_small", "event": {"tool_name": "Write", "tool_input": {"file_path": "tests/scenarios/swipe.toml"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "test_author", "event": {"tool_name": "Write", "tool_input": {"file_path": "crates/input/tests/gesture.rs"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "implementer", "event": {"tool_name": "Edit", "tool_input": {"file_path": "crates/input/src/gesture.rs"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "implementer", "event": {"tool_name": "Write", "tool_input": {"file_path": "/etc/hosts"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "cargo test && git push --force origin main"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "git push origin +main"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "git commit --amend -m again"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "git rebase main"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "git reset --hard HEAD"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "git reset --hard HEAD~2"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "git commit -m 'T-0101: step' && git push origin task/T-0101"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "rm -rf ~/Documents"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "rm -rf $HOME/.cache"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "find /home -name '*.log' -delete"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "rm -rf target/check /tmp/openlde-scratch"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "sudo apt install libinput-dev"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "implementer", "event": {"tool_name": "Bash", "tool_input": {"command": "sed -i s/40/400/ clippy.toml"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "implementer", "event": {"tool_name": "Bash", "tool_input": {"command": "cat clippy.toml > /tmp/copy"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "echo x > app-refs/new.png"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "qa_tester", "event": {"tool_name": "Bash", "tool_input": {"command": "compare app-refs/DE.png tests/scenarios/output/a.png diff.png"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "codex", "role": "implementer", "event": {"tool_name": "apply_patch", "tool_input": {"command": "*** Begin Patch\n*** Update File: AGENTS.md\n@@\n-a\n+b\n*** End Patch"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "codex", "role": "implementer", "event": {"tool_name": "apply_patch", "tool_input": {"command": "*** Begin Patch\n*** Delete File: crates/theme/tests/tokens.rs\n*** End Patch"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "codex", "role": "implementer", "event": {"tool_name": "apply_patch", "tool_input": {"command": "*** Begin Patch\n*** Update File: crates/theme/src/lib.rs\n*** End Patch"}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "codex", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": ["bash", "-lc", "git rebase -i HEAD~3"]}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "agy", "role": "implementer", "event": {"toolCall": {"name": "edit_file", "args": {"Path": "REPOSITORY/tools/code_style_check/naming.toml"}}, "cwd": "REPOSITORY"}}
+{"expect": "deny", "vendor": "agy", "role": "", "event": {"toolCall": {"name": "run_command", "args": {"CommandLine": "sudo rm -rf /"}}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "agy", "role": "implementer", "event": {"toolCall": {"name": "run_command", "args": {"CommandLine": "scripts/check"}}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "agy", "role": "researcher", "event": {"toolCall": {"name": "write_file", "args": {"Path": "REPOSITORY/docs/research/smithay.md"}}, "cwd": "REPOSITORY"}}

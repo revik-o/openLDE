@@ -1,0 +1,12 @@
+version = 1
+
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 openLDE contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = "app-refs/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 openLDE project owner"
+SPDX-License-Identifier = "LicenseRef-openLDE-design-references"

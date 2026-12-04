@@ -1,0 +1,75 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "tools/code_style_check"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "GPL-3.0-only"
+repository = "https://github.com/revik-o/openLDE"
+publish = false
+
+[workspace.dependencies]
+openlde_application_launch = { path = "crates/application_launch" }
+openlde_compositor = { path = "crates/compositor" }
+openlde_configuration = { path = "crates/configuration" }
+openlde_end_to_end_testing = { path = "crates/end_to_end_testing" }
+openlde_input = { path = "crates/input" }
+openlde_portal_backend = { path = "crates/portal_backend" }
+openlde_session = { path = "crates/session" }
+openlde_shell_interface = { path = "crates/shell_interface" }
+openlde_system_services = { path = "crates/system_services" }
+openlde_theme = { path = "crates/theme" }
+openlde_window_management = { path = "crates/window_management" }
+bon = "3.10"
+proc-macro2 = { version = "1.0", features = ["span-locations"] }
+quote = "1.0"
+ra-ap-rustc_lexer = "0.186"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+syn = { version = "2.0", features = ["full", "visit", "extra-traits"] }
+toml = "1.2"
+walkdir = "2.5"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_qualifications = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+min_ident_chars = "deny"
+absolute_paths = "deny"
+wildcard_imports = "deny"
+cognitive_complexity = "deny"
+too_many_lines = "deny"
+excessive_nesting = "deny"
+type_complexity = "deny"
+too_many_arguments = "deny"
+needless_range_loop = "deny"
+manual_filter_map = "deny"
+manual_find = "deny"
+needless_for_each = "allow"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+
+[profile.release]
+panic = "unwind"
+lto = "thin"
+codegen-units = 1
+debug = "line-tables-only"
+
+[profile.dev]
+panic = "unwind"

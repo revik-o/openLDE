@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+npx --yes jscpd@4.3.0 --format rust --min-tokens 50 --exitCode 1 --reporters console --ignore "**/target/**" crates tools
+cargo dupes --exclude target --min-lines 4 --exclude-tests check --max-exact 0 --max-near 0

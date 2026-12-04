@@ -1,0 +1,34 @@
+[allowed]
+code_style_check = []
+openlde_theme = []
+openlde_configuration = []
+openlde_window_management = ["openlde_configuration"]
+openlde_input = ["openlde_configuration"]
+openlde_application_launch = ["openlde_configuration"]
+openlde_system_services = ["openlde_configuration"]
+openlde_shell_interface = [
+    "openlde_theme",
+    "openlde_configuration",
+    "openlde_window_management",
+    "openlde_application_launch",
+]
+openlde_compositor = [
+    "openlde_window_management",
+    "openlde_input",
+    "openlde_shell_interface",
+    "openlde_application_launch",
+    "openlde_theme",
+    "openlde_configuration",
+]
+openlde_session = [
+    "openlde_compositor",
+    "openlde_window_management",
+    "openlde_input",
+    "openlde_shell_interface",
+    "openlde_application_launch",
+    "openlde_system_services",
+    "openlde_theme",
+    "openlde_configuration",
+]
+openlde_portal_backend = ["openlde_theme", "openlde_configuration"]
+openlde_end_to_end_testing = ["openlde_configuration"]

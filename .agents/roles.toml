@@ -1,0 +1,54 @@
+[lead]
+prompt = ".agents/roles/lead.md"
+candidates = ["claude:claude-opus-5-5", "codex:gpt-6.2-sol", "agy:gemini-4-carbon-high"]
+effort = "high"
+max_budget_usd = 40
+
+[researcher]
+prompt = ".agents/roles/researcher.md"
+candidates = ["agy:gemini-4-neon-high", "claude:claude-sonnet-5-5", "codex:gpt-6.1-terra"]
+effort = "high"
+max_budget_usd = 10
+
+[test_author]
+prompt = ".agents/roles/test_author.md"
+candidates = ["claude:claude-sonnet-5-5", "codex:gpt-6.1-terra", "agy:gemini-4-neon-high"]
+effort = "high"
+max_budget_usd = 10
+
+[implementer]
+prompt = ".agents/roles/implementer.md"
+candidates = ["codex:gpt-6.1-terra", "claude:claude-sonnet-5-5", "agy:gemini-4-neon-high"]
+effort = "high"
+max_budget_usd = 15
+
+[implementer_small]
+prompt = ".agents/roles/implementer.md"
+candidates = ["codex:gpt-6-luna", "claude:claude-haiku-5-5", "agy:gemini-4-hydrogen-high"]
+effort = "medium"
+max_budget_usd = 5
+
+[implementer_big]
+prompt = ".agents/roles/implementer.md"
+candidates = ["claude:claude-opus-5-5", "codex:gpt-6.2-sol", "agy:gemini-4-carbon-high"]
+effort = "high"
+max_budget_usd = 30
+
+[reviewer]
+prompt = ".agents/roles/reviewer.md"
+candidates = ["claude:claude-opus-5-5", "codex:gpt-6.2-sol", "agy:gemini-4-carbon-high"]
+vendor_differs_from = ["implementer", "implementer_small", "implementer_big"]
+effort = "high"
+max_budget_usd = 10
+
+[qa_tester]
+prompt = ".agents/roles/qa_tester.md"
+candidates = ["agy:gemini-4-neon-high", "claude:claude-sonnet-5-5", "codex:gpt-6.1-terra"]
+effort = "high"
+max_budget_usd = 10
+
+[doc_writer]
+prompt = ".agents/roles/doc_writer.md"
+candidates = ["claude:claude-haiku-5-5", "codex:gpt-6-luna", "agy:gemini-4-hydrogen-medium"]
+effort = "medium"
+max_budget_usd = 3

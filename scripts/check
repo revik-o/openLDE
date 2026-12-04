@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -uo pipefail
+cd "$(dirname "$0")/.."
+log_directory=target/check
+mkdir -p "$log_directory"
+started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+run_stage() {
+  local name=$1
+  shift
+  local log="$log_directory/$name.log"
+  local stage_start=$SECONDS
+  if "$@" > "$log" 2>&1; then
+    printf 'ok    %-13s %4ss\n' "$name" $((SECONDS - stage_start))
+    return 0
+  fi
+  printf 'FAIL  %-13s %4ss  full log: %s\n' "$name" $((SECONDS - stage_start)) "$log"
+  tail -n 40 "$log"
+  printf 'red at stage %s, started %s\n' "$name" "$started_at" > "$log_directory/last_result"
+  exit 1
+}
+
+run_stage tools scripts/ensure_tools
+run_stage format cargo fmt --all --check
+run_stage style cargo run --quiet --locked -p code_style_check
+run_stage clippy cargo clippy --workspace --all-targets --locked -- -D warnings
+run_stage tests cargo test --workspace --locked --quiet
+run_stage guards scripts/test_guards
+run_stage adapters scripts/sync_agent_adapters --check
+run_stage duplicates scripts/check_duplicates
+run_stage licences .tools/venv/bin/reuse lint
+run_stage dependencies cargo deny --all-features check licenses bans sources
+run_stage smoke scripts/smoke_test
+printf 'green, started %s\n' "$started_at" > "$log_directory/last_result"
+echo "scripts/check: green"
