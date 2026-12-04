@@ -11,3 +11,4 @@
 | [models.md](models.md) | Which models are available per vendor and tier |
 | [design-references.md](design-references.md) | What the app-refs exports contain and the values measured from them |
 | [machine-setup.md](machine-setup.md) | What the agent machine has and lacks |
+| [vm-image.md](vm-image.md) | How to build and run the QEMU virtual machine test image without root |

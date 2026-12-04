@@ -1624,8 +1624,19 @@
         "docs/research/vm-image.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "researcher": {
+          "vendor": "google",
+          "model": "gemini-4-neon-high",
+          "attempts": 3
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1058",
