@@ -1520,6 +1520,28 @@
       }
     },
     {
+      "id": "T-1071",
+      "title": "Contain arbitrary panic payload destructors and verify ERROR event level",
+      "milestone": "M1",
+      "crate": "shell_interface",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1053"
+      ],
+      "acceptance_tests": [
+        "crates/shell_interface/tests/panic_boundary.rs::nested_panicking_payload_destructor_still_returns_reset",
+        "crates/shell_interface/tests/panic_boundary.rs::panic_is_logged_with_widget_name"
+      ],
+      "files": [
+        "crates/shell_interface/src/panic_boundary.rs",
+        "docs/architecture/crates/shell_interface.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1054",
       "title": "Panic hook writes a crash report with a backtrace",
       "milestone": "M1",
@@ -1789,7 +1811,8 @@
         "T-1053",
         "T-1054",
         "T-1062",
-        "T-1064"
+        "T-1064",
+        "T-1071"
       ],
       "acceptance_tests": [
         "docs/roadmap/reviews/M1-architecture.md marks each decision record kept, superseded by a new record, or violated with a new task"
