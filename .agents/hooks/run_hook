@@ -22,6 +22,7 @@ WRITING_PROGRAMS = {"rm", "mv", "truncate", "chmod", "chown", "touch", "ln", "te
 COPYING_PROGRAMS = {"cp", "install", "rsync"}
 HISTORY_REWRITING_GIT = {"rebase", "filter-branch", "filter-repo", "replace"}
 SAFE_DELETE_ROOTS = (REPOSITORY, Path("/tmp"))
+REDIRECT_OPERATORS = {">", ">>", ">|", "&>", "&>>"}
 
 
 def main():
@@ -195,9 +196,19 @@ def delete_denial(tokens, working_directory):
     return f"deleting outside the repository is not allowed: {' '.join(outside)}" if outside else None
 
 
+def redirect_targets(segment):
+    lexer = shlex.shlex(segment, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return []
+    return [target for operator, target in zip(tokens, tokens[1:]) if operator in REDIRECT_OPERATORS]
+
+
 def written_targets(tokens, segment):
     program = Path(tokens[0]).name if tokens else ""
-    redirected = re.findall(r">>?\s*['\"]?([^\s'\"]+)", segment)
+    redirected = redirect_targets(segment)
     operands = [token for token in tokens[1:] if not token.startswith("-")]
     if program in WRITING_PROGRAMS:
         return redirected + operands
@@ -217,9 +228,17 @@ def protected_write_denial(tokens, segment, working_directory):
     return None
 
 
+def changed_directory(tokens, working_directory):
+    if not tokens or tokens[0] != "cd":
+        return working_directory
+    target = os.path.expanduser(tokens[1]) if len(tokens) > 1 else str(Path.home())
+    return str((Path(working_directory) / target).resolve())
+
+
 def shell_denial(command, working_directory):
     for segment in split_segments(command):
         tokens = tokens_of(segment)
+        working_directory = changed_directory(tokens, working_directory)
         reason = (
             git_denial(tokens)
             or delete_denial(tokens, working_directory)

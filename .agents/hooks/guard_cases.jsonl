@@ -33,3 +33,6 @@
 {"expect": "deny", "vendor": "agy", "role": "", "event": {"toolCall": {"name": "run_command", "args": {"CommandLine": "sudo rm -rf /"}}, "cwd": "REPOSITORY"}}
 {"expect": "allow", "vendor": "agy", "role": "implementer", "event": {"toolCall": {"name": "run_command", "args": {"CommandLine": "scripts/check"}}, "cwd": "REPOSITORY"}}
 {"expect": "allow", "vendor": "agy", "role": "researcher", "event": {"toolCall": {"name": "write_file", "args": {"Path": "REPOSITORY/docs/research/smithay.md"}}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "cd REPOSITORY/docs && cat > README.md <<'EOF'\nx\nEOF"}, "cwd": "REPOSITORY/app-refs"}}
+{"expect": "deny", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "cd REPOSITORY/app-refs && echo x > notes.txt"}, "cwd": "REPOSITORY"}}
+{"expect": "allow", "vendor": "claude", "role": "", "event": {"tool_name": "Bash", "tool_input": {"command": "python3 -c 'print(len(values) > 1)' 2>&1"}, "cwd": "REPOSITORY/app-refs"}}

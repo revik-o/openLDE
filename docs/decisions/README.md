@@ -1,0 +1,20 @@
+# Decision records
+
+| Record | Decision |
+| --- | --- |
+| [ADR-0001](ADR-0001-project-name.md) | The project is called openLDE |
+| [ADR-0002](ADR-0002-licence-and-reuse.md) | GPL-3.0-only with REUSE.toml, design exports under a separate licence reference |
+| [ADR-0003](ADR-0003-monolith-with-firewalls.md) | One process with three firewalls |
+| [ADR-0004](ADR-0004-smithay-git-pin.md) | Pin Smithay to a git revision of master |
+| [ADR-0005](ADR-0005-shell-ui-as-textures.md) | Shell UI is painted into textures inside the compositor; iced is the default bet |
+| [ADR-0006](ADR-0006-toolchain-pin.md) | Rust 1.98.0 and edition 2024, pinned |
+| [ADR-0007](ADR-0007-code-rule-enforcement.md) | The code rules are enforced by clippy and tools/code_style_check |
+| [ADR-0008](ADR-0008-duplicate-detection.md) | jscpd and cargo-dupes detect duplicates |
+| [ADR-0009](ADR-0009-google-vendor-through-antigravity.md) | The Google vendor runs through the Antigravity CLI |
+| [ADR-0010](ADR-0010-model-roster.md) | Model roster with GPT-6.2 Sol for the big OpenAI tier |
+| [ADR-0011](ADR-0011-harness-in-python.md) | The agent harness is written in Python 3, the product in Rust |
+| [ADR-0012](ADR-0012-guard-outcomes.md) | Integrity failures are rescued and reset, process failures are reported |
+| [ADR-0013](ADR-0013-test-layout.md) | Tests live where the guards can recognise them |
+| [ADR-0014](ADR-0014-background-role-runs.md) | Roles run in the background and the lead waits in short steps |
+| [ADR-0015](ADR-0015-milestone-branch.md) | Milestone 0 is reviewed on a branch before it reaches main |
+| [ADR-0016](ADR-0016-crate-boundaries.md) | Crate dependency graph |
