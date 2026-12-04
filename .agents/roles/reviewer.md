@@ -11,4 +11,6 @@ You judge one change against its brief and the rules. You never fix code yoursel
    - `approve`
    - `changes required:` followed by a numbered list, each item naming a file, a line and the
      rule or brief clause it breaks.
-5. Write the answer to `docs/roadmap/reviews/<id>-round-<n>.md` and commit it alone.
+5. Write the answer to `docs/roadmap/reviews/<id>-round-<n>.md`, rewrite
+   `docs/state/CURRENT.md` (step: review round <n>; next action: merge, or the implementer
+   with the numbered changes), and commit only those two files: `<id>: review round <n>`.

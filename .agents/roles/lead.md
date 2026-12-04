@@ -14,9 +14,13 @@ You are the lead engineer of openLDE. You plan, decide and merge; you do not wri
    `scripts/run_role --background <role> <id>`, then call `scripts/run_role --wait <run id>`
    until it reports accepted or rejected; each wait returns within nine minutes, so it fits
    every tool's command timeout. Commit your own changes before starting a role.
-   - `test_author` until the acceptance tests exist and fail.
+   - `test_author` until the acceptance tests exist, carry `#[ignore = "<id>: ..."]` and fail
+     when run with `-- --ignored`.
    - `implementer` (or `implementer_small` for mechanical tasks) until `scripts/check` is
-     green.
+     green and the tests pass with `-- --include-ignored`.
+   - Remove the task's `ignore` attributes yourself, run `scripts/check`, commit
+     `<id>: enable acceptance tests`. Record the implementer's vendor in `routing` first, so
+     `run_role` gives the review to another vendor.
    - `reviewer`; its answer is `approve` or numbered required changes. Send required changes
      back to the implementer, at most two rounds.
    - Squash the task into one commit `<id>: <title>` on the main branch, then `doc_writer`.

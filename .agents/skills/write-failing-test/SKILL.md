@@ -30,7 +30,12 @@ Implementers may not edit any of these paths; the hooks block it.
 - Add only the signatures the test needs, returning a neutral value such as `0.0`,
   `Vec::new()` or `Default::default()`, so the test compiles and fails on its assertion.
 - Never use `todo!()` or `unimplemented!()`: clippy denies them.
-- Run `scripts/test <test_name>` and copy the failure message into your report.
+- Mark every new acceptance test `#[ignore = "<id>: failing until implemented"]`, with the
+  task id, so the branch stays green and `scripts/check` passes after your commit.
+- Run `scripts/test <test_name> -- --ignored` and copy each failure message into your
+  report: every new test must fail on its assertion, not on a panic in setup.
+- The lead removes the `ignore` attributes once the implementer is done; a task cannot be
+  marked done while any test still carries its id (`scripts/check_roadmap`).
 
 ## Scenario format
 

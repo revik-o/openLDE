@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -91,6 +92,23 @@ def cycle_problems(tasks_by_id):
     return problems
 
 
+def ignored_test_identifiers():
+    listing = subprocess.run(
+        ["git", "grep", "-h", "-o", "-E", r"ignore = \"T-[0-9]{4}", "--", "*.rs"],
+        cwd=REPOSITORY, capture_output=True, text=True,
+    ).stdout
+    return {line.split('"')[-1] for line in listing.splitlines()}
+
+
+def ignored_done_problems(tasks):
+    ignored = ignored_test_identifiers()
+    return [
+        f"{task.get('id')}: done while tests still carry #[ignore = \"{task.get('id')}: ...\"]"
+        for task in tasks
+        if task.get("status") == "done" and task.get("id") in ignored
+    ]
+
+
 def roadmap_problems(roadmap):
     milestones = roadmap.get("milestones", [])
     tasks = roadmap.get("tasks", [])
@@ -103,7 +121,7 @@ def roadmap_problems(roadmap):
     for task in tasks:
         problems += field_problems(task, milestone_order, areas)
         problems += dependency_problems(task, tasks_by_id, milestone_order)
-    return problems + cycle_problems(tasks_by_id)
+    return problems + cycle_problems(tasks_by_id) + ignored_done_problems(tasks)
 
 
 def main():

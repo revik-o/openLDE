@@ -20,3 +20,4 @@
 | [ADR-0016](ADR-0016-crate-boundaries.md) | Crate dependency graph |
 | [ADR-0017](ADR-0017-design-exports-licence.md) | Design exports are CC-BY-SA-4.0 |
 | [ADR-0018](ADR-0018-agents-on-the-workstation.md) | The agent loop runs on the human's workstation |
+| [ADR-0019](ADR-0019-ignored-acceptance-tests.md) | New acceptance tests start ignored and the lead enables them |

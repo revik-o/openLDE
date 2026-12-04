@@ -7,11 +7,14 @@ description: Implementer skill. The change-and-check loop, builder and chain sty
 
 ## Loop
 
-1. Run the failing tests named in the brief: `scripts/test <test_name>`.
+1. Run the failing tests named in the brief. They start ignored with the task id, so run
+   them with `scripts/test <test_name> -- --include-ignored`.
 2. Make the smallest change that moves one test to green.
 3. Run `scripts/check`. Fix whatever it reports; never weaken a rule to pass it.
 4. Commit the green step: `<id>: <what changed>`. Rewrite the baton.
-5. Repeat until every acceptance test passes. At most three failed attempts at one step, then
+5. Repeat until every acceptance test passes with `-- --include-ignored`. Leave the
+   `ignore` attributes alone: tests are not yours to edit, the lead removes them. At most
+   three failed attempts at one step, then
    report `blocked: <failing output> <what you tried>` and stop.
 
 ## Builder style
