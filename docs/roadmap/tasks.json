@@ -256,8 +256,19 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1005",

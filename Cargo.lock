@@ -778,7 +778,10 @@ version = "0.1.0"
 name = "openlde_end_to_end_testing"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openlde_configuration",
+ "rustix",
+ "wayland-client",
 ]
 
 [[package]]

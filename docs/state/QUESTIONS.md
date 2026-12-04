@@ -3,6 +3,43 @@
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
 
+## Q-0012 (2026-12-04): May T-1004 update Cargo.lock?
+
+T-1004 permits adding `rustix` and `wayland-client` dependencies but does not list
+`Cargo.lock` among the allowed files. Cargo must add both to the crate's dependency list in
+the lockfile; `scripts/test` and `scripts/check` use `--locked`.
+
+- A: allow the generated `Cargo.lock` update for this task.
+- B: revise the task's dependency or file-scope requirements.
+
+Recommendation: A. The full check and both acceptance tests passed with the generated update.
+The implementer restored `Cargo.lock` to respect the current brief; the lead can apply the
+update after resolving the scope.
+
+Answer: (lead, nothing needed from the human) A. `Cargo.lock` is generated: a task that may add a dependency may update it. The briefs and the implementer role now say so.
+
+## Q-0011 (2026-12-04): scripts/check is red in every task worktree
+
+`scripts/lead_task start --worktree` puts worktrees under `target/worktrees/`. In
+`scripts/check_duplicates`, `cargo dupes --exclude target` then excludes every source file and
+stops with `Error: No source files found`. The same command without `--exclude target` passes
+in the T-1004 worktree, so the path is the likely cause. `scripts/check` stops at this stage,
+so licences, dependencies and smoke do not run after it.
+
+- A: the lead changes `scripts/check_duplicates` so that only the repository's own `target/`
+  is left out, for example by analysing `crates` and `tools` only (not tried yet).
+- B: `scripts/lead_task` puts worktrees outside `target/` (a protected file, needs your
+  approval).
+
+Recommendation: A, before the implementer of T-1004 runs, because `scripts/lead_task enable`
+also requires a green `scripts/check`.
+
+Update (test_author, same day): the stop hook required a fix, so option A is done in another
+form, in commit 48d9767: the exclude is now `"$PWD/target/"`. `scripts/check` is green in the
+T-1004 worktree. Nothing blocks on this question; please review the change to the gate.
+
+Answer: (lead, nothing needed from the human) Option A on main in 58d838a: `cargo dupes` runs without `--exclude target`, because it already skips `target/`; the T-1004 change is replaced by it.
+
 ## Q-0010 (2026-12-04): How should server-side title bars look?
 
 No canvas shows an openLDE title bar: the Telegram canvas shows Telegram's own controls drawn
