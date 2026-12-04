@@ -19,7 +19,7 @@ over its content. M1 needs title bars for applications that ask for server-side 
 Recommendation: A for M1 (T-1022, T-1024, T-1025); C whenever you have time, and the tokens
 follow it.
 
-Answer:
+Answer: (Human answer) A. Also would like to mention that titlebar can be hided when Application like `telegram` have custom title bar. I guess you know this
 
 ## Q-0009 (2026-12-04): Push the milestone branch and merge it into main?
 

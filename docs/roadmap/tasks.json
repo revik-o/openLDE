@@ -638,7 +638,7 @@
     },
     {
       "id": "T-1021",
-      "title": "Server-side decorations negotiated through xdg-decoration",
+      "title": "Decoration mode negotiated through xdg-decoration; client-side requests are honoured",
       "milestone": "M1",
       "crate": "compositor",
       "type": "feature",
@@ -647,7 +647,8 @@
         "T-1008"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/decorations.rs::server_side_mode_is_negotiated"
+        "crates/compositor/tests/decorations.rs::server_side_mode_is_negotiated",
+        "crates/compositor/tests/decorations.rs::client_side_request_is_honoured"
       ],
       "files": [
         "crates/compositor/src/",
@@ -766,7 +767,9 @@
         "T-1021"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/decorations.rs::decorated_window_has_title_bar_above_it"
+        "crates/compositor/tests/decorations.rs::decorated_window_has_title_bar_above_it",
+        "crates/compositor/tests/decorations.rs::client_side_window_has_no_title_bar",
+        "crates/compositor/tests/decorations.rs::window_without_decoration_negotiation_has_no_title_bar"
       ],
       "files": [
         "crates/compositor/src/",
