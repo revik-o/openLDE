@@ -1,5 +1,5 @@
 /target/
-/.tools/
+/.tools
 /docs/state/STOP
 /docs/state/sessions.log
 /rescue/
