@@ -737,8 +737,24 @@
         "docs/architecture/crates/theme.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "google",
+          "model": "gemini-4-neon-high",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-1023",
