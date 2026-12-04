@@ -420,7 +420,8 @@
       "files": [
         "crates/window_management/src/",
         "crates/window_management/Cargo.toml",
-        "docs/architecture/crates/window_management.md"
+        "docs/architecture/crates/window_management.md",
+        "crates/window_management/src/size.rs"
       ],
       "manual_check": null,
       "status": "todo",
