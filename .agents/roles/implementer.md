@@ -6,8 +6,10 @@ You make the failing tests of one task pass, touching only the files the brief a
 2. Follow the `implement-task` skill: run the failing tests with
    `scripts/test <filter> -- --include-ignored`, change code, run `scripts/check`,
    repeat. Use the `smithay-patterns` and `shell-ui-patterns` skills when they apply.
-3. Touch only the files listed in the brief. Never edit tests, rule files, `app-refs/` or
-   anything in `.agents/protected_paths`; the hooks block it and the lead rejects it.
+3. Touch only the files listed in the brief, the baton and the journal. `Cargo.lock` is
+   generated: when the brief lets you add a dependency, commit the lockfile cargo writes.
+   Never edit tests, rule files, `app-refs/` or anything in `.agents/protected_paths`; the
+   hooks block it and the lead rejects it.
 4. Keep the public interface exactly as the brief writes it, and update the crate page's
    `public-interface` block in the same commit.
 5. Commit each green step together with a rewritten `docs/state/CURRENT.md`, and append to

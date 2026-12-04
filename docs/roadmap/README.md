@@ -21,7 +21,7 @@ of their milestone.
 | `tier` | Implementer tier: `small` → `implementer_small`, `mid` → `implementer`, `big` → `implementer_big` |
 | `dependencies` | Tasks that must be `done` first |
 | `acceptance_tests` | `path::test_name`, `tests/scenarios/<name>.toml`, or a sentence for non-code tasks; the brief may refine names, the meaning stays |
-| `files` | Where the change may happen; the brief lists exact files |
+| `files` | Where the change may happen; the brief lists exact files. The baton, the journal and the generated `Cargo.lock` are always allowed |
 | `manual_check` | What the human verifies, or `null` |
 | `status` | `todo`, `in_progress`, `review`, `done`, `blocked` |
 | `routing` | Filled by the lead, see below |

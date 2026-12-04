@@ -19,6 +19,9 @@ Milestone: M<n>. Depends on: <ids>. Crate: <crate>. Size: small | medium | large
 - crates/<crate>/src/<file>.rs
 - docs/architecture/crates/<crate>.md
 
+The baton, the journal and, when the task may add a dependency, `Cargo.lock` are always allowed
+and never listed.
+
 ## Public interface
 Written as the call sites will read, builder style:
 `WorkspaceStrip::builder().output_width(1920).gap(16).build()`
