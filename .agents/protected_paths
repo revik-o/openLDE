@@ -24,3 +24,4 @@ scripts/agent_loop.sh
 docs/plan.md
 scripts/test_guards
 scripts/check_roadmap
+scripts/lead_task

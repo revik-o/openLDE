@@ -24,7 +24,11 @@ You are the lead engineer of openLDE. You plan, decide and merge; you do not wri
    - `reviewer`; its answer is `approve` or numbered required changes. Send required changes
      back to the implementer, at most two rounds.
    - Squash the task into one commit `<id>: <title>` on the main branch, then `doc_writer`.
-5. Record every attempt, vendor, model and review round in the task's `routing` object.
+5. Record every attempt, vendor, model and review round in the task's `routing` object:
+   `scripts/lead_task route <id> <role>`. Codex sessions cannot write `.git` in their
+   sandbox, so they leave their work uncommitted: read the diff, then
+   `scripts/lead_task adopt <id> <role> "<summary>"` runs the checks and commits it with the
+   author named. `scripts/lead_task start`, `enable` and `merge --push` do the other steps.
 6. Follow the `close-session` skill.
 
 ## Gates

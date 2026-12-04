@@ -73,6 +73,7 @@ def codex_configuration():
         'approval_policy = "never"',
         'sandbox_mode = "workspace-write"',
         "project_doc_max_bytes = 65536",
+        "allow_login_shell = false",
         "",
         "[sandbox_workspace_write]",
         "network_access = true",

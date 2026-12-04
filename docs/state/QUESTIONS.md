@@ -3,6 +3,24 @@
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
 
+## Q-0010 (2026-12-04): How should server-side title bars look?
+
+No canvas shows an openLDE title bar: the Telegram canvas shows Telegram's own controls drawn
+over its content. M1 needs title bars for applications that ask for server-side decorations
+(terminals such as foot, many Qt and SDL apps).
+
+- A: a 40 px bar in `surface/titlebar` (#EEF1F5 light, #1D2129 dark), the title in
+  `text/primary`, and the UI kit's "Window controls" (three 24 px circles, 28 px apart) on the
+  right, with the window's 12 px corner radius on top.
+- B: the Telegram look: no separate bar, white line glyphs over the window's own top edge
+  (only possible for clients that draw their own header).
+- C: you add a canvas of a decorated window to `app-refs/`.
+
+Recommendation: A for M1 (T-1022, T-1024, T-1025); C whenever you have time, and the tokens
+follow it.
+
+Answer:
+
 ## Q-0009 (2026-12-04): Push the milestone branch and merge it into main?
 
 M0 is on the local branch `milestone/m0-foundation`, one commit per green step on top of

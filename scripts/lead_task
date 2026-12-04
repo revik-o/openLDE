@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+TASKS_FILE = REPOSITORY / "docs/roadmap/tasks.json"
+BATON = REPOSITORY / "docs/state/CURRENT.md"
+JOURNAL_DIRECTORY = REPOSITORY / "docs/state/journal"
+LEDGER = REPOSITORY / "docs/state/sessions.log"
+MAIN_BRANCH = "main"
+ATTRIBUTION = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def git(*arguments, check=True):
+    completed = subprocess.run(["git", *arguments], cwd=REPOSITORY, capture_output=True, text=True)
+    if check and completed.returncode != 0:
+        raise SystemExit(f"lead_task: git {' '.join(arguments)} failed:\n{completed.stdout}{completed.stderr}")
+    return completed.stdout.strip()
+
+
+def load_roadmap():
+    return json.loads(TASKS_FILE.read_text(encoding="utf-8"))
+
+
+def save_roadmap(roadmap):
+    TASKS_FILE.write_text(json.dumps(roadmap, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def find_task(roadmap, task_id):
+    task = next((task for task in roadmap["tasks"] if task["id"] == task_id), None)
+    if task is None:
+        raise SystemExit(f"lead_task: unknown task {task_id}")
+    return task
+
+
+def short_name(title):
+    words = re.findall(r"[a-z0-9]+", title.lower())
+    return "-".join(words[:4])
+
+
+def branch_of(task):
+    return f"task/{task['id']}-{short_name(task['title'])}"
+
+
+def write_baton(task, branch, step, next_action, author):
+    BATON.write_text(
+        f"Task: {task['id']} {task['title']}\nBranch: {branch}\nStep: {step}\n"
+        f"Last green commit: {git('rev-parse', '--short', 'HEAD')}\nNext action: {next_action}\n"
+        f"Blockers: none\nUpdated: {now():%Y-%m-%d %H:%M} UTC by {author}\n",
+        encoding="utf-8",
+    )
+
+
+def append_journal(text):
+    JOURNAL_DIRECTORY.mkdir(parents=True, exist_ok=True)
+    path = JOURNAL_DIRECTORY / f"{now():%Y-%m-%d}.md"
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(f"\n## {now():%H:%M} UTC {text}\n")
+
+
+def run_check():
+    completed = subprocess.run(["scripts/check"], cwd=REPOSITORY, capture_output=True, text=True)
+    if completed.returncode != 0:
+        raise SystemExit("lead_task: scripts/check is red\n" + completed.stdout[-3000:])
+
+
+def commit(message):
+    git("add", "-A")
+    git("commit", "-q", "-m", f"{message}\n\n{ATTRIBUTION}")
+
+
+def start(options):
+    roadmap = load_roadmap()
+    task = find_task(roadmap, options.task)
+    if git("status", "--porcelain"):
+        raise SystemExit("lead_task: the tree is not clean")
+    branch = branch_of(task)
+    git("switch", "-q", "-c", branch, options.base)
+    write_baton(task, branch, "1 of 4, test author writes the failing acceptance tests",
+                f"scripts/run_role test_author {task['id']}", options.author)
+    commit(f"{task['id']}: start")
+    print(branch)
+
+
+def latest_run(task_id, role):
+    entries = [json.loads(line).get("ledger", {}) for line in LEDGER.read_text().splitlines() if line.strip()]
+    matching = [entry for entry in entries if entry.get("task") == task_id and entry.get("role") == role and entry.get("model")]
+    if not matching:
+        raise SystemExit(f"lead_task: no ledger entry for {task_id} {role}")
+    return matching, matching[-1]
+
+
+def route(options):
+    roadmap = load_roadmap()
+    task = find_task(roadmap, options.task)
+    runs, last = latest_run(options.task, options.role)
+    record = {"vendor": last["vendor"], "model": last["model"], "attempts": len(runs)}
+    if options.role == "reviewer":
+        record = {"vendor": last["vendor"], "model": last["model"], "rounds": len(runs)}
+    task.setdefault("routing", {})[options.role] = record
+    save_roadmap(roadmap)
+    commit(f"{task['id']}: route {options.role} to {last['model']}")
+    print(json.dumps(record))
+
+
+def adopt(options):
+    roadmap = load_roadmap()
+    task = find_task(roadmap, options.task)
+    if not git("status", "--porcelain"):
+        raise SystemExit("lead_task: nothing to adopt")
+    _, last = latest_run(options.task, options.role)
+    run_check()
+    write_baton(task, git("branch", "--show-current"), f"{options.role} finished, work adopted by the lead",
+                options.next_action, options.author)
+    commit(f"{task['id']}: {options.summary}\n\nWritten by {options.role} ({last['tool']}, {last['model']}); "
+           "committed by the lead because the session could not write .git")
+    print(git("log", "--oneline", "-1"))
+
+
+def enable(options):
+    roadmap = load_roadmap()
+    task = find_task(roadmap, options.task)
+    marker = re.compile(r'^\s*#\[ignore = "' + re.escape(task["id"]) + r':[^"]*"\]\s*\n', re.MULTILINE)
+    files = git("grep", "-l", f'ignore = "{task["id"]}', "--", "*.rs", check=False).splitlines()
+    for relative in files:
+        path = REPOSITORY / relative
+        path.write_text(marker.sub("", path.read_text(encoding="utf-8")), encoding="utf-8")
+    run_check()
+    write_baton(task, git("branch", "--show-current"), "3 of 4, acceptance tests enabled",
+                f"scripts/run_role reviewer {task['id']}", options.author)
+    commit(f"{task['id']}: enable acceptance tests")
+    print(f"enabled in {len(files)} files")
+
+
+def merge(options):
+    roadmap = load_roadmap()
+    task = find_task(roadmap, options.task)
+    branch = git("branch", "--show-current")
+    if branch == MAIN_BRANCH or git("status", "--porcelain"):
+        raise SystemExit("lead_task: run merge on the clean task branch")
+    git("switch", "-q", MAIN_BRANCH)
+    git("merge", "--squash", branch)
+    roadmap = load_roadmap()
+    task = find_task(roadmap, options.task)
+    task["status"] = "done"
+    save_roadmap(roadmap)
+    write_baton(task, MAIN_BRANCH, "4 of 4, merged", "pick the next task", options.author)
+    append_journal(f"{task['id']} merged ({options.author})\n\n{options.note or 'Squash-merged from ' + branch + '.'}")
+    run_check()
+    commit(f"{task['id']}: {task['title']}")
+    if options.push:
+        git("push", "-q", "origin", MAIN_BRANCH)
+    print(git("log", "--oneline", "-1"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Lead steps of the openLDE task loop.")
+    parser.add_argument("--author", default="lead")
+    commands = parser.add_subparsers(dest="command", required=True)
+    start_parser = commands.add_parser("start")
+    start_parser.add_argument("task")
+    start_parser.add_argument("--base", default=MAIN_BRANCH)
+    route_parser = commands.add_parser("route")
+    route_parser.add_argument("task")
+    route_parser.add_argument("role")
+    adopt_parser = commands.add_parser("adopt")
+    adopt_parser.add_argument("task")
+    adopt_parser.add_argument("role")
+    adopt_parser.add_argument("summary")
+    adopt_parser.add_argument("--next-action", default="lead enables the acceptance tests")
+    enable_parser = commands.add_parser("enable")
+    enable_parser.add_argument("task")
+    merge_parser = commands.add_parser("merge")
+    merge_parser.add_argument("task")
+    merge_parser.add_argument("--note")
+    merge_parser.add_argument("--push", action="store_true")
+    options = parser.parse_args()
+    {"start": start, "route": route, "adopt": adopt, "enable": enable, "merge": merge}[options.command](options)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -11,6 +11,7 @@ You make the failing tests of one task pass, touching only the files the brief a
 4. Keep the public interface exactly as the brief writes it, and update the crate page's
    `public-interface` block in the same commit.
 5. Commit each green step together with a rewritten `docs/state/CURRENT.md`, and append to
-   the journal. Done means `scripts/check` is green and every acceptance test passes with
-   `-- --include-ignored`. After three failed attempts stop and report `blocked:` with the
-   failing output and what you tried.
+   the journal. If your sandbox cannot write `.git`, leave the green work uncommitted with the
+   rewritten baton and say so; the lead commits it. Done means `scripts/check` is green and
+   every acceptance test passes with `-- --include-ignored`. After three failed attempts stop
+   and report `blocked:` with the failing output and what you tried.

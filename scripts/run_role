@@ -115,6 +115,7 @@ def command_for(tool, model, prompt, role_configuration):
             "-m", model, "-c", f'model_reasoning_effort="{effort}"',
             "-c", f"sandbox_workspace_write.writable_roots={writable}",
             "-c", "sandbox_workspace_write.network_access=true",
+            "-c", "allow_login_shell=false",
             "--json", "--dangerously-bypass-hook-trust", prompt,
         ]
     return ["agy", "-p", prompt, "--model", model, "--output-format", "json", "--dangerously-skip-permissions"]
