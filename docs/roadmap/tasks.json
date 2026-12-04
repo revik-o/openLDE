@@ -384,8 +384,24 @@
         "docs/architecture/crates/window_management.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "google",
+          "model": "gemini-4-neon-high",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1010",

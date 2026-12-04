@@ -1,0 +1,4 @@
+changes required:
+1. crates/window_management/tests/window_list.rs:65 misses the brief’s `raise` behavior. The permutation check passes if `raise` leaves the list untouched. Add coverage for moving an existing window to the top while preserving the order of the others, and check the return value for present and absent identifiers.
+2. crates/window_management/tests/window_list.rs:73 misses the brief’s `set_state` behavior. The test discards the return value and only inspects identifiers. Add coverage for storing the requested state without changing the stacking order, and check the return value for present and absent identifiers.
+3. crates/window_management/tests/window_list.rs:63 leaves repeated adds out of the brief’s random operation sequences. The guard skips `add` when the identifier already exists. Add coverage that a repeated add replaces the record, moves it to the top and leaves only one copy of the identifier, as documented in the crate page.
