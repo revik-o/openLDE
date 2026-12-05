@@ -1,0 +1,24 @@
+name = "boot_only"
+description = "Boot the test image with graphics, input and a tester session on seat0"
+theme = "light"
+output = { width = 1280, height = 800, scale = 1.0 }
+
+[[step]]
+action = "expect"
+property = "guest_device_exists"
+equals = "/dev/dri/card0"
+
+[[step]]
+action = "expect"
+property = "guest_device_exists"
+equals = "/dev/uinput"
+
+[[step]]
+action = "expect"
+property = "active_session_user"
+equals = "tester"
+
+[[step]]
+action = "expect"
+property = "active_session_seat"
+equals = "seat0"

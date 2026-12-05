@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+
+import argparse
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import tempfile
+
+
+DEFAULT_IMAGE = Path(__file__).resolve().parents[1] / ".tools/vm/openlde-test.qcow2"
+IMAGE_BYTES = 2 * 1024 ** 3
+GUEST_PACKAGES = (
+    "linux-image-amd64", "initramfs-tools", "systemd-sysv", "udev", "dbus",
+    "dbus-user-session", "libpam-systemd", "login", "kbd", "kmod", "iproute2",
+    "libegl-mesa0", "libgles2", "libgl1-mesa-dri", "libgbm1", "libdrm2",
+    "libwayland-server0", "libwayland-client0", "libxkbcommon0", "libpixman-1-0",
+    "libfontconfig1", "fonts-dejavu-core", "libinput10", "libseat1", "foot",
+)
+CONFIGURE_GUEST = r"""
+set -eu
+guest_root=$1
+chroot "$guest_root" useradd --create-home --uid 1000 --shell /bin/bash \
+    --groups video,render,input tester
+chroot "$guest_root" passwd --delete tester
+printf 'openlde-vm\n' > "$guest_root/etc/hostname"
+printf '127.0.0.1 localhost openlde-vm\n' > "$guest_root/etc/hosts"
+printf '/dev/vda / ext4 defaults 0 1\n' > "$guest_root/etc/fstab"
+install -d "$guest_root/etc/modules-load.d" "$guest_root/etc/udev/rules.d" \
+    "$guest_root/etc/systemd/system/getty@tty1.service.d" \
+    "$guest_root/etc/systemd/system/multi-user.target.wants" \
+    "$guest_root/mnt/build" "$guest_root/mnt/output"
+printf 'virtio_gpu\nuinput\n' > "$guest_root/etc/modules-load.d/openlde-vm.conf"
+printf '%s\n' 'KERNEL=="uinput", MODE="0660", GROUP="input"' \
+    > "$guest_root/etc/udev/rules.d/99-openlde-uinput.rules"
+for share in build output
+do
+    access=rw
+    if [ "$share" = build ]; then access=ro; fi
+    cat > "$guest_root/etc/systemd/system/mnt-$share.mount" <<UNIT
+[Unit]
+ConditionKernelCommandLine=!openlde.boot_test=1
+
+[Mount]
+What=openlde-$share
+Where=/mnt/$share
+Type=virtiofs
+Options=$access
+UNIT
+done
+cat > "$guest_root/etc/systemd/system/getty@tty1.service.d/autologin.conf" <<'UNIT'
+[Unit]
+Wants=mnt-build.mount mnt-output.mount
+After=mnt-build.mount mnt-output.mount
+
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin tester --noclear %I $TERM
+UNIT
+cat > "$guest_root/home/tester/.bash_profile" <<'PROFILE'
+if [ "$(tty)" = /dev/tty1 ] && [ -x /mnt/build/openlde ]; then
+    exec /mnt/build/openlde --drm >/mnt/output/openlde.log 2>&1
+fi
+PROFILE
+chroot "$guest_root" chown tester:tester /home/tester/.bash_profile
+cat > "$guest_root/etc/systemd/system/openlde-boot-test.service" <<'UNIT'
+[Unit]
+ConditionKernelCommandLine=openlde.boot_test=1
+After=getty@tty1.service systemd-logind.service systemd-modules-load.service
+Wants=getty@tty1.service systemd-logind.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/openlde-boot-test
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+UNIT
+ln -s ../openlde-boot-test.service \
+    "$guest_root/etc/systemd/system/multi-user.target.wants/openlde-boot-test.service"
+install -d "$guest_root/usr/local/lib"
+cat > "$guest_root/usr/local/lib/openlde-boot-test" <<'PROBE'
+for attempt in $(seq 1 45)
+do
+    session=$(loginctl show-seat seat0 --property=ActiveSession --value 2>/dev/null)
+    if [ -n "$session" ] && [ -c /dev/dri/card0 ] && [ -c /dev/uinput ]; then
+        printf 'OPENLDE_BOOT guest_device_exists=/dev/dri/card0\n'
+        printf 'OPENLDE_BOOT guest_device_exists=/dev/uinput\n'
+        printf 'OPENLDE_BOOT active_session_user=%s\n' \
+            "$(loginctl show-session "$session" --property=Name --value)"
+        printf 'OPENLDE_BOOT active_session_seat=%s\n' \
+            "$(loginctl show-session "$session" --property=Seat --value)"
+        systemctl --no-block poweroff
+        exit
+    fi
+    sleep 1
+done
+printf 'OPENLDE_BOOT failed=timed out waiting for graphics, input and an active session\n'
+systemctl --no-block poweroff
+exit 1
+PROBE
+chroot "$guest_root" cp -L /vmlinuz /boot/openlde-vmlinuz
+chroot "$guest_root" cp -L /initrd.img /boot/openlde-initrd
+"""
+
+
+def bootstrap(disk, staging, environment):
+    subprocess.run(
+        [
+            "mmdebstrap", "--mode=unshare", "--variant=minbase", "--format=ext4",
+            "--architectures=amd64", f"--include={','.join(GUEST_PACKAGES)}",
+            f"--customize-hook={CONFIGURE_GUEST}",
+            f"--customize-hook=copy-out /boot/openlde-vmlinuz /boot/openlde-initrd {shlex.quote(str(staging))}",
+            "trixie", disk, "https://deb.debian.org/debian",
+        ],
+        env=environment, check=True,
+    )
+
+
+def convert_disk(disk, image, compress, environment):
+    with disk.open("r+b") as raw_image:
+        if disk.stat().st_size > IMAGE_BYTES:
+            raise ValueError("guest filesystem is larger than 2 GiB")
+        raw_image.truncate(IMAGE_BYTES)
+    result = subprocess.run(["e2fsck", "-pf", disk], env=environment, check=False)
+    if result.returncode not in (0, 1, 2):
+        result.check_returncode()
+    subprocess.run(["resize2fs", disk], env=environment, check=True)
+    compression = ["-c"] if compress else []
+    subprocess.run(
+        ["qemu-img", "convert", "-f", "raw", "-O", "qcow2", *compression, disk, image],
+        env=environment, check=True,
+    )
+
+
+def build(image, compress):
+    image.parent.mkdir(parents=True, exist_ok=True)
+    environment = os.environ | {"PATH": os.environ.get("PATH", os.defpath) + ":/usr/sbin:/sbin"}
+    with tempfile.TemporaryDirectory(prefix=".openlde-image-", dir=image.parent) as temporary:
+        staging = Path(temporary)
+        raw_image = staging / "disk.ext4"
+        staged_image = staging / "disk.qcow2"
+        bootstrap(raw_image, staging, environment)
+        convert_disk(raw_image, staged_image, compress, environment)
+        for name in ("vmlinuz", "initrd"):
+            (staging / f"openlde-{name}").replace(image.with_name(name))
+        staged_image.replace(image)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Build the rootless openLDE QEMU test image")
+    parser.add_argument("--compress", action="store_true", help="compress the qcow2 image")
+    parser.add_argument("--output", type=Path, default=DEFAULT_IMAGE, help="path to the qcow2 image")
+    arguments = parser.parse_args()
+    image = arguments.output.resolve()
+    if image.name in ("vmlinuz", "initrd"):
+        parser.error("the image name must differ from its vmlinuz and initrd siblings")
+    try:
+        build(image, arguments.compress)
+    except (OSError, subprocess.CalledProcessError, ValueError) as error:
+        parser.exit(1, f"build_vm_image: {error}\n")
+    print(f"Built {image} with sibling vmlinuz and initrd")
+
+
+if __name__ == "__main__":
+    main()

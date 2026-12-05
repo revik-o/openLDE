@@ -1856,7 +1856,7 @@
         "tests/scenarios/boot_only.toml"
       ],
       "manual_check": null,
-      "status": "in_progress",
+      "status": "done",
       "routing": {
         "test_author": {
           "vendor": "openai",
@@ -1867,6 +1867,11 @@
           "vendor": "openai",
           "model": "codex-interactive",
           "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "google",
+          "model": "gemini-4-carbon-high",
+          "rounds": 1
         }
       }
     },

@@ -1,11 +1,120 @@
-#!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")/.."
-name=${1:?usage: scripts/run_vm_scenario <scenario name>}
-scenario="tests/scenarios/$name.toml"
-image=${OPENLDE_VM_IMAGE:-.tools/vm/openlde-test.qcow2}
-[ -f "$scenario" ] || { echo "run_vm_scenario: no scenario file $scenario" >&2; exit 1; }
-[ -e /dev/kvm ] || { echo "run_vm_scenario: /dev/kvm is missing, the virtual machine layer needs KVM" >&2; exit 3; }
-[ -f "$image" ] || { echo "run_vm_scenario: image $image is missing, build it with scripts/build_vm_image (milestone 1)" >&2; exit 3; }
-exec cargo run --quiet --locked -p openlde_end_to_end_testing --bin scenario_runner -- \
-  --image "$image" --scenario "$scenario" --output "tests/scenarios/output/$name"
+#!/usr/bin/env python3
+
+import argparse
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import tomllib
+
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+SCENARIOS = REPOSITORY / "tests/scenarios"
+BOOT_TIMEOUT_SECONDS = 120
+BOOT_REPORT = re.compile(r"(?m)^OPENLDE_BOOT (\w+)=([^\r\n]+)")
+
+
+def read_expectations(scenario):
+    with scenario.open("rb") as scenario_file:
+        configuration = tomllib.load(scenario_file)
+    expectations = []
+    for step in configuration.get("step", []):
+        if step.get("action") != "expect" or "property" not in step or "equals" not in step:
+            raise ValueError("boot_only only supports expectations with a property and value")
+        expectations.append((step["property"], step["equals"]))
+    if not expectations:
+        raise ValueError("boot_only must specify at least one expectation")
+    return expectations
+
+
+def launch_qemu(image, serial_log):
+    return subprocess.run(
+        [
+            "qemu-system-x86_64", "-enable-kvm", "-snapshot", "-nodefaults", "-no-reboot",
+            "-m", "2048M", "-object", "memory-backend-memfd,id=memory,size=2048M,share=on",
+            "-numa", "node,memdev=memory", "-vga", "none",
+            "-device", "virtio-gpu-gl-pci,xres=1280,yres=800", "-display", "egl-headless,gl=on",
+            "-nic", "none", "-monitor", "none", "-serial", f"file:{serial_log}",
+            "-drive", f"file={str(image).replace(',', ',,')},if=virtio,format=qcow2",
+            "-kernel", image.with_name("vmlinuz"), "-initrd", image.with_name("initrd"),
+            "-append", (
+                "root=/dev/vda rw console=tty0 console=ttyS0 openlde.boot_test=1 "
+                "systemd.mask=serial-getty@ttyS0.service"
+            ),
+        ],
+        stdin=subprocess.DEVNULL, timeout=BOOT_TIMEOUT_SECONDS, check=False,
+    )
+
+
+def verify_boot(image, scenario):
+    for name in ("vmlinuz", "initrd"):
+        sibling = image.with_name(name)
+        if not sibling.is_file():
+            raise ValueError(f"missing {sibling}, rebuild the image with scripts/build_vm_image")
+    expected = read_expectations(scenario)
+    with tempfile.TemporaryDirectory(prefix="openlde-boot-") as temporary:
+        serial_log = Path(temporary) / "console.log"
+        try:
+            result = launch_qemu(image, serial_log)
+        except subprocess.TimeoutExpired as error:
+            raise ValueError(f"QEMU did not power off in time\n{console_tail(serial_log)}") from error
+        output = serial_log.read_text(errors="replace") if serial_log.exists() else ""
+        reported = set(BOOT_REPORT.findall(output))
+        missing = [f"{name}={value}" for name, value in expected if (name, value) not in reported]
+        if result.returncode or missing:
+            raise ValueError(
+                f"QEMU exited with status {result.returncode}. "
+                f"Missing guest reports: {', '.join(missing) or 'none'}\n{console_tail(serial_log)}"
+            )
+    for name, value in expected:
+        print(f"{name}={value}")
+
+
+def console_tail(serial_log):
+    if not serial_log.exists():
+        return ""
+    return "\n".join(serial_log.read_text(errors="replace").splitlines()[-30:])
+
+
+def runner_available():
+    sources = REPOSITORY / "crates/end_to_end_testing/src/bin"
+    return (sources / "scenario_runner.rs").is_file() or (sources / "scenario_runner/main.rs").is_file()
+
+
+def run_scenario(name, image, scenario):
+    if name == "boot_only" and not runner_available():
+        verify_boot(image, scenario)
+        return 0
+    return subprocess.run(
+        [
+            "cargo", "run", "--quiet", "--locked", "-p", "openlde_end_to_end_testing",
+            "--bin", "scenario_runner", "--", "--image", image, "--scenario", scenario,
+            "--output", SCENARIOS / "output" / name,
+        ],
+        cwd=REPOSITORY, check=False,
+    ).returncode
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run an openLDE scenario in QEMU")
+    parser.add_argument("name")
+    arguments = parser.parse_args()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", arguments.name):
+        parser.error("use a scenario name from tests/scenarios")
+    scenario = SCENARIOS / f"{arguments.name}.toml"
+    image = (REPOSITORY / os.environ.get("OPENLDE_VM_IMAGE", ".tools/vm/openlde-test.qcow2")).resolve()
+    if not scenario.is_file():
+        parser.exit(1, f"run_vm_scenario: no scenario file {scenario}\n")
+    if not Path("/dev/kvm").exists():
+        parser.exit(3, "run_vm_scenario: /dev/kvm is missing, the virtual machine layer needs KVM\n")
+    if not image.is_file():
+        parser.exit(3, f"run_vm_scenario: image {image} is missing, build it with scripts/build_vm_image\n")
+    try:
+        return run_scenario(arguments.name, image, scenario)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"run_vm_scenario: {error}\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
