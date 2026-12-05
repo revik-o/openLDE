@@ -177,10 +177,22 @@ def union_merge(relative):
     (REPOSITORY / relative).write_text(files[0].read_text(encoding="utf-8"), encoding="utf-8")
 
 
-def resolve_conflicts():
+def merge_roadmap(task_id):
+    ours = json.loads(staged_version(2, "docs/roadmap/tasks.json"))
+    theirs = json.loads(staged_version(3, "docs/roadmap/tasks.json"))
+    branch_task = find_task(theirs, task_id)
+    main_task = find_task(ours, task_id)
+    main_task["routing"] = branch_task.get("routing", {})
+    main_task["status"] = branch_task["status"]
+    save_roadmap(ours)
+
+
+def resolve_conflicts(task_id):
     for relative in conflicted_paths():
         if relative == "docs/state/CURRENT.md" or relative.startswith("docs/state/journal/"):
             union_merge(relative)
+        elif relative == "docs/roadmap/tasks.json":
+            merge_roadmap(task_id)
         elif relative == "Cargo.lock":
             (REPOSITORY / relative).write_text(staged_version(2, relative), encoding="utf-8")
             subprocess.run(["cargo", "metadata", "--format-version", "1", "--offline"], cwd=REPOSITORY, capture_output=True)
@@ -211,7 +223,7 @@ def merge(options):
         git("switch", "-q", MAIN_BRANCH)
     merged = subprocess.run(["git", "merge", "--squash", branch], cwd=REPOSITORY, capture_output=True, text=True)
     if merged.returncode != 0:
-        resolve_conflicts()
+        resolve_conflicts(task["id"])
     roadmap = load_roadmap()
     task = find_task(roadmap, options.task)
     task["status"] = "done"
