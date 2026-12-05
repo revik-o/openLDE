@@ -1417,7 +1417,7 @@
     },
     {
       "id": "T-1076",
-      "title": "Test client: registry events stay drainable when a surface session outlives its client",
+      "title": "Test client: no registry keeps a reference cycle after hotplug",
       "milestone": "M1",
       "crate": "end_to_end_testing",
       "type": "bug",
@@ -1426,7 +1426,8 @@
         "T-1038"
       ],
       "acceptance_tests": [
-        "crates/end_to_end_testing/tests/output_queries.rs::session_outliving_its_client_releases_the_registry"
+        "crates/end_to_end_testing/tests/output_queries.rs::session_outliving_its_client_releases_the_registry",
+        "crates/end_to_end_testing/tests/output_queries.rs::registries_from_global_interfaces_and_sessions_are_released_after_hotplug"
       ],
       "files": [
         "crates/end_to_end_testing/src/",
