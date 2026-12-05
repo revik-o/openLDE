@@ -3,6 +3,23 @@
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
 
+## Q-0015 (2026-12-05) Fix the intermittent `panic_is_logged_with_widget_name` failure?
+
+`crates/shell_interface/tests/panic_boundary.rs::panic_is_logged_with_widget_name` failed once
+in a `scripts/check` run in the T-1023 worktree with empty captured logs, and once in 100 runs of
+`cargo test -p openlde_shell_interface --test panic_boundary`. T-1023 does not touch that crate.
+A likely cause, not verified: the other tests in the binary reach the same `error!` call without
+a subscriber in parallel, and tracing caches that call site as disabled. T-1071 (in review) uses
+the same test as an acceptance test.
+
+- A. The lead gives a test author a task, or adds it to T-1071, to make the log capture
+  independent of test order, with a decision record because it is an acceptance test.
+- B. Leave it and rerun `scripts/check` when it fails.
+
+Recommendation is A: an intermittent red check blocks unrelated tasks.
+
+Answer: (lead, nothing needed from the human) T-1071 fixed the flaky test; it runs the assertion in a child process and checks that exactly one test passed. Merged in 5c85904.
+
 ## Q-0014 (2026-12-04) Who should review the M1 branches while the other vendors are unavailable?
 
 The plan requires an independent reviewer before a task can land. T-1005

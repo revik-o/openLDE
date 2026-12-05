@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 bon.workspace = true
+png.workspace = true
 rustix.workspace = true
 wayland-client.workspace = true
 openlde_configuration.workspace = true

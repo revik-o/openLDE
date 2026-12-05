@@ -1,0 +1,4 @@
+changes required:
+1. crates/end_to_end_testing/src/image_comparison.rs:41 breaks rule 8 (chain style, no manual state). `inspect` mutates the captured `region` (line 34), and the returned count depends on that side effect. Use one `fold` over the remaining differences that returns the region and the count.
+2. crates/end_to_end_testing/src/image_buffer.rs:92 breaks rule 8 (chain style, no manual state). `normalize_rgba` pushes into a mutable `Vec` inside `try_for_each`. Map each pixel to `Result<[u8; 4], ImageComparisonError>`, collect into `Result<Vec<[u8; 4]>, _>`, and flatten it.
+3. crates/end_to_end_testing/src/image_comparison.rs:65-68 breaks rule 4 (DRY). The `.actual.png` and `.difference.png` names are built by two copies of the same three steps: `to_owned`, `push` and `join`. Extract one helper that takes the stem and the suffix and returns the artifact path.

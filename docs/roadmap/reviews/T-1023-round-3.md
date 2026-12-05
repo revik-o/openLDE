@@ -1,0 +1,2 @@
+changes required:
+1. crates/end_to_end_testing/src/image_comparison.rs:102-103 breaks rule 4 (DRY) and the review checklist's "no helper reimplemented". `difference_image` rebuilds the row-major position generator, `(0..height).flat_map(|vertical| (0..width).map(move |horizontal| (horizontal, vertical)))`, which already exists in `ImageBuffer::samples` at crates/end_to_end_testing/src/image_buffer.rs:43-44. Extract one `pub(crate)` helper that takes a width and a height and yields the positions, and call it from both places.
