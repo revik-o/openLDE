@@ -11,17 +11,17 @@ use crate::window_dispatch::WindowDispatch;
 
 pub(crate) struct ClientEvents;
 
-macro_rules! ignore_buffer_and_surface_events {
+macro_rules! ignore_shared_global_events {
     ($state:ty) => {
-        delegate_noop!($state: ignore WlBuffer);
         delegate_noop!($state: ignore WlCompositor);
         delegate_noop!($state: ignore WlShm);
         delegate_noop!($state: ignore WlShmPool);
-        delegate_noop!($state: ignore WlSurface);
     };
 }
 
-ignore_buffer_and_surface_events!(ClientEvents);
-ignore_buffer_and_surface_events!(WindowDispatch);
+ignore_shared_global_events!(ClientEvents);
+ignore_shared_global_events!(WindowDispatch);
 delegate_noop!(ClientEvents: ignore WlSubcompositor);
 delegate_noop!(ClientEvents: ignore WlSubsurface);
+delegate_noop!(WindowDispatch: ignore WlBuffer);
+delegate_noop!(WindowDispatch: ignore WlSurface);

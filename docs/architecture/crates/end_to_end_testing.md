@@ -79,6 +79,20 @@ for `global_interfaces` or `surface_session` returns `TestClientError::Registry`
 failure in `open_window` or `dispatch_pending` returns `InputOutput`. Output queries and
 session roundtrips return `Dispatch` for transport failures.
 
+An event queued for a proxy keeps its queue alive, and the queued event is kept by that queue in
+turn, so an event that arrives after its queue was dropped would leak both. No late event reaches
+an abandoned queue:
+
+- A `SurfaceSession` creates its surfaces and buffers with object data that discards events
+  (`ignored_events`), so `wl_surface.enter` and `wl_buffer.release` are never queued. Its other
+  objects receive no events after the drop's roundtrip.
+- Dropping the `TestClient` destroys the `xdg_toplevel`, `xdg_surface` and `wl_surface` of every
+  window it opened and then its `xdg_wm_base`, before the window queue's last roundtrip. A
+  `TestWindow` that outlives its client therefore no longer has a window on the compositor; its
+  accessors keep returning the last values received.
+- An output query destroys or releases every object it bound that can receive events before its
+  queue is dropped.
+
 `TestClient::outputs` binds every `wl_output` at version 4 together with its xdg-output object
 (manager version 3), performs a second roundtrip, then destroys the xdg-output objects and their
 manager, releases the outputs and flushes the connection.
@@ -87,16 +101,21 @@ size. A value the compositor did not send stays empty or zero. The client bindin
 xdg-output come from `wayland-protocols`.
 
 `TestClient::registry_states` is a test hook. It returns a weak reference to the state of the
-client's registry and, for each surface session the client has created, one to the object data of
-the session's `wl_shm`, which a queued `wl_shm.format` event of that session keeps alive. The
-list is empty before the registry exists. A test can check after dropping the sessions and the
-client that none of it is still alive. Window queues are not reported.
+client's registry and to the object data of these proxies, each of which an event queued for it
+keeps alive: the `wl_shm` of each surface session, each `wl_buffer` a session commits, the
+`wl_output` and `zxdg_output_v1` objects of each output query, and the `xdg_wm_base` and
+`xdg_toplevel` of each opened window. The list is empty before the registry exists. A test can
+check after dropping the sessions, windows and client that none of it is still alive.
 
 `tests/output_queries.rs` and `tests/test_client.rs` run against their own small
 `wayland-server` compositor in `tests/fake_compositor/`, because this crate may not depend on
 `openlde_compositor`. It can add a second `wl_output`, announces the ARGB8888 and XRGB8888
 formats when `wl_shm` is bound, configures an `xdg_toplevel` on its first commit without a
-buffer and records the size, format and pixels of each committed buffer.
+buffer and records the size, format and pixels of each committed buffer, keeping at most 16
+unread. It answers `wl_surface.frame` after dispatching and accepts
+`xdg_wm_base.create_positioner` and `xdg_surface.get_popup`. On request it sends late events:
+a ping and a toplevel close, buffer releases or output updates. It also sends an output update
+when an output is released.
 
 ## Main types and data flow
 

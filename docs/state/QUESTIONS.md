@@ -6,6 +6,23 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-T1082-1 (2026-12-05) T-1082: one of the three acceptance tests passes before the fix
+
+For the lead. The tests are committed on the assumption A.
+
+`output_update_during_a_query_leaves_no_queue_alive` passes on the current code: an output query
+destroys every object it creates before its queue is dropped, so the client discards later
+updates. The test is not vacuous: with the `release` call in `OutputEvents::collect` removed it
+fails with `left: 1, right: 0`. The other two tests fail as expected. It carries the same ignore
+marker as they do, as the role's instructions ask.
+
+- A: keep it as a regression guard; the lead removes its marker with the others.
+- B: the lead knows another path that leaks in an output query and changes the brief to name it.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A. It is a regression guard that is shown to fail without the release call.
+
 ## Q-0027 (2026-12-05) T-1075: the session roundtrip does not join the client's serialisation
 
 For the lead and reviewer. The implementation is committed on the assumption A.

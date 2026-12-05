@@ -9,6 +9,7 @@ use wayland_server::{Client, DataInit, Dispatch, DisplayHandle, Resource, Weak};
 use super::ServerState;
 use super::buffer_data::BufferData;
 use super::committed_buffer::CommittedBuffer;
+use super::ignored::Ignored;
 
 type UnconfiguredRole = (Weak<XdgSurface>, XdgToplevel);
 
@@ -67,10 +68,17 @@ impl Dispatch<WlSurface, SurfaceData> for ServerState {
         request: Request,
         data: &SurfaceData,
         _handle: &DisplayHandle,
-        _data_initializer: &mut DataInit<'_, Self>,
+        data_initializer: &mut DataInit<'_, Self>,
     ) {
         match request {
-            Request::Attach { buffer, .. } => data.attach(buffer.as_ref()),
+            Request::Attach { buffer, .. } => {
+                data.attach(buffer.as_ref());
+                state.late_events.buffers.extend(buffer);
+            }
+            Request::Frame { callback } => {
+                let callback = data_initializer.init(callback, Ignored);
+                state.frame_callbacks.push(callback);
+            }
             Request::Commit => {
                 if let Some(committed) = data.commit() {
                     state.record(committed);

@@ -10,6 +10,7 @@ use wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_v1::{
 use crate::OutputDescription;
 use crate::connection_wait::ClientConnection;
 use crate::object_queue::ObjectQueue;
+use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
 
@@ -24,11 +25,13 @@ impl OutputEvents {
     pub(crate) fn collect(
         connection: &ClientConnection,
         registry_watch: &RegistryWatch,
+        queue_states: &QueueStates,
     ) -> Result<Vec<OutputDescription>, TestClientError> {
         let mut queue = ObjectQueue::new(connection, Self::default());
         queue.roundtrip()?;
         let handle = queue.handle();
         let (manager, outputs) = queue.mutable_state().bind(registry_watch, &handle)?;
+        observe(queue_states, &outputs);
         queue.roundtrip()?;
         release(&manager, &outputs);
         connection
@@ -66,6 +69,13 @@ impl OutputEvents {
             .collect();
         Ok((manager, outputs))
     }
+}
+
+fn observe(queue_states: &QueueStates, outputs: &[(WlOutput, ZxdgOutputV1)]) {
+    outputs.iter().for_each(|(output, logical)| {
+        queue_states.observe(output);
+        queue_states.observe(logical);
+    });
 }
 
 fn release(manager: &ZxdgOutputManagerV1, outputs: &[(WlOutput, ZxdgOutputV1)]) {

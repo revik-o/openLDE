@@ -1,15 +1,16 @@
 mod fake_compositor;
 
-use std::any::Any;
 use std::iter::repeat_with;
-use std::sync::Weak;
 use std::sync::mpsc::channel;
 use std::thread::spawn;
 use std::time::{Duration, Instant};
 
-use openlde_end_to_end_testing::{SurfaceSession, TestClient, TestClientError};
+use openlde_end_to_end_testing::{
+    Colour, SharedMemoryBuffer, SurfaceSession, TestClient, TestClientError,
+};
 
 use crate::fake_compositor::FakeCompositor;
+use crate::fake_compositor::alive_count::alive_count;
 
 const CONCURRENT_BOUND: Duration = Duration::from_secs(5);
 const CONCURRENT_ROUNDS: usize = 300;
@@ -24,13 +25,6 @@ fn repeated_within_bound(
         finished.send(rounds.is_ok())
     });
     move || outcome.recv_timeout(deadline.saturating_duration_since(Instant::now())) == Ok(true)
-}
-
-fn alive_count(registry_states: &[Weak<dyn Any + Send + Sync>]) -> usize {
-    registry_states
-        .iter()
-        .filter(|registry_state| registry_state.upgrade().is_some())
-        .count()
 }
 
 #[test]
@@ -146,5 +140,68 @@ fn session_dropped_during_a_query_on_another_thread_lets_the_query_finish() {
     assert!(
         queries(),
         "the queries must succeed within 5 s while sessions are dropped on another thread"
+    );
+}
+
+#[test]
+fn output_update_during_a_query_leaves_no_queue_alive() {
+    let compositor = FakeCompositor::start("t1082-output").expect("start compositor");
+    let client = TestClient::connect(compositor.socket_path()).expect("connect client");
+    client.global_interfaces().expect("list Wayland globals");
+    let states_before_query = client.registry_states().len();
+
+    client.outputs().expect("query outputs");
+    compositor.update_outputs().expect("update outputs");
+    client
+        .global_interfaces()
+        .expect("read the output updates that cross and follow the release");
+    let states = client.registry_states();
+    assert!(
+        states.len() > states_before_query,
+        "the test hook must observe the objects of the output query"
+    );
+    drop(client);
+
+    assert_eq!(
+        alive_count(&states),
+        0,
+        "no queue of an output query may stay alive after an output update"
+    );
+}
+
+#[test]
+fn buffer_release_after_session_teardown_leaves_no_queue_alive() {
+    let compositor = FakeCompositor::start("t1082-release").expect("start compositor");
+    let client = TestClient::connect(compositor.socket_path()).expect("connect client");
+    let mut session = client.surface_session().expect("bind surface session");
+    let states_before_commit = client.registry_states().len();
+    let buffer = SharedMemoryBuffer::builder()
+        .width(4)
+        .height(4)
+        .colour(Colour::opaque(1, 2, 3))
+        .build()
+        .expect("create buffer");
+    let surface = session.create_surface();
+    session
+        .commit_buffer(&surface, &buffer)
+        .expect("commit buffer");
+    session.roundtrip().expect("roundtrip session");
+    let states = client.registry_states();
+    assert!(
+        states.len() > states_before_commit,
+        "the test hook must observe the committed buffer"
+    );
+
+    drop(session);
+    compositor.release_buffers().expect("release buffers");
+    client
+        .global_interfaces()
+        .expect("read the release that follows the session teardown");
+    drop(client);
+
+    assert_eq!(
+        alive_count(&states),
+        0,
+        "no queue of a dropped session may stay alive after a late buffer release"
     );
 }

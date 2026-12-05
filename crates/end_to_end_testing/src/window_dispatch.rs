@@ -38,6 +38,10 @@ impl WindowDispatch {
         self.error.take().map_or(Ok(()), Err)
     }
 
+    pub(crate) fn shell(&self) -> Option<&XdgWmBase> {
+        self.shell.as_ref()
+    }
+
     pub(crate) fn surface_globals(&self) -> Result<(&WlCompositor, &XdgWmBase), TestClientError> {
         Ok((
             self.compositor

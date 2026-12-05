@@ -1,22 +1,12 @@
 use std::sync::{Arc, Mutex};
 
-use bon::Builder;
-use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_client::{Proxy, QueueHandle};
-use wayland_protocols::xdg::shell::client::xdg_surface::XdgSurface;
-use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
 use crate::test_client_error::TestClientError;
 use crate::window_configuration::WindowConfiguration;
 use crate::window_dispatch::WindowDispatch;
+use crate::window_objects::WindowObjects;
 use crate::window_request::WindowRequest;
-
-#[derive(Debug, Builder)]
-struct WindowObjects {
-    surface: WlSurface,
-    shell_surface: XdgSurface,
-    toplevel: XdgToplevel,
-}
 
 #[derive(Debug)]
 pub struct TestWindow {
@@ -62,6 +52,10 @@ impl TestWindow {
         WindowConfiguration::lock(&self.configuration).close_requested()
     }
 
+    pub(crate) fn objects(&self) -> &WindowObjects {
+        &self.objects
+    }
+
     pub(crate) fn is_mapped(&self) -> bool {
         WindowConfiguration::lock(&self.configuration).is_mapped()
     }
@@ -69,10 +63,8 @@ impl TestWindow {
 
 impl Drop for TestWindow {
     fn drop(&mut self) {
-        self.objects.toplevel.destroy();
-        self.objects.shell_surface.destroy();
-        self.objects.surface.destroy();
-        if let Some(backend) = self.objects.surface.backend().upgrade() {
+        self.objects.destroy();
+        if let Some(backend) = self.objects.surface().backend().upgrade() {
             let _ = backend.flush();
         }
     }

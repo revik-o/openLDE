@@ -3,12 +3,15 @@
     reason = "each test binary uses only a part of the shared fake compositor"
 )]
 
+pub mod alive_count;
 mod announce;
 mod buffer_data;
 mod committed_buffer;
 mod compositing;
 mod formats;
 mod ignored;
+mod late_events;
+mod outputs;
 mod shell;
 mod surface_data;
 
@@ -27,6 +30,7 @@ use wayland_protocols::xdg::xdg_output::zv1::server::zxdg_output_manager_v1::{
     Request as ManagerRequest, ZxdgOutputManagerV1,
 };
 use wayland_protocols::xdg::xdg_output::zv1::server::zxdg_output_v1::ZxdgOutputV1;
+use wayland_server::protocol::wl_callback::WlCallback;
 use wayland_server::protocol::wl_compositor::WlCompositor;
 use wayland_server::protocol::wl_output::WlOutput;
 use wayland_server::protocol::wl_shm::WlShm;
@@ -37,25 +41,31 @@ pub use self::committed_buffer::CommittedBuffer;
 use self::compositing::Compositing;
 use self::formats::Formats;
 use self::ignored::Ignored;
+use self::late_events::LateEvents;
+use self::outputs::Outputs;
 use self::shell::Shell;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(1);
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
+const COMMIT_BACKLOG: usize = 16;
 
+#[derive(Builder)]
 struct ServerState {
     listener: UnixListener,
-    commits: Sender<CommittedBuffer>,
+    commits: SyncSender<CommittedBuffer>,
+    late_events: LateEvents,
+    frame_callbacks: Vec<WlCallback>,
 }
 
 impl ServerState {
     fn record(&self, committed: CommittedBuffer) {
-        let _delivered = self.commits.send(committed);
+        let _delivered = self.commits.try_send(committed);
     }
 }
 
 impl Dispatch<ZxdgOutputManagerV1, ()> for ServerState {
     fn request(
-        _state: &mut Self,
+        state: &mut Self,
         _client: &Client,
         _resource: &ZxdgOutputManagerV1,
         request: ManagerRequest,
@@ -63,8 +73,9 @@ impl Dispatch<ZxdgOutputManagerV1, ()> for ServerState {
         _handle: &DisplayHandle,
         data_initializer: &mut DataInit<'_, Self>,
     ) {
-        if let ManagerRequest::GetXdgOutput { id, .. } = request {
+        if let ManagerRequest::GetXdgOutput { id, output } = request {
             let _logical: ZxdgOutputV1 = data_initializer.init(id, Ignored);
+            state.late_events.outputs.push(output);
         }
     }
 }
@@ -72,6 +83,7 @@ impl Dispatch<ZxdgOutputManagerV1, ()> for ServerState {
 pub(crate) enum Instruction {
     ConnectSecondOutput(SyncSender<()>),
     StopAnswering(SyncSender<()>),
+    Send(fn(&LateEvents), SyncSender<()>),
 }
 
 #[derive(Builder)]
@@ -92,11 +104,13 @@ impl FakeCompositor {
         let display = Display::<ServerState>::new().map_err(InputOutputError::other)?;
         create_globals(&display.handle());
         let (instructions, requests) = channel();
-        let (committed, commits) = channel();
-        let state = ServerState {
-            listener,
-            commits: committed,
-        };
+        let (committed, commits) = sync_channel(COMMIT_BACKLOG);
+        let state = ServerState::builder()
+            .listener(listener)
+            .commits(committed)
+            .late_events(LateEvents::builder().build())
+            .frame_callbacks(Vec::new())
+            .build();
         spawn(move || serve(display, state, &requests));
         Ok(Self::builder()
             .socket_path(socket_path)
@@ -123,6 +137,18 @@ impl FakeCompositor {
         self.perform(Instruction::StopAnswering)
     }
 
+    pub fn send_window_events(&self) -> Result<(), InputOutputError> {
+        self.perform(|done| Instruction::Send(LateEvents::send_window_events, done))
+    }
+
+    pub fn release_buffers(&self) -> Result<(), InputOutputError> {
+        self.perform(|done| Instruction::Send(LateEvents::release_buffers, done))
+    }
+
+    pub fn update_outputs(&self) -> Result<(), InputOutputError> {
+        self.perform(|done| Instruction::Send(LateEvents::update_outputs, done))
+    }
+
     fn perform(
         &self,
         instruction: impl FnOnce(SyncSender<()>) -> Instruction,
@@ -143,7 +169,7 @@ fn create_globals(handle: &DisplayHandle) {
     handle.create_global::<ServerState, WlShm, _>(1, Formats);
     handle.create_global::<ServerState, XdgWmBase, _>(1, Shell);
     handle.create_global::<ServerState, ZxdgOutputManagerV1, _>(3, ());
-    handle.create_global::<ServerState, WlOutput, _>(4, Ignored);
+    handle.create_global::<ServerState, WlOutput, _>(4, Outputs);
 }
 
 fn serve(
@@ -160,6 +186,10 @@ fn serve(
         match instruction {
             Ok(Instruction::ConnectSecondOutput(done)) => add_output(&mut display, &done),
             Ok(Instruction::StopAnswering(done)) => return stay_silent(requests, &done),
+            Ok(Instruction::Send(send, done)) => {
+                send(&state.late_events);
+                flush_and_reply(&mut display, &done);
+            }
             Err(_) => {}
         }
     }
@@ -168,7 +198,11 @@ fn serve(
 fn add_output(display: &mut Display<ServerState>, done: &SyncSender<()>) {
     display
         .handle()
-        .create_global::<ServerState, WlOutput, _>(4, Ignored);
+        .create_global::<ServerState, WlOutput, _>(4, Outputs);
+    flush_and_reply(display, done);
+}
+
+fn flush_and_reply(display: &mut Display<ServerState>, done: &SyncSender<()>) {
     let _flushed = display.flush_clients();
     let _delivered = done.send(());
 }
@@ -183,5 +217,9 @@ fn accept_and_dispatch(display: &mut Display<ServerState>, state: &mut ServerSta
         let _client = display.handle().insert_client(stream, Arc::new(()));
     }
     let _dispatched = display.dispatch_clients(state);
+    state
+        .frame_callbacks
+        .drain(..)
+        .for_each(|callback| callback.done(0));
     let _flushed = display.flush_clients();
 }

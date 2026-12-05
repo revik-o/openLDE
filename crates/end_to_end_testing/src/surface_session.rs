@@ -1,16 +1,17 @@
-use std::any::Any;
 use std::os::fd::AsFd;
-use std::sync::{Arc, Weak};
 
 use bon::Builder;
-use wayland_client::Proxy;
-use wayland_client::protocol::wl_compositor::WlCompositor;
+use wayland_client::WEnum;
+use wayland_client::protocol::wl_compositor::{Request as CompositorRequest, WlCompositor};
 use wayland_client::protocol::wl_shm::{Format, WlShm};
+use wayland_client::protocol::wl_shm_pool::Request as PoolRequest;
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
 
 use crate::client_events::ClientEvents;
 use crate::connection_wait::ClientConnection;
+use crate::ignored_events::create_ignoring_events;
 use crate::object_queue::ObjectQueue;
+use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
 use crate::shared_memory_buffer::SharedMemoryBuffer;
 use crate::test_client_error::TestClientError;
@@ -24,12 +25,14 @@ pub struct SurfaceSession {
     compositor: WlCompositor,
     subcompositor: WlSubcompositor,
     shared_memory: WlShm,
+    queue_states: QueueStates,
 }
 
 impl SurfaceSession {
     pub(crate) fn bind(
         connection: &ClientConnection,
         registry_watch: &RegistryWatch,
+        queue_states: &QueueStates,
     ) -> Result<Self, TestClientError> {
         registry_watch.refresh(connection)?;
         let queue = ObjectQueue::new(connection, ClientEvents);
@@ -43,17 +46,19 @@ impl SurfaceSession {
         let shared_memory = registry_watch
             .bind(&handle, 1..=1)
             .map_err(TestClientError::Binding)?;
+        queue_states.observe(&shared_memory);
         Ok(Self::builder()
             .queue(queue)
             .compositor(compositor)
             .subcompositor(subcompositor)
             .shared_memory(shared_memory)
+            .queue_states(queue_states.clone())
             .build())
     }
 
     pub fn create_surface(&self) -> TestSurface {
         TestSurface {
-            surface: self.compositor.create_surface(&self.queue.handle(), ()),
+            surface: create_ignoring_events(&self.compositor, CompositorRequest::CreateSurface {}),
         }
     }
 
@@ -79,21 +84,23 @@ impl SurfaceSession {
         let pool =
             self.shared_memory
                 .create_pool(buffer.file.as_fd(), stride * height, &handle, ());
-        let attached = pool.create_buffer(0, width, height, stride, Format::Argb8888, &handle, ());
+        let request = PoolRequest::CreateBuffer {
+            offset: 0,
+            width,
+            height,
+            stride,
+            format: WEnum::Value(Format::Argb8888),
+        };
+        let attached = create_ignoring_events(&pool, request);
         pool.destroy();
         surface.surface.attach(Some(&attached), 0, 0);
         surface.surface.damage(0, 0, width, height);
         surface.commit();
+        self.queue_states.observe(&attached);
         Ok(())
     }
 
     pub fn roundtrip(&mut self) -> Result<(), TestClientError> {
         self.queue.roundtrip()
-    }
-
-    pub(crate) fn queue_state(&self) -> Option<Weak<dyn Any + Send + Sync>> {
-        let object_data = Arc::clone(self.shared_memory.object_data()?);
-        let state: Arc<dyn Any + Send + Sync> = object_data;
-        Some(Arc::downgrade(&state))
     }
 }

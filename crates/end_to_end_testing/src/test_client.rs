@@ -10,6 +10,7 @@ use wayland_client::Connection;
 use crate::OutputDescription;
 use crate::connection_wait::ClientConnection;
 use crate::output_events::OutputEvents;
+use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
 use crate::surface_session::SurfaceSession;
 use crate::test_client_error::TestClientError;
@@ -19,13 +20,16 @@ use crate::window_request::WindowRequest;
 
 const OPEN_WINDOW_TIMEOUT: Duration = Duration::from_secs(2);
 
+type ObservedQuery<Answer> =
+    fn(&ClientConnection, &RegistryWatch, &QueueStates) -> Result<Answer, TestClientError>;
+
 #[derive(Builder, Debug)]
 #[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
 pub struct TestClient {
     connection: ClientConnection,
     registry_watch: Mutex<Option<RegistryWatch>>,
     window_queue: Option<WindowQueue>,
-    session_queue_states: Mutex<Vec<Weak<dyn Any + Send + Sync>>>,
+    queue_states: QueueStates,
 }
 
 impl TestClient {
@@ -35,29 +39,23 @@ impl TestClient {
         Ok(Self::builder()
             .connection(ClientConnection::new(connection))
             .registry_watch(Mutex::new(None))
-            .session_queue_states(Mutex::default())
+            .queue_states(QueueStates::default())
             .build())
     }
 
     pub fn outputs(&self) -> Result<Vec<OutputDescription>, TestClientError> {
-        self.with_registry(OutputEvents::collect)
+        self.with_observed_registry(OutputEvents::collect)
     }
 
     pub fn surface_session(&self) -> Result<SurfaceSession, TestClientError> {
-        let session = self.with_registry(SurfaceSession::bind)?;
-        with_lock(&self.session_queue_states, |states| {
-            states.extend(session.queue_state());
-        });
-        Ok(session)
+        self.with_observed_registry(SurfaceSession::bind)
     }
 
     pub fn registry_states(&self) -> Vec<Weak<dyn Any + Send + Sync>> {
         let mut states: Vec<_> = with_lock(&self.registry_watch, |slot| {
             slot.iter().map(RegistryWatch::weak_state).collect()
         });
-        with_lock(&self.session_queue_states, |queue_states| {
-            states.extend_from_slice(queue_states);
-        });
+        states.extend(self.queue_states.snapshot());
         states
     }
 
@@ -74,7 +72,9 @@ impl TestClient {
             Some(queue) => queue,
             vacant => vacant.insert(WindowQueue::initialize(&watch, &self.connection, deadline)?),
         };
-        queue.open_window(request, deadline)
+        let window = queue.open_window(request, deadline)?;
+        queue.observe(&window, &self.queue_states);
+        Ok(window)
     }
 
     pub fn dispatch_pending(&mut self) -> Result<(), TestClientError> {
@@ -82,6 +82,13 @@ impl TestClient {
             queue.dispatch_pending()?;
         }
         Ok(())
+    }
+
+    fn with_observed_registry<Answer>(
+        &self,
+        query: ObservedQuery<Answer>,
+    ) -> Result<Answer, TestClientError> {
+        self.with_registry(|connection, watch| query(connection, watch, &self.queue_states))
     }
 
     fn with_registry<Answer>(

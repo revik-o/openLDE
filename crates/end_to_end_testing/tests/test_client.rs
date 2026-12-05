@@ -7,6 +7,7 @@ use wayland_server::WEnum;
 use wayland_server::protocol::wl_shm::Format;
 
 use crate::fake_compositor::FakeCompositor;
+use crate::fake_compositor::alive_count::alive_count;
 
 #[test]
 fn connecting_to_a_missing_socket_reports_an_error() {
@@ -55,5 +56,41 @@ fn open_window_maps_against_the_test_compositor() {
     assert!(
         buffer.pixels == [30, 20, 10, 255].repeat(64 * 48),
         "every pixel of the buffer must have the requested colour"
+    );
+}
+
+#[test]
+fn dropped_client_with_a_pending_window_event_releases_the_window_queue() {
+    let compositor = FakeCompositor::start("t1082-window").expect("start compositor");
+    let mut client = TestClient::connect(compositor.socket_path()).expect("connect client");
+    let request = WindowRequest::builder()
+        .title("Late event window")
+        .application_identifier("openlde.late_event_window")
+        .width(16)
+        .height(16)
+        .colour(Colour::opaque(1, 2, 3))
+        .build();
+    client.global_interfaces().expect("list Wayland globals");
+    let states_before_window = client.registry_states().len();
+    let window = client.open_window(&request).expect("open window");
+    let mut session = client.surface_session().expect("bind surface session");
+    let states = client.registry_states();
+    assert!(
+        states.len() >= states_before_window + 3,
+        "the test hook must observe the shell and toplevel of the window queue"
+    );
+
+    drop(client);
+    compositor.send_window_events().expect("send window events");
+    session
+        .roundtrip()
+        .expect("read the window events that follow the client");
+    drop(window);
+    drop(session);
+
+    assert_eq!(
+        alive_count(&states),
+        0,
+        "no window queue may stay alive after the client is dropped"
     );
 }

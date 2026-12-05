@@ -2,15 +2,18 @@ use std::time::Instant;
 
 use crate::connection_wait::{ClientConnection, synchronize};
 use crate::object_queue::ObjectQueue;
+use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
 use crate::test_window::TestWindow;
 use crate::window_dispatch::WindowDispatch;
+use crate::window_objects::WindowObjects;
 use crate::window_request::WindowRequest;
 
 #[derive(Debug)]
 pub(crate) struct WindowQueue {
     objects: ObjectQueue<WindowDispatch>,
+    windows: Vec<WindowObjects>,
 }
 
 impl WindowQueue {
@@ -25,9 +28,13 @@ impl WindowQueue {
         objects
             .mutable_state()
             .bind_globals(registry_watch, &handle);
-        objects.state().surface_globals()?;
-        objects.state().shared_memory()?;
-        Ok(Self { objects })
+        let window_queue = Self {
+            objects,
+            windows: Vec::new(),
+        };
+        window_queue.objects.state().surface_globals()?;
+        window_queue.objects.state().shared_memory()?;
+        Ok(window_queue)
     }
 
     pub(crate) fn open_window(
@@ -46,7 +53,15 @@ impl WindowQueue {
             .synchronize(Some(deadline))
             .map_err(TestClientError::for_window_queue)?;
         self.objects.mutable_state().take_error()?;
+        self.windows.push(window.objects().clone());
         Ok(window)
+    }
+
+    pub(crate) fn observe(&self, window: &TestWindow, queue_states: &QueueStates) {
+        if let Some(shell) = self.objects.state().shell() {
+            queue_states.observe(shell);
+        }
+        window.objects().observe(queue_states);
     }
 
     pub(crate) fn dispatch_pending(&mut self) -> Result<(), TestClientError> {
@@ -54,5 +69,14 @@ impl WindowQueue {
             .dispatch_pending()
             .map_err(TestClientError::for_window_queue)?;
         self.objects.mutable_state().take_error()
+    }
+}
+
+impl Drop for WindowQueue {
+    fn drop(&mut self) {
+        self.windows.iter().for_each(WindowObjects::destroy);
+        if let Some(shell) = self.objects.state().shell() {
+            shell.destroy();
+        }
     }
 }
