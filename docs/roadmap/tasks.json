@@ -1566,6 +1566,28 @@
       "routing": {}
     },
     {
+      "id": "T-1081",
+      "title": "Supervisor's stable-run window is configurable, so its test runs in milliseconds",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-1077"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/services_runtime.rs::long_panicking_poll_counts_toward_the_backoff_reset"
+      ],
+      "files": [
+        "crates/session/src/",
+        "crates/session/tests/services_runtime.rs",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1078",
       "title": "xdg toplevels unmap on a null buffer and map again after a new initial configure",
       "milestone": "M1",
