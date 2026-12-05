@@ -107,6 +107,7 @@ def latest_run(task_id, role):
     matching = [
         entry for entry in entries
         if task_id in TASK_PATTERN.findall(entry.get("task", "")) and entry.get("role") == role and entry.get("model")
+        and entry.get("outcome") != "usage_limit"
     ]
     if not matching:
         raise SystemExit(f"lead_task: no ledger entry for {task_id} {role}")

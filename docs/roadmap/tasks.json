@@ -1662,6 +1662,28 @@
       }
     },
     {
+      "id": "T-1072",
+      "title": "Compositor: failed client insertion is logged and the compositor keeps serving",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1005"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/headless.rs::compositor_keeps_serving_after_a_failed_client_insertion"
+      ],
+      "files": [
+        "crates/compositor/src/compositor.rs",
+        "crates/compositor/src/running_compositor.rs",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1054",
       "title": "Panic hook writes a crash report with a backtrace",
       "milestone": "M1",
