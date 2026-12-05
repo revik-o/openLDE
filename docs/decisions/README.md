@@ -24,3 +24,4 @@
 | [ADR-0020](ADR-0020-title-bars.md) | Title bars follow the UI kit and give way to client-drawn title bars |
 | [ADR-0021](ADR-0021-bundled-inter-font.md) | The shell draws all text with the bundled Inter font |
 | [ADR-0022](ADR-0022-dock-auto-hide.md) | The dock hides itself and slides in when the pointer reaches the bottom edge |
+| [ADR-0023](ADR-0023-fast-supervisor-backoff-test.md) | The supervisor's backoff-reset test configures a short stable-run window |
