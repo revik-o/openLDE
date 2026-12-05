@@ -22,3 +22,4 @@
 | [ADR-0018](ADR-0018-agents-on-the-workstation.md) | The agent loop runs on the human's workstation |
 | [ADR-0019](ADR-0019-ignored-acceptance-tests.md) | New acceptance tests start ignored and the lead enables them |
 | [ADR-0020](ADR-0020-title-bars.md) | Title bars follow the UI kit and give way to client-drawn title bars |
+| [ADR-0021](ADR-0021-bundled-inter-font.md) | The shell draws all text with the bundled Inter font |

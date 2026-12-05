@@ -1036,14 +1036,18 @@
       ],
       "acceptance_tests": [
         "crates/shell_interface/tests/title_bar_text.rs::title_is_drawn_inside_the_title_bounds",
-        "crates/shell_interface/tests/title_bar_text.rs::long_title_is_elided_before_the_buttons"
+        "crates/shell_interface/tests/title_bar_text.rs::long_title_is_elided_before_the_buttons",
+        "crates/shell_interface/tests/title_bar_text.rs::titled_bar_matches_approved_light_image"
       ],
       "files": [
         "crates/shell_interface/src/",
         "crates/shell_interface/Cargo.toml",
-        "docs/architecture/crates/shell_interface.md"
+        "Cargo.toml",
+        "crates/theme/src/title_bar_tokens.rs",
+        "docs/architecture/crates/shell_interface.md",
+        "docs/architecture/crates/theme.md"
       ],
-      "manual_check": null,
+      "manual_check": "The human compares the titled title bar snapshot with the app-refs canvases.",
       "status": "todo",
       "routing": {}
     },
