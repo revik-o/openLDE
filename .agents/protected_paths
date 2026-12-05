@@ -25,3 +25,4 @@ docs/plan.md
 scripts/test_guards
 scripts/check_roadmap
 scripts/lead_task
+scripts/lead_watchdog
