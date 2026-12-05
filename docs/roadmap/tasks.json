@@ -1515,6 +1515,29 @@
       "routing": {}
     },
     {
+      "id": "T-1079",
+      "title": "Test client: open_window runs in a test, and object queues are released with pending events",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1076"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/test_client.rs::open_window_maps_against_the_test_compositor",
+        "crates/end_to_end_testing/tests/output_queries.rs::dropped_session_with_pending_events_releases_its_queue"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/fake_compositor/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1039",
       "title": "Frame callbacks and presentation-time feedback",
       "milestone": "M1",
