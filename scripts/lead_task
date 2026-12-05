@@ -95,6 +95,9 @@ def start(options):
         raise SystemExit("lead_task: the tree is not clean")
     if not options.here:
         git("switch", "-q", "-c", branch, options.base)
+    roadmap = load_roadmap()
+    find_task(roadmap, options.task)["status"] = "in_progress"
+    save_roadmap(roadmap)
     write_baton(task, branch, "1 of 4, test author writes the failing acceptance tests",
                 f"scripts/run_role test_author {task['id']}", options.author)
     commit(f"{task['id']}: start")
