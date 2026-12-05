@@ -1,3 +1,5 @@
+mod crash_report;
+mod crash_report_error;
 mod level_filter;
 mod logging;
 mod logging_error;
@@ -7,6 +9,8 @@ mod services_runtime;
 mod services_runtime_error;
 mod supervisor;
 
+pub use crash_report::CrashReport;
+pub use crash_report_error::CrashReportError;
 pub use level_filter::LevelFilter;
 pub use logging::Logging;
 pub use logging_error::LoggingError;

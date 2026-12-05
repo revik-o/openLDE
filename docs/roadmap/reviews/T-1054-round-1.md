@@ -1,0 +1,3 @@
+changes required:
+1. crates/session/src/crash_report.rs:26 breaks the compositor no-wait rule when a dock or menu panic reaches the process-wide hook. The hook reads log files and writes the report synchronously before the shell panic boundary can reset the widget, so a storage stall stalls desktop rendering.
+2. crates/session/src/crash_report.rs:75 breaks the brief's requirement to include the panicking session's last log lines when a second session starts under the same state directory. The hook selects the newest filename across both sessions. A probe using two session loggers confirmed that the first session's report contained the second session's log marker and omitted its own.
