@@ -17,6 +17,39 @@ empty or unknown text means `info`. Subscribers made by the same logger share th
 writers. Keep the logger alive until the session finishes
 so its worker guards can flush the final events.
 
+## Services runtime
+
+`ServicesRuntime::start` builds a multi-thread tokio runtime (at least one worker, threads
+named `openlde-services`) and returns `RunningServices` with the receiving end of a calloop
+channel, which the caller inserts into its event loop (ADR-0003). Sending never blocks.
+
+`supervise` runs one named task. The factory is called inside a spawned tokio task for every
+start, so a panic in the factory or in its future ends at the `JoinHandle`, is logged through
+`tracing` with the task's name, and the task starts again after a delay. A task that returns
+is not restarted. The delay starts at `initial_backoff`, doubles up to `maximum_backoff` and
+returns to `initial_backoff` after a run of at least 60 seconds. `restart_count` counts a
+restart when a worker starts the new attempt, before the factory is called: a retry cancelled
+while queued is not counted. It is 0 for an unknown name. Tasks supervised under the same name
+share one count.
+
+A run lasts from the start of the attempt on the worker to the start of the poll that panics.
+Time spent queued or waiting for the supervisor does not count, and neither does the service's
+cleanup: its destructors run while that poll unwinds and when the future is dropped. Work done
+inside the panicking poll before the panic is not counted either, which can only delay a backoff
+reset. A panic in the factory is a run of zero.
+
+The supervisor takes the panic payload out of the `JoinError` and drops it inside
+`catch_unwind`, so a panicking payload destructor cannot end the supervisor before the retry.
+The payload of such a destructor panic is dropped if it is a string and leaked otherwise,
+because dropping it could panic again.
+
+`shutdown` cancels every task at its next await point and blocks the calling thread for at
+most `timeout` while the runtime threads stop. Call it off the compositor thread, or after the
+event loop has ended, never from an event loop callback. Dropping `RunningServices` without it
+cancels the tasks in the same way but never waits: a service stuck in a synchronous poll keeps
+its thread until that poll returns or the process exits. A runtime that cannot start returns
+`ServicesRuntimeError`, whose `source` is the I/O cause.
+
 ## Boundaries
 
 - May depend on: `openlde_compositor`, `openlde_window_management`, `openlde_input`, `openlde_shell_interface`, `openlde_application_launch`, `openlde_system_services`, `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
@@ -34,9 +67,19 @@ lib.rs: use level_filter::LevelFilter
 lib.rs: use logging::Logging
 lib.rs: use logging_error::LoggingError
 lib.rs: use logging_subscriber::LoggingSubscriber
+lib.rs: use running_services::RunningServices
+lib.rs: use services_runtime::ServicesRuntime
+lib.rs: use services_runtime_error::ServicesRuntimeError
 logging.rs: impl Logging: fn log_file_path(&self) -> &Path
 logging.rs: impl Logging: fn subscriber(&self) -> Result<LoggingSubscriber, LoggingError>
 logging.rs: struct Logging
 logging_error.rs: struct LoggingError
 logging_subscriber.rs: type LoggingSubscriber = Box<dyn Subscriber + Send + Sync>
+running_services.rs: impl RunningServices<Message>: fn restart_count(&self, name: &str) -> u32
+running_services.rs: impl RunningServices<Message>: fn shutdown(self, timeout: Duration)
+running_services.rs: impl RunningServices<Message>: fn supervise<Task, TaskFuture>(&self, name: &str, task: Task) where Message: Send + 'static, Task: Fn(Sender<Message>) -> TaskFuture + Send + 'static, TaskFuture: Future<Output =()> + Send + 'static,
+running_services.rs: struct RunningServices<Message>
+services_runtime.rs: impl ServicesRuntime: fn start<Message>(self) -> ServicesStart<Message>
+services_runtime.rs: struct ServicesRuntime
+services_runtime_error.rs: struct ServicesRuntimeError
 ```

@@ -13,6 +13,8 @@ path = "src/main.rs"
 
 [dependencies]
 bon.workspace = true
+calloop.workspace = true
+tokio.workspace = true
 tracing.workspace = true
 tracing-appender.workspace = true
 tracing-subscriber.workspace = true

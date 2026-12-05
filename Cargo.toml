@@ -23,6 +23,8 @@ openlde_system_services = { path = "crates/system_services" }
 openlde_theme = { path = "crates/theme" }
 openlde_window_management = { path = "crates/window_management" }
 bon = "3.10"
+calloop = "0.14.5"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "time", "sync", "macros"] }
 cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
 tracing = "0.1"
