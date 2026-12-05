@@ -10,6 +10,7 @@ mod surface_handlers;
 mod surface_identifier;
 mod surface_snapshot;
 mod toplevel_snapshot;
+mod window_registry;
 mod xdg_shell_handler;
 
 pub use captured_frame::CapturedFrame;

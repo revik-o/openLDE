@@ -12,12 +12,13 @@ Pure window management logic: floating windows, focus order, workspaces and the 
 
 `WindowList` is the one model of all windows, read by the compositor, the dock and the overview. The compositor chooses each `WindowIdentifier`; the list knows nothing about surfaces.
 
-`WindowRecord` carries the identifier, title, application identifier and `WindowState`. Events from the compositor update this model through `add`, `remove`, `raise` and `set_state`; consumers read records in bottom-to-top order or ask for the topmost record. Stacking order is kept separate from visibility and state policy.
+`WindowRecord` carries the identifier, title, application identifier and `WindowState`. Events from the compositor update this model through `add`, `remove`, `raise`, `rename` and `set_state`; consumers read records in bottom-to-top order or ask for the topmost record. Stacking order is kept separate from visibility and state policy.
 
 - The list holds each identifier at most once and keeps the records in stacking order, bottom first.
 - `add` puts a record on top. A record with an identifier already in the list replaces the old one, keeping its parent link and keeping its descendants above it.
 - `raise` moves a window to the top; `set_state` changes the state and leaves the order alone.
-- `raise` and `set_state` return `false` for an unknown identifier, and `remove` returns `None`.
+- `rename` replaces the title and application identifier of a record in place, leaving the order, focus, state, geometry and parent alone.
+- `raise`, `rename` and `set_state` return `false` for an unknown identifier, and `remove` returns `None`.
 - A new record is `WindowState::Normal` unless the builder sets `state`.
 - Stacking order and state are independent: `topmost` can return a minimized window, so a caller that wants the topmost visible one filters `bottom_to_top` by `state`.
 
@@ -43,7 +44,14 @@ its dialogs in the list without a parent.
 
 ## Floating placement
 
-Placement shrinks the requested size to the usable area and starts at its centre. Occupied top-left corners advance down and right by the cascade step; an out-of-bounds step wraps to the usable area's origin. The search is bounded by the number of existing windows, so a full or repeating cascade terminates with an overlapping position. Negative sizes and cascade steps are treated as zero.
+Placement shrinks the requested size to the usable area and starts at its centre.
+Occupied top-left corners advance down and right by the cascade step. An out-of-bounds step
+wraps to the usable area's origin. If the cascade repeats or every candidate is occupied, the
+window uses the centred position. Negative sizes and cascade steps are treated as zero.
+
+`WindowList::place_waiting` indexes occupied origins once per batch and updates the index
+after each placement. It visits unplaced records from bottom to top and uses the size supplied
+by the caller for each identifier. A record whose size is unavailable waits for a later pass.
 
 ## Dialog placement
 
@@ -127,8 +135,10 @@ window_list.rs: impl WindowList: fn focused(&self) -> Option<WindowIdentifier>
 window_list.rs: impl WindowList: fn geometry(&self, identifier: WindowIdentifier) -> Option<Rectangle>
 window_list.rs: impl WindowList: fn maximize(&mut self, identifier: WindowIdentifier, usable_area: Rectangle,) -> Option<Rectangle>
 window_list.rs: impl WindowList: fn parent_of(&self, identifier: WindowIdentifier) -> Option<WindowIdentifier>
+window_list.rs: impl WindowList: fn place_waiting(&mut self, placement: &Placement, mut requested_size: impl FnMut(WindowIdentifier) -> Option<Size>,)
 window_list.rs: impl WindowList: fn raise(&mut self, identifier: WindowIdentifier) -> bool
 window_list.rs: impl WindowList: fn remove(&mut self, identifier: WindowIdentifier) -> Option<WindowRecord>
+window_list.rs: impl WindowList: fn rename(&mut self, identifier: WindowIdentifier,(title, application_identifier):(String, String),) -> bool
 window_list.rs: impl WindowList: fn restore(&mut self, identifier: WindowIdentifier) -> Option<Rectangle>
 window_list.rs: impl WindowList: fn set_geometry(&mut self, identifier: WindowIdentifier, geometry: Rectangle) -> bool
 window_list.rs: impl WindowList: fn set_parent(&mut self, child: WindowIdentifier, parent: WindowIdentifier) -> bool

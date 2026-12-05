@@ -44,6 +44,12 @@ impl OutputRegistry {
         Ok(())
     }
 
+    pub(crate) fn primary_usable_area(&self) -> Option<Rectangle> {
+        self.layout
+            .output_at(0.0, 0.0)
+            .and_then(|identifier| self.layout.usable_area(identifier))
+    }
+
     fn accepts_name(&self, name: &str) -> bool {
         is_protocol_name(name) && self.outputs.keys().all(|output| output.name() != name)
     }

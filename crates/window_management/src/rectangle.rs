@@ -9,6 +9,10 @@ pub struct Rectangle {
 }
 
 impl Rectangle {
+    pub(crate) fn origin(&self) -> (i32, i32) {
+        (self.x, self.y)
+    }
+
     pub(crate) fn contains(self, horizontal: f64, vertical: f64) -> bool {
         let left = f64::from(self.x);
         let top = f64::from(self.y);

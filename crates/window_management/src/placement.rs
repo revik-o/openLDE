@@ -1,4 +1,6 @@
+use std::collections::BTreeSet;
 use std::iter::successors;
+use std::mem::replace;
 
 use bon::Builder;
 
@@ -12,6 +14,15 @@ pub struct Placement {
 
 impl Placement {
     pub fn place(&self, requested_size: Size, existing_geometries: &[Rectangle]) -> Rectangle {
+        let occupied = existing_geometries.iter().map(Rectangle::origin).collect();
+        self.place_with_occupied_origins(requested_size, &occupied)
+    }
+
+    pub(crate) fn place_with_occupied_origins(
+        &self,
+        requested_size: Size,
+        occupied: &BTreeSet<(i32, i32)>,
+    ) -> Rectangle {
         let area = self.usable_area;
         let width = requested_size.width.max(0).min(area.width.max(0));
         let height = requested_size.height.max(0).min(area.height.max(0));
@@ -21,14 +32,16 @@ impl Placement {
             .width(width)
             .height(height)
             .build();
-        successors(Some(centred), |current| Some(self.advance(*current)))
-            .take(existing_geometries.len().saturating_add(1))
-            .find(|rectangle| {
-                !existing_geometries
-                    .iter()
-                    .any(|existing| existing.x == rectangle.x && existing.y == rectangle.y)
-            })
-            .unwrap_or(centred)
+        let mut visited_area_origin = centred.origin() == area.origin();
+        successors(Some(centred), |current| {
+            let next = self.advance(*current);
+            let repeated = next.origin() == current.origin()
+                || (next.origin() == area.origin() && replace(&mut visited_area_origin, true));
+            (!repeated).then_some(next)
+        })
+        .take(occupied.len().saturating_add(1))
+        .find(|rectangle| !occupied.contains(&rectangle.origin()))
+        .unwrap_or(centred)
     }
 
     fn advance(&self, mut rectangle: Rectangle) -> Rectangle {

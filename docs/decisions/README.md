@@ -23,6 +23,7 @@
 | [ADR-0019](ADR-0019-ignored-acceptance-tests.md) | New acceptance tests start ignored and the lead enables them |
 | [ADR-0020](ADR-0020-title-bars.md) | Title bars follow the UI kit and give way to client-drawn title bars |
 | [ADR-0021](ADR-0021-bundled-inter-font.md) | The shell draws all text with the bundled Inter font |
+| [ADR-0024](ADR-0024-isolate-toplevel-destruction.md) | Test toplevel destruction while its surface is still alive |
 | [ADR-0022](ADR-0022-dock-auto-hide.md) | The dock hides itself and slides in when the pointer reaches the bottom edge |
 | [ADR-0023](ADR-0023-fast-supervisor-backoff-test.md) | The supervisor's backoff-reset test configures a short stable-run window |
 | [ADR-0025](ADR-0025-test-crash-report-with-default-hook.md) | Exercise Rust's default panic hook in the crash-report timing test |

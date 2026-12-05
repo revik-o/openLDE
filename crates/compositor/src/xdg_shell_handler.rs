@@ -1,3 +1,4 @@
+use openlde_window_management::Size;
 use smithay::backend::renderer::utils::with_renderer_surface_state;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
@@ -32,6 +33,18 @@ impl XdgShellHandler for HeadlessState {
         }
     }
 
+    fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
+        self.windows.remove(surface.wl_surface());
+    }
+
+    fn title_changed(&mut self, surface: ToplevelSurface) {
+        self.windows.rename(surface.wl_surface());
+    }
+
+    fn app_id_changed(&mut self, surface: ToplevelSurface) {
+        self.windows.rename(surface.wl_surface());
+    }
+
     fn maximize_request(&mut self, surface: ToplevelSurface) {
         answer_after_initial_configure(&surface);
     }
@@ -62,6 +75,35 @@ impl HeadlessState {
             .collect()
     }
 
+    pub(crate) fn follow_mapping(&mut self, committed: &WlSurface) {
+        let listed = self.windows.identifier_of(committed).is_some();
+        match (committed_size(committed).is_some(), listed) {
+            (true, false) => self.enter_window_list(committed),
+            (false, true) => self.windows.remove(committed),
+            _ => {}
+        }
+    }
+
+    pub(crate) fn place_waiting_windows(&mut self) {
+        let Some(usable_area) = self.outputs.primary_usable_area() else {
+            return;
+        };
+        self.windows.place_waiting(usable_area, committed_size);
+    }
+
+    fn enter_window_list(&mut self, committed: &WlSurface) {
+        let Some(toplevel) = self
+            .shell
+            .toplevel_surfaces()
+            .iter()
+            .find(|toplevel| toplevel.wl_surface() == committed)
+        else {
+            return;
+        };
+        self.windows.add(toplevel.clone());
+        self.place_waiting_windows();
+    }
+
     fn send_initial_configure(&self, committed: &WlSurface) {
         self.shell
             .toplevel_surfaces()
@@ -83,16 +125,22 @@ fn answer_after_initial_configure(toplevel: &ToplevelSurface) {
 fn describe(toplevel: &ToplevelSurface) -> ToplevelSnapshot {
     let surface = toplevel.wl_surface();
     let (title, application_identifier) = names(surface);
-    let size = with_renderer_surface_state(surface, |state| state.buffer_size()).flatten();
+    let size = committed_size(surface);
     ToplevelSnapshot::builder()
         .title(title)
         .application_identifier(application_identifier)
         .is_mapped(size.is_some())
-        .size(size.map_or((0, 0), |size| (size.w, size.h)))
+        .size(size.map_or((0, 0), |size| (size.width, size.height)))
         .build()
 }
 
-fn names(surface: &WlSurface) -> (String, String) {
+fn committed_size(surface: &WlSurface) -> Option<Size> {
+    with_renderer_surface_state(surface, |state| state.buffer_size())
+        .flatten()
+        .map(|size| Size::new(size.w, size.h))
+}
+
+pub(crate) fn names(surface: &WlSurface) -> (String, String) {
     with_states(surface, |states| {
         states
             .data_map

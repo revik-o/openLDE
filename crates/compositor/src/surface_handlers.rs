@@ -39,10 +39,12 @@ impl CompositorHandler for HeadlessState {
 
     fn commit(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
+        self.follow_mapping(surface);
     }
 
     fn destroyed(&mut self, surface: &WlSurface) {
         self.surfaces.remove(surface);
+        self.windows.remove(surface);
     }
 }
 

@@ -3,7 +3,7 @@ use std::sync::mpsc::{Sender as ReplySender, channel};
 use std::thread::JoinHandle;
 
 use bon::Builder;
-use openlde_window_management::OutputRecord;
+use openlde_window_management::{OutputRecord, Rectangle, WindowIdentifier, WindowRecord};
 use smithay::reexports::calloop::channel::Sender;
 
 use crate::compositor_state::CompositorRequest;
@@ -37,6 +37,17 @@ impl RunningCompositor {
 
     pub fn toplevel_snapshots(&self) -> Result<Vec<ToplevelSnapshot>, CompositorError> {
         self.request(CompositorRequest::ToplevelSnapshots)
+    }
+
+    pub fn window_list_snapshot(&self) -> Result<Vec<WindowRecord>, CompositorError> {
+        self.request(CompositorRequest::WindowListSnapshot)
+    }
+
+    pub fn window_geometry(
+        &self,
+        identifier: WindowIdentifier,
+    ) -> Result<Option<Rectangle>, CompositorError> {
+        self.request(|reply| CompositorRequest::WindowGeometry(identifier, reply))
     }
 
     pub fn stop(self) -> Result<(), CompositorError> {

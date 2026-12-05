@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 
 use bon::Builder;
-use openlde_window_management::OutputRecord;
+use openlde_window_management::{OutputRecord, Rectangle, WindowIdentifier, WindowRecord};
 use smithay::delegate_dispatch2;
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientData;
@@ -14,6 +14,7 @@ use smithay::wayland::shm::ShmState;
 
 use crate::offscreen_output::OffscreenOutput;
 use crate::output_registry::OutputRegistry;
+use crate::window_registry::WindowRegistry;
 use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot, ToplevelSnapshot};
 
 pub(crate) enum CompositorRequest {
@@ -21,6 +22,8 @@ pub(crate) enum CompositorRequest {
     ToplevelSnapshots(Sender<Vec<ToplevelSnapshot>>),
     RenderFrame(Sender<Result<CapturedFrame, CompositorError>>),
     ConnectOutput(OutputRecord, Sender<Result<(), CompositorError>>),
+    WindowListSnapshot(Sender<Vec<WindowRecord>>),
+    WindowGeometry(WindowIdentifier, Sender<Option<Rectangle>>),
 }
 
 #[derive(Builder)]
@@ -33,7 +36,8 @@ pub(crate) struct HeadlessState {
     offscreen: OffscreenOutput,
     display: DisplayHandle,
     #[builder(default)]
-    outputs: OutputRegistry,
+    pub(crate) outputs: OutputRegistry,
+    pub(crate) windows: WindowRegistry,
 }
 
 impl HeadlessState {
@@ -46,12 +50,14 @@ impl HeadlessState {
             .shared_memory(ShmState::new::<Self>(display, vec![]))
             .surfaces(HashMap::new())
             .next_identifier(0)
+            .windows(WindowRegistry::builder().build())
             .offscreen(offscreen)
             .build()
     }
 
     pub(crate) fn connect_output(&mut self, record: OutputRecord) -> Result<(), CompositorError> {
         self.outputs.connect(&self.display, record)?;
+        self.place_waiting_windows();
         self.display
             .flush_clients()
             .map_err(|_| CompositorError::Unavailable)
@@ -70,6 +76,12 @@ impl HeadlessState {
             }
             CompositorRequest::RenderFrame(reply) => {
                 let _ = reply.send(self.offscreen.render());
+            }
+            CompositorRequest::WindowListSnapshot(reply) => {
+                let _ = reply.send(self.windows.snapshot());
+            }
+            CompositorRequest::WindowGeometry(identifier, reply) => {
+                let _ = reply.send(self.windows.geometry(identifier));
             }
         }
     }

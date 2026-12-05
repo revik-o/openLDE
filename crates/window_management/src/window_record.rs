@@ -2,7 +2,7 @@ use bon::Builder;
 
 use crate::{Rectangle, WindowIdentifier, WindowState};
 
-#[derive(Builder, Debug)]
+#[derive(Builder, Clone, Debug)]
 pub struct WindowRecord {
     pub identifier: WindowIdentifier,
     #[builder(into)]
@@ -20,6 +20,18 @@ pub struct WindowRecord {
 }
 
 impl WindowRecord {
+    pub(crate) fn geometry(&self) -> Option<Rectangle> {
+        self.maximized_geometry.or(self.floating_geometry)
+    }
+
+    pub(crate) fn set_geometry(&mut self, geometry: Rectangle) {
+        if self.state == WindowState::Maximized || self.maximized_geometry.is_some() {
+            self.maximized_geometry = Some(geometry);
+        } else {
+            self.floating_geometry = Some(geometry);
+        }
+    }
+
     pub(crate) fn set_state(&mut self, state: WindowState) {
         self.state = state;
         if state == WindowState::Normal {

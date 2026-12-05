@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::iter::{once, successors};
 use std::mem::take;
 
-use crate::{Rectangle, WindowIdentifier, WindowRecord, WindowState};
+use crate::{Placement, Rectangle, Size, WindowIdentifier, WindowRecord, WindowState};
 
 #[derive(Default)]
 pub struct WindowList {
@@ -78,6 +78,19 @@ impl WindowList {
         true
     }
 
+    pub fn rename(
+        &mut self,
+        identifier: WindowIdentifier,
+        (title, application_identifier): (String, String),
+    ) -> bool {
+        let Some(record) = self.mutable_record(identifier) else {
+            return false;
+        };
+        record.title = title;
+        record.application_identifier = application_identifier;
+        true
+    }
+
     pub fn focus(&mut self, identifier: WindowIdentifier) -> bool {
         let visible = self
             .position(identifier)
@@ -99,12 +112,31 @@ impl WindowList {
         let Some(record) = self.mutable_record(identifier) else {
             return false;
         };
-        if record.state == WindowState::Maximized || record.maximized_geometry.is_some() {
-            record.maximized_geometry = Some(geometry);
-        } else {
-            record.floating_geometry = Some(geometry);
-        }
+        record.set_geometry(geometry);
         true
+    }
+
+    pub fn place_waiting(
+        &mut self,
+        placement: &Placement,
+        mut requested_size: impl FnMut(WindowIdentifier) -> Option<Size>,
+    ) {
+        let mut occupied = self
+            .records
+            .iter()
+            .filter_map(WindowRecord::geometry)
+            .map(|geometry| geometry.origin())
+            .collect();
+        self.records
+            .iter_mut()
+            .filter(|record| record.geometry().is_none())
+            .for_each(|record| {
+                if let Some(size) = requested_size(record.identifier) {
+                    let geometry = placement.place_with_occupied_origins(size, &occupied);
+                    record.set_geometry(geometry);
+                    occupied.insert(geometry.origin());
+                }
+            });
     }
 
     pub fn maximize(
@@ -128,8 +160,7 @@ impl WindowList {
     }
 
     pub fn geometry(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
-        let record = self.records.get(self.position(identifier)?)?;
-        record.maximized_geometry.or(record.floating_geometry)
+        self.records.get(self.position(identifier)?)?.geometry()
     }
 
     pub fn bottom_to_top(&self) -> impl Iterator<Item = &WindowRecord> {
