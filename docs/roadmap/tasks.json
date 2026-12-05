@@ -210,7 +210,7 @@
         "Cargo.toml"
       ],
       "manual_check": null,
-      "status": "review",
+      "status": "done",
       "routing": {
         "test_author": {
           "vendor": "openai",
@@ -218,14 +218,19 @@
           "attempts": 1
         },
         "implementer_small": {
-          "vendor": "openai",
-          "model": "gpt-6-luna",
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
           "attempts": 1
         },
         "implementer": {
           "vendor": "openai",
           "model": "codex-interactive",
           "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "google",
+          "model": "gemini-4-carbon-high",
+          "rounds": 3
         }
       }
     },
