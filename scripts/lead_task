@@ -185,9 +185,18 @@ def resolve_conflicts():
         git("add", relative)
 
 
+def fetch_checkout(task):
+    checkout = REPOSITORY / "target/task-checkouts" / task["id"]
+    if not checkout.is_dir():
+        return
+    checkout_branch = git("branch", "--show-current", directory=checkout)
+    git("fetch", "-q", str(checkout), f"{checkout_branch}:{checkout_branch}")
+
+
 def merge(options):
     roadmap = load_roadmap()
     task = find_task(roadmap, options.task)
+    fetch_checkout(task)
     branch = branch_of(task)
     current = git("branch", "--show-current")
     if git("status", "--porcelain"):
