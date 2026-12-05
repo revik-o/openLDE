@@ -1492,6 +1492,29 @@
       "routing": {}
     },
     {
+      "id": "T-1078",
+      "title": "xdg toplevels unmap on a null buffer and map again after a new initial configure",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-1008"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/xdg_toplevels.rs::null_buffer_unmaps_the_toplevel",
+        "crates/compositor/tests/xdg_toplevels.rs::unmapped_toplevel_maps_again_after_a_new_initial_configure"
+      ],
+      "files": [
+        "crates/compositor/src/xdg_shell_handler.rs",
+        "crates/compositor/src/compositor_state.rs",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1039",
       "title": "Frame callbacks and presentation-time feedback",
       "milestone": "M1",
