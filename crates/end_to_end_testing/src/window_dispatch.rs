@@ -6,7 +6,6 @@ use bon::Builder;
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_callback::{Event as CallbackEvent, WlCallback};
 use wayland_client::protocol::wl_compositor::WlCompositor;
-use wayland_client::protocol::wl_registry::{Event as RegistryEvent, WlRegistry};
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::protocol::wl_shm_pool::WlShmPool;
 use wayland_client::protocol::wl_surface::WlSurface;
@@ -15,6 +14,7 @@ use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEv
 use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent, XdgToplevel};
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
 
+use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
 use crate::window_configuration::WindowConfiguration;
 
@@ -29,6 +29,16 @@ pub(crate) struct WindowDispatch {
 }
 
 impl WindowDispatch {
+    pub(crate) fn bind_globals(
+        &mut self,
+        registry_watch: &RegistryWatch,
+        handle: &QueueHandle<Self>,
+    ) {
+        self.compositor = registry_watch.bind(handle, 1..=1).ok();
+        self.shared_memory = registry_watch.bind(handle, 1..=1).ok();
+        self.shell = registry_watch.bind(handle, 1..=1).ok();
+    }
+
     pub(crate) fn take_error(&mut self) -> Result<(), TestClientError> {
         self.error.take().map_or(Ok(()), Err)
     }
@@ -48,35 +58,6 @@ impl WindowDispatch {
         self.shared_memory
             .as_ref()
             .ok_or_else(|| missing_global("wl_shm"))
-    }
-}
-
-impl Dispatch<WlRegistry, ()> for WindowDispatch {
-    fn event(
-        state: &mut Self,
-        registry: &WlRegistry,
-        event: RegistryEvent,
-        _data: &(),
-        _connection: &Connection,
-        queue: &QueueHandle<Self>,
-    ) {
-        if let RegistryEvent::Global {
-            name, interface, ..
-        } = event
-        {
-            match interface.as_str() {
-                "wl_compositor" if state.compositor.is_none() => {
-                    state.compositor = Some(registry.bind(name, 1, queue, ()));
-                }
-                "wl_shm" if state.shared_memory.is_none() => {
-                    state.shared_memory = Some(registry.bind(name, 1, queue, ()));
-                }
-                "xdg_wm_base" if state.shell.is_none() => {
-                    state.shell = Some(registry.bind(name, 1, queue, ()));
-                }
-                _ => {}
-            }
-        }
     }
 }
 

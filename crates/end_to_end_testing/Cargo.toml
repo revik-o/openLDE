@@ -15,5 +15,9 @@ wayland-client.workspace = true
 wayland-protocols = { workspace = true, features = ["client", "unstable"] }
 openlde_configuration.workspace = true
 
+[dev-dependencies]
+wayland-protocols = { workspace = true, features = ["server", "unstable"] }
+wayland-server.workspace = true
+
 [lints]
 workspace = true

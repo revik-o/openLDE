@@ -1,4 +1,3 @@
-use wayland_client::globals::GlobalList;
 use wayland_client::protocol::wl_output::{Event as OutputEvent, Mode, WlOutput};
 use wayland_client::{Connection, Dispatch, DispatchError, QueueHandle, WEnum, delegate_noop};
 use wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_manager_v1::ZxdgOutputManagerV1;
@@ -7,6 +6,7 @@ use wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_v1::{
 };
 
 use crate::OutputDescription;
+use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
 
 type BoundOutputs = Vec<(WlOutput, ZxdgOutputV1)>;
@@ -19,14 +19,14 @@ pub(crate) struct OutputEvents {
 impl OutputEvents {
     pub(crate) fn collect(
         connection: &Connection,
-        globals: &GlobalList,
+        registry_watch: &RegistryWatch,
     ) -> Result<Vec<OutputDescription>, TestClientError> {
         let mut queue = connection.new_event_queue::<Self>();
         let mut events = Self::default();
         queue
             .roundtrip(&mut events)
             .map_err(TestClientError::Dispatch)?;
-        let (manager, outputs) = events.bind(globals, &queue.handle())?;
+        let (manager, outputs) = events.bind(registry_watch, &queue.handle())?;
         queue
             .roundtrip(&mut events)
             .map_err(TestClientError::Dispatch)?;
@@ -39,20 +39,22 @@ impl OutputEvents {
 
     fn bind(
         &mut self,
-        globals: &GlobalList,
+        registry_watch: &RegistryWatch,
         handle: &QueueHandle<Self>,
     ) -> Result<(ZxdgOutputManagerV1, BoundOutputs), TestClientError> {
-        let manager: ZxdgOutputManagerV1 = globals
-            .bind(handle, 3..=3, ())
+        let manager: ZxdgOutputManagerV1 = registry_watch
+            .bind(handle, 3..=3)
             .map_err(TestClientError::Binding)?;
-        let outputs: BoundOutputs = globals
-            .contents()
-            .clone_list()
+        let outputs: BoundOutputs = registry_watch
+            .globals()
             .iter()
             .filter(|global| global.interface == "wl_output")
             .enumerate()
             .map(|(index, global)| {
-                let output: WlOutput = globals.registry().bind(global.name, 4, handle, index);
+                let output: WlOutput =
+                    registry_watch
+                        .registry()
+                        .bind(global.name, 4, handle, index);
                 let logical = manager.get_xdg_output(&output, handle, index);
                 (output, logical)
             })

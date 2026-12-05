@@ -1,13 +1,13 @@
 use std::os::fd::AsFd;
 
 use bon::Builder;
-use wayland_client::globals::registry_queue_init;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_shm::{Format, WlShm};
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
 use wayland_client::{Connection, EventQueue};
 
 use crate::client_events::ClientEvents;
+use crate::registry_watch::RegistryWatch;
 use crate::shared_memory_buffer::SharedMemoryBuffer;
 use crate::test_client_error::TestClientError;
 use crate::test_subsurface::TestSubsurface;
@@ -23,18 +23,21 @@ pub struct SurfaceSession {
 }
 
 impl SurfaceSession {
-    pub(crate) fn bind(connection: &Connection) -> Result<Self, TestClientError> {
-        let (globals, queue) =
-            registry_queue_init::<ClientEvents>(connection).map_err(TestClientError::Registry)?;
+    pub(crate) fn bind(
+        connection: &Connection,
+        registry_watch: &RegistryWatch,
+    ) -> Result<Self, TestClientError> {
+        registry_watch.refresh(connection)?;
+        let queue = connection.new_event_queue::<ClientEvents>();
         let handle = queue.handle();
-        let compositor = globals
-            .bind(&handle, 1..=6, ())
+        let compositor = registry_watch
+            .bind(&handle, 1..=6)
             .map_err(TestClientError::Binding)?;
-        let subcompositor = globals
-            .bind(&handle, 1..=1, ())
+        let subcompositor = registry_watch
+            .bind(&handle, 1..=1)
             .map_err(TestClientError::Binding)?;
-        let shared_memory = globals
-            .bind(&handle, 1..=1, ())
+        let shared_memory = registry_watch
+            .bind(&handle, 1..=1)
             .map_err(TestClientError::Binding)?;
         Ok(Self::builder()
             .queue(queue)

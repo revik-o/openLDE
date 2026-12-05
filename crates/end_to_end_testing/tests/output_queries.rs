@@ -1,0 +1,66 @@
+mod fake_compositor;
+
+use std::any::Any;
+use std::sync::Weak;
+
+use openlde_end_to_end_testing::TestClient;
+
+use crate::fake_compositor::FakeCompositor;
+
+fn alive_count(registry_states: &[Weak<dyn Any + Send + Sync>]) -> usize {
+    registry_states
+        .iter()
+        .filter(|registry_state| registry_state.upgrade().is_some())
+        .count()
+}
+
+#[test]
+fn session_outliving_its_client_releases_the_registry() {
+    let compositor = FakeCompositor::start("t1076-session").expect("start compositor");
+    let client = TestClient::connect(compositor.socket_path()).expect("connect client");
+    client.outputs().expect("query outputs");
+    let mut session = client.surface_session().expect("bind surface session");
+    let registry_states = client.registry_states();
+    assert!(
+        alive_count(&registry_states) > 0,
+        "the test hook must observe the registry state while the client is alive"
+    );
+
+    drop(client);
+    compositor
+        .connect_second_output()
+        .expect("connect second output");
+    session.roundtrip().expect("roundtrip session");
+    drop(session);
+
+    assert_eq!(
+        alive_count(&registry_states),
+        0,
+        "no registry state may survive the client and its session"
+    );
+}
+
+#[test]
+fn registries_from_global_interfaces_and_sessions_are_released_after_hotplug() {
+    let compositor = FakeCompositor::start("t1076-hotplug").expect("start compositor");
+    let client = TestClient::connect(compositor.socket_path()).expect("connect client");
+    client.global_interfaces().expect("list Wayland globals");
+    drop(client.surface_session().expect("bind surface session"));
+    compositor
+        .connect_second_output()
+        .expect("connect second output");
+    client.outputs().expect("query outputs");
+    let registry_states = client.registry_states();
+    assert!(
+        alive_count(&registry_states) > 0,
+        "the test hook must observe the registry states while the client is alive"
+    );
+
+    drop(client);
+
+    assert_eq!(
+        alive_count(&registry_states),
+        0,
+        "no registry state may survive the client"
+    );
+}

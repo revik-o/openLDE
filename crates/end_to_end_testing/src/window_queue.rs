@@ -11,6 +11,7 @@ use rustix::io::Errno;
 use wayland_client::backend::WaylandError;
 use wayland_client::{Connection, EventQueue};
 
+use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
 use crate::test_window::TestWindow;
 use crate::window_dispatch::WindowDispatch;
@@ -25,17 +26,20 @@ pub(crate) struct WindowQueue {
 
 impl WindowQueue {
     pub(crate) fn initialize(
+        registry_watch: &RegistryWatch,
         connection: &Connection,
         deadline: Instant,
     ) -> Result<Self, TestClientError> {
         let queue = connection.new_event_queue();
-        connection.display().get_registry(&queue.handle(), ());
         let mut result = Self::builder()
             .connection(connection.clone())
             .queue(queue)
             .state(WindowDispatch::builder().build())
             .build();
         result.synchronize(deadline)?;
+        result
+            .state
+            .bind_globals(registry_watch, &result.queue.handle());
         result.state.surface_globals()?;
         result.state.shared_memory()?;
         Ok(result)

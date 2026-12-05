@@ -3,6 +3,53 @@
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
 
+## Q-0021 (2026-12-05) T-1076: the fix changes more source files than the brief lists
+
+For the lead. The implementation is committed on the assumption A.
+
+The brief lists `registry_watch.rs` and `test_client.rs`. "No registry keeps a reference cycle"
+also covers the registries of surface sessions and of `open_window`, so the client now has one
+registry that belongs to no event queue. That also changed `surface_session.rs`,
+`output_events.rs`, `window_queue.rs`, `window_dispatch.rs` and `client_events.rs`, all inside
+`tasks.json`'s `crates/end_to_end_testing/src/`.
+
+No automated test calls `open_window`, so its new global binding compiles but has not run.
+Separately, a session or window queue dropped with undispatched events of its own objects (for
+example `wl_shm.format`) can still keep that queue alive; this involves no registry.
+
+- A: accept; the lead updates the brief and adds follow-up tasks for an `open_window` test and
+  for the object event queues.
+- B: keep to the brief's files; the surface session and window registries then keep their cycles
+  and the second acceptance test cannot pass.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A. The goal covers every registry of the client, so all of `crates/end_to_end_testing/src/` is in scope, as tasks.json says; the brief now lists it. T-1079 adds an `open_window` test and releases object queues dropped with pending events.
+
+## Q-0020 (2026-12-05) T-1076: test hook and test compositor go beyond the brief
+
+For the lead. The tests are written and committed on the assumption A.
+
+1. The brief says "Public interface: No change", but the tests it names are in `tests/`, which
+   can only reach `pub` items. The test author added the stub
+   `TestClient::registry_states(&self) -> Vec<Weak<dyn Any + Send + Sync>>` and listed it on
+   the crate page.
+2. `end_to_end_testing` may not depend on `openlde_compositor`, not even in tests
+   (`tools/code_style_check/allowed_dependencies.toml`), so "connect a second output on the
+   compositor" runs against a small `wayland-server` compositor in
+   `tests/fake_compositor/`. This adds `wayland-server` to the root `Cargo.toml` and two
+   dev-dependencies to the crate's `Cargo.toml`.
+3. The brief's file list lacks `src/surface_session.rs`; the second test also needs the
+   session's registry observed and released (`tasks.json` allows all of `src/`).
+
+- A: accept all three; the lead updates the brief.
+- B: allow `openlde_compositor` as a test dependency (human approval, protected file); the test
+  author then replaces the test compositor.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A. `TestClient::registry_states` is part of the public interface, the test compositor under `tests/fake_compositor/` stays, and `wayland-server` may be added for it; the brief now says so.
+
 ## Q-0018 (2026-12-05) T-1074: the title is painted 1.5 px above the centre of the bar
 
 The test author rendered "Files" at 480 px, light, from `69d5968` and did not approve it. Font size,
