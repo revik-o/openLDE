@@ -1258,7 +1258,8 @@
       "acceptance_tests": [
         "crates/compositor/tests/minimize.rs::minimized_window_is_not_rendered",
         "crates/compositor/tests/minimize.rs::minimized_window_stays_in_the_window_list",
-        "crates/compositor/tests/minimize.rs::restoring_shows_and_focuses_it"
+        "crates/compositor/tests/minimize.rs::restoring_shows_and_focuses_it",
+        "crates/compositor/tests/render_windows.rs::minimized_window_is_not_drawn"
       ],
       "files": [
         "crates/compositor/src/",
