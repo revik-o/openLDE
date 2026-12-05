@@ -1,4 +1,5 @@
 use bon::Builder;
+use openlde_window_management::Rectangle;
 
 #[derive(Builder, Clone, Debug, Eq, PartialEq)]
 #[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
@@ -6,6 +7,8 @@ pub struct CapturedFrame {
     width: u32,
     height: u32,
     pixels: Vec<u8>,
+    #[builder(default)]
+    damage: Vec<Rectangle>,
 }
 
 impl CapturedFrame {
@@ -15,6 +18,10 @@ impl CapturedFrame {
 
     pub fn height(&self) -> u32 {
         self.height
+    }
+
+    pub fn damage(&self) -> &[Rectangle] {
+        &self.damage
     }
 
     pub fn pixel_at(&self, x: u32, y: u32) -> Option<[u8; 4]> {

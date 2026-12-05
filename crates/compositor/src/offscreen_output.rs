@@ -1,91 +1,169 @@
 use bon::Builder;
+use openlde_window_management::{OutputRecord, Rectangle};
 use smithay::backend::allocator::Fourcc;
-use smithay::backend::renderer::pixman::{PixmanMapping, PixmanRenderer, PixmanTarget};
-use smithay::backend::renderer::{Bind, Color32F, ExportMem, Frame, Offscreen, Renderer};
+use smithay::backend::renderer::damage::OutputDamageTracker;
+use smithay::backend::renderer::pixman::{PixmanMapping, PixmanRenderer};
+use smithay::backend::renderer::{Bind, Color32F, ExportMem, Offscreen};
 use smithay::reexports::pixman::Image;
-use smithay::utils::{Buffer, Rectangle, Size, Transform};
+use smithay::utils::{Physical, Rectangle as SmithayRectangle, Size, Transform};
 
+use crate::render_list::render_list;
+use crate::window_registry::WindowRegistry;
 use crate::{CapturedFrame, CompositorError, HeadlessOutput};
 
 const RGBA_BYTE_ORDER: Fourcc = Fourcc::Abgr8888;
 const MAXIMUM_EDGE: i32 = 16_384;
 
+type DrawnFrame = (PixmanMapping, Vec<Rectangle>);
+
 #[derive(Builder)]
 pub(crate) struct OffscreenOutput {
-    output: HeadlessOutput,
+    output: Option<HeadlessOutput>,
     background_colour: [u8; 4],
+    #[builder(skip)]
+    canvas: Option<Canvas>,
+}
+
+#[derive(Builder)]
+struct Canvas {
+    renderer: PixmanRenderer,
+    image: Image<'static, 'static>,
+    damage_tracker: OutputDamageTracker,
+    size: Size<i32, Physical>,
+    scale: f64,
+    background: Color32F,
+    #[builder(default)]
+    age: usize,
 }
 
 impl OffscreenOutput {
-    pub(crate) fn render(&self) -> Result<CapturedFrame, CompositorError> {
-        let size = self.size()?;
+    pub(crate) fn matches(&self, record: &OutputRecord) -> bool {
+        self.output.is_none_or(|output| {
+            (output.width, output.height) == (record.pixel_width, record.pixel_height)
+                && output.scale.total_cmp(&record.scale).is_eq()
+        })
+    }
+
+    pub(crate) fn render(
+        &mut self,
+        windows: &WindowRegistry,
+        advertised: Option<Rectangle>,
+    ) -> Result<CapturedFrame, CompositorError> {
+        let output = self
+            .output
+            .or_else(|| advertised.map(covering))
+            .unwrap_or_default();
+        let size = physical_size(output)?;
+        let mut canvas = match self.canvas.take().filter(|canvas| canvas.size == size) {
+            Some(canvas) => canvas,
+            None => Canvas::new(size, output.scale, self.background())?,
+        };
+        let (mapping, damage) = canvas.draw(windows)?;
+        let pixels = canvas.pixels(&mapping)?;
+        self.canvas = Some(canvas);
+        Ok(CapturedFrame::builder()
+            .width(output.width)
+            .height(output.height)
+            .pixels(pixels)
+            .damage(damage)
+            .build())
+    }
+
+    fn background(&self) -> Color32F {
+        Color32F::from(
+            self.background_colour
+                .map(|channel| f32::from(channel) / f32::from(u8::MAX)),
+        )
+    }
+}
+
+impl Canvas {
+    fn new(
+        size: Size<i32, Physical>,
+        scale: f64,
+        background: Color32F,
+    ) -> Result<Self, CompositorError> {
         let mut renderer = PixmanRenderer::new().map_err(|_| CompositorError::Unavailable)?;
-        let mapping = self.drawn_copy(&mut renderer, size)?;
-        let mapped = renderer
-            .map_texture(&mapping)
+        let image = renderer
+            .create_buffer(RGBA_BYTE_ORDER, (size.w, size.h).into())
+            .map_err(|_| CompositorError::Unavailable)?;
+        Ok(Self::builder()
+            .renderer(renderer)
+            .image(image)
+            .damage_tracker(OutputDamageTracker::new(size, scale, Transform::Normal))
+            .size(size)
+            .scale(scale)
+            .background(background)
+            .build())
+    }
+
+    fn draw(&mut self, windows: &WindowRegistry) -> Result<DrawnFrame, CompositorError> {
+        let elements = render_list(&mut self.renderer, windows, self.scale);
+        let mut target = self
+            .renderer
+            .bind(&mut self.image)
+            .map_err(|_| CompositorError::Unavailable)?;
+        let drawn = self
+            .damage_tracker
+            .render_output(
+                &mut self.renderer,
+                &mut target,
+                self.age,
+                &elements,
+                self.background,
+            )
+            .map_err(|_| CompositorError::Unavailable)?;
+        drawn
+            .sync
+            .wait()
+            .map_err(|_| CompositorError::Unavailable)?;
+        let damage = drawn.damage.into_iter().flatten().map(region).collect();
+        self.age = 1;
+        let whole = SmithayRectangle::from_size((self.size.w, self.size.h).into());
+        let mapping = self
+            .renderer
+            .copy_framebuffer(&target, whole, RGBA_BYTE_ORDER)
+            .map_err(|_| CompositorError::Unavailable)?;
+        Ok((mapping, damage))
+    }
+
+    fn pixels(&mut self, mapping: &PixmanMapping) -> Result<Vec<u8>, CompositorError> {
+        let mapped = self
+            .renderer
+            .map_texture(mapping)
             .map_err(|_| CompositorError::Unavailable)?;
         let mut pixels = Vec::new();
         pixels
             .try_reserve_exact(mapped.len())
             .map_err(|_| CompositorError::Unavailable)?;
         pixels.extend_from_slice(mapped);
-        Ok(CapturedFrame::builder()
-            .width(self.output.width)
-            .height(self.output.height)
-            .pixels(pixels)
-            .build())
+        Ok(pixels)
     }
+}
 
-    fn drawn_copy(
-        &self,
-        renderer: &mut PixmanRenderer,
-        size: Size<i32, Buffer>,
-    ) -> Result<PixmanMapping, CompositorError> {
-        let mut image: Image<'static, 'static> = renderer
-            .create_buffer(RGBA_BYTE_ORDER, size)
-            .map_err(|_| CompositorError::Unavailable)?;
-        let mut target = renderer
-            .bind(&mut image)
-            .map_err(|_| CompositorError::Unavailable)?;
-        self.draw(renderer, &mut target)?;
-        renderer
-            .copy_framebuffer(&target, Rectangle::from_size(size), RGBA_BYTE_ORDER)
-            .map_err(|_| CompositorError::Unavailable)
-    }
+fn covering(area: Rectangle) -> HeadlessOutput {
+    HeadlessOutput::builder()
+        .width(area.width.unsigned_abs())
+        .height(area.height.unsigned_abs())
+        .scale(1.0)
+        .build()
+}
 
-    fn size<Kind>(&self) -> Result<Size<i32, Kind>, CompositorError> {
-        let signed = |length: u32| {
-            i32::try_from(length)
-                .ok()
-                .filter(|signed_length| (1..=MAXIMUM_EDGE).contains(signed_length))
-                .ok_or(CompositorError::Unavailable)
-        };
-        Ok(Size::from((
-            signed(self.output.width)?,
-            signed(self.output.height)?,
-        )))
-    }
+fn physical_size(output: HeadlessOutput) -> Result<Size<i32, Physical>, CompositorError> {
+    let signed = |length: u32| {
+        i32::try_from(length)
+            .ok()
+            .filter(|signed_length| (1..=MAXIMUM_EDGE).contains(signed_length))
+            .ok_or(CompositorError::Unavailable)
+    };
+    Ok(Size::from((signed(output.width)?, signed(output.height)?)))
+}
 
-    fn draw(
-        &self,
-        renderer: &mut PixmanRenderer,
-        target: &mut PixmanTarget<'_>,
-    ) -> Result<(), CompositorError> {
-        let size = self.size()?;
-        let colour = Color32F::from(
-            self.background_colour
-                .map(|channel| f32::from(channel) / f32::from(u8::MAX)),
-        );
-        let mut frame = renderer
-            .render(target, size, Transform::Normal)
-            .map_err(|_| CompositorError::Unavailable)?;
-        frame
-            .clear(colour, &[Rectangle::from_size(size)])
-            .map_err(|_| CompositorError::Unavailable)?;
-        frame
-            .finish()
-            .map_err(|_| CompositorError::Unavailable)?
-            .wait()
-            .map_err(|_| CompositorError::Unavailable)
-    }
+fn region(damaged: &SmithayRectangle<i32, Physical>) -> Rectangle {
+    Rectangle::builder()
+        .x(damaged.loc.x)
+        .y(damaged.loc.y)
+        .width(damaged.size.w)
+        .height(damaged.size.h)
+        .build()
 }

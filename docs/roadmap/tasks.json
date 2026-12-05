@@ -706,7 +706,7 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
+      "status": "done",
       "routing": {}
     },
     {

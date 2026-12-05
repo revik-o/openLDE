@@ -6,6 +6,52 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-T1013-3 (2026-12-05) T-1013: follow-up 1 needs a file outside the brief
+
+For the lead. Follow-up 1 of review round 2 is not fixed. After `WindowList::place_waiting`, the
+only public way to read a placed geometry is `WindowList::geometry(identifier)`, a linear search,
+and `WindowRecord::geometry` is private to `window_management`. The brief allows only
+`crates/compositor/src/` and the compositor crate page.
+
+- A (recommended): a follow-up task (or an extended file list) for `crates/window_management/src/`
+  and its crate page, where `place_waiting` returns the `(WindowIdentifier, Rectangle)` pairs it
+  placed and `WindowRegistry` stores those origins, replacing `remember_origins`.
+- B: accept the cost; it is paid once, when the first output connects with windows waiting.
+
+Answer: (lead, nothing needed from the human) No follow-up task: the remaining linear search runs only for windows waiting for the first output, and 1,000 of them placed in 16 ms.
+
+## Q-T1013-2 (2026-12-05) T-1013: acceptance tests for review round 2, item 1
+
+For the lead and test author. No existing test covers the new behaviour; the implementer did not
+run these cases. Proposed tests in `crates/compositor/tests/render_windows.rs`, each with a
+640 x 480 `HeadlessOutput` and a 200 x 100 window:
+
+1. `explicit_headless_output_captures_a_mapped_window`: no `outputs`; every window pixel appears
+   in the frame.
+2. `mismatched_advertised_output_is_rejected`: `outputs` whose first record differs in size or
+   scale makes `start_headless` return `CompositorError::Unavailable`; with empty `outputs`,
+   `connect_output` of such a record returns the same error.
+3. `scaled_headless_output_draws_the_window_scaled`: scale 2.0, no `outputs`; the window colour
+   fills its geometry multiplied by 2, background elsewhere.
+
+- A (recommended): add all three.
+- B: add only the first, which is the reviewer's case.
+
+Answer: (lead, nothing needed from the human) Tests 1 and 2: the reviewer's case and the rejection. Scaling is beyond this task.
+
+## Q-T1013-1 (2026-12-05) T-1013: the brief's file list omits `lib.rs`
+
+For the lead and reviewer. The implementation is committed on the assumption A.
+
+The brief asks for a new `crates/compositor/src/render_list.rs` but does not list
+`crates/compositor/src/lib.rs`, where the module has to be declared. The implementer added the
+single line `mod render_list;` there. No public item changed.
+
+- A (recommended): accept the line and add `lib.rs` to the brief's file list.
+- B: declare the module from a listed file with a `#[path]` attribute.
+
+
+Answer: (lead, nothing needed from the human) Listed: the brief now allows all of `crates/compositor/src/`.
 ## Q-T1082-1 (2026-12-05) T-1082: one of the three acceptance tests passes before the fix
 
 For the lead. The tests are committed on the assumption A.

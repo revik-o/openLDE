@@ -22,21 +22,22 @@ type Screens = (OffscreenOutput, Vec<OutputRecord>);
 
 #[derive(Builder)]
 pub struct Compositor {
-    #[builder(default = default_outputs())]
-    outputs: Vec<OutputRecord>,
+    outputs: Option<Vec<OutputRecord>>,
     runtime_directory: PathBuf,
     #[builder(into)]
     socket_name: String,
-    #[builder(default)]
-    headless_output: HeadlessOutput,
+    headless_output: Option<HeadlessOutput>,
     #[builder(default = [0, 0, 0, 255])]
     background_colour: [u8; 4],
 }
 
 impl Compositor {
     pub fn start_headless(self) -> Result<RunningCompositor, CompositorError> {
+        let outputs = self
+            .outputs
+            .unwrap_or_else(|| vec![default_output(self.headless_output)]);
         let offscreen = OffscreenOutput::builder()
-            .output(self.headless_output)
+            .maybe_output(self.headless_output)
             .background_colour(self.background_colour)
             .build();
         let socket_path = self.runtime_directory.join(self.socket_name);
@@ -46,13 +47,7 @@ impl Compositor {
         let (request_sender, request_receiver) = loop_channel();
         let thread = ThreadBuilder::new()
             .name("openlde-compositor".into())
-            .spawn(move || {
-                run(
-                    socket,
-                    (offscreen, self.outputs),
-                    (sender, request_receiver),
-                )
-            })
+            .spawn(move || run(socket, (offscreen, outputs), (sender, request_receiver)))
             .map_err(|_| CompositorError::Unavailable)?;
         let signal = receiver.recv().map_err(|_| CompositorError::Unavailable)?;
         Ok(RunningCompositor::builder()
@@ -64,16 +59,21 @@ impl Compositor {
     }
 }
 
-fn default_outputs() -> Vec<OutputRecord> {
-    vec![
-        OutputRecord::builder()
-            .identifier(OutputIdentifier::new(0))
-            .name("HEADLESS-1")
-            .pixel_width(1920)
-            .pixel_height(1080)
+fn default_output(headless_output: Option<HeadlessOutput>) -> OutputRecord {
+    let screen = headless_output.unwrap_or_else(|| {
+        HeadlessOutput::builder()
+            .width(1920)
+            .height(1080)
             .scale(1.0)
-            .build(),
-    ]
+            .build()
+    });
+    OutputRecord::builder()
+        .identifier(OutputIdentifier::new(0))
+        .name("HEADLESS-1")
+        .pixel_width(screen.width)
+        .pixel_height(screen.height)
+        .scale(screen.scale)
+        .build()
 }
 
 fn run(

@@ -11,12 +11,17 @@ use crate::xdg_shell_handler::names;
 
 const CASCADE_STEP: i32 = 32;
 
+struct ListedToplevel {
+    toplevel: ToplevelSurface,
+    origin: Option<(i32, i32)>,
+}
+
 #[derive(Builder)]
 pub(crate) struct WindowRegistry {
     #[builder(default)]
     windows: WindowList,
-    #[builder(default)]
-    toplevels: BTreeMap<WindowIdentifier, ToplevelSurface>,
+    #[builder(skip)]
+    toplevels: BTreeMap<WindowIdentifier, ListedToplevel>,
     #[builder(default)]
     next_identifier: u64,
 }
@@ -25,7 +30,7 @@ impl WindowRegistry {
     pub(crate) fn identifier_of(&self, surface: &WlSurface) -> Option<WindowIdentifier> {
         self.toplevels
             .iter()
-            .find(|(_, toplevel)| toplevel.wl_surface() == surface)
+            .find(|(_, listed)| listed.toplevel.wl_surface() == surface)
             .map(|(identifier, _)| *identifier)
     }
 
@@ -39,7 +44,11 @@ impl WindowRegistry {
             .application_identifier(application_identifier)
             .build();
         self.windows.add(record);
-        self.toplevels.insert(identifier, toplevel);
+        let listed = ListedToplevel {
+            toplevel,
+            origin: None,
+        };
+        self.toplevels.insert(identifier, listed);
     }
 
     pub(crate) fn place_waiting(
@@ -52,8 +61,21 @@ impl WindowRegistry {
             .cascade_step(CASCADE_STEP)
             .build();
         self.windows.place_waiting(&placement, |identifier| {
-            committed_size(self.toplevels.get(&identifier)?.wl_surface())
+            committed_size(self.toplevels.get(&identifier)?.toplevel.wl_surface())
         });
+        self.remember_origins();
+    }
+
+    pub(crate) fn placed_top_to_bottom(&self) -> impl Iterator<Item = (&WlSurface, (i32, i32))> {
+        let bottom_to_top: Vec<WindowIdentifier> = self
+            .windows
+            .bottom_to_top()
+            .map(|record| record.identifier)
+            .collect();
+        bottom_to_top.into_iter().rev().filter_map(|identifier| {
+            let listed = self.toplevels.get(&identifier)?;
+            Some((listed.toplevel.wl_surface(), listed.origin?))
+        })
     }
 
     pub(crate) fn remove(&mut self, surface: &WlSurface) {
@@ -75,5 +97,15 @@ impl WindowRegistry {
 
     pub(crate) fn snapshot(&self) -> Vec<WindowRecord> {
         self.windows.bottom_to_top().cloned().collect()
+    }
+
+    fn remember_origins(&mut self) {
+        self.toplevels
+            .iter_mut()
+            .filter(|(_, listed)| listed.origin.is_none())
+            .for_each(|(identifier, listed)| {
+                let geometry = self.windows.geometry(*identifier);
+                listed.origin = geometry.map(|geometry| (geometry.x, geometry.y));
+            });
     }
 }

@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 
 use bon::Builder;
-use openlde_window_management::{OutputRecord, Rectangle, WindowIdentifier, WindowRecord};
+use openlde_window_management::{
+    OutputLayout, OutputRecord, Rectangle, WindowIdentifier, WindowRecord,
+};
 use smithay::delegate_dispatch2;
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientData;
@@ -56,6 +58,13 @@ impl HeadlessState {
     }
 
     pub(crate) fn connect_output(&mut self, record: OutputRecord) -> Result<(), CompositorError> {
+        let primary = self
+            .outputs
+            .primary_area(OutputLayout::logical_geometry)
+            .is_none();
+        if primary && !self.offscreen.matches(&record) {
+            return Err(CompositorError::Unavailable);
+        }
         self.outputs.connect(&self.display, record)?;
         self.place_waiting_windows();
         self.display
@@ -75,7 +84,8 @@ impl HeadlessState {
                 let _ = reply.send(self.toplevel_snapshots());
             }
             CompositorRequest::RenderFrame(reply) => {
-                let _ = reply.send(self.offscreen.render());
+                let advertised = self.outputs.primary_area(OutputLayout::logical_geometry);
+                let _ = reply.send(self.offscreen.render(&self.windows, advertised));
             }
             CompositorRequest::WindowListSnapshot(reply) => {
                 let _ = reply.send(self.windows.snapshot());

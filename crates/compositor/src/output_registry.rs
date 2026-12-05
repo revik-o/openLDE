@@ -44,10 +44,13 @@ impl OutputRegistry {
         Ok(())
     }
 
-    pub(crate) fn primary_usable_area(&self) -> Option<Rectangle> {
+    pub(crate) fn primary_area(
+        &self,
+        area_of: fn(&OutputLayout, OutputIdentifier) -> Option<Rectangle>,
+    ) -> Option<Rectangle> {
         self.layout
             .output_at(0.0, 0.0)
-            .and_then(|identifier| self.layout.usable_area(identifier))
+            .and_then(|identifier| area_of(&self.layout, identifier))
     }
 
     fn accepts_name(&self, name: &str) -> bool {

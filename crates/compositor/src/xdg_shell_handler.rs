@@ -1,4 +1,4 @@
-use openlde_window_management::Size;
+use openlde_window_management::{OutputLayout, Size};
 use smithay::backend::renderer::utils::with_renderer_surface_state;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
@@ -85,7 +85,7 @@ impl HeadlessState {
     }
 
     pub(crate) fn place_waiting_windows(&mut self) {
-        let Some(usable_area) = self.outputs.primary_usable_area() else {
+        let Some(usable_area) = self.outputs.primary_area(OutputLayout::usable_area) else {
             return;
         };
         self.windows.place_waiting(usable_area, committed_size);
