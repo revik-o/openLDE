@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::mpsc::Sender;
 
 use bon::Builder;
 use smithay::delegate_dispatch2;
@@ -13,7 +14,13 @@ use smithay::wayland::shell::xdg::{
 };
 use smithay::wayland::shm::ShmState;
 
-use crate::SurfaceIdentifier;
+use crate::offscreen_output::OffscreenOutput;
+use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot};
+
+pub(crate) enum CompositorRequest {
+    SurfaceSnapshots(Sender<Vec<SurfaceSnapshot>>),
+    RenderFrame(Sender<Result<CapturedFrame, CompositorError>>),
+}
 
 #[derive(Builder)]
 pub(crate) struct HeadlessState {
@@ -22,17 +29,30 @@ pub(crate) struct HeadlessState {
     pub(crate) shared_memory: ShmState,
     pub(crate) surfaces: HashMap<WlSurface, SurfaceIdentifier>,
     pub(crate) next_identifier: u64,
+    offscreen: OffscreenOutput,
 }
 
 impl HeadlessState {
-    pub(crate) fn new(display: &DisplayHandle) -> Self {
+    pub(crate) fn new(display: &DisplayHandle, offscreen: OffscreenOutput) -> Self {
         Self::builder()
             .compositor(CompositorState::new::<Self>(display))
             .shell(XdgShellState::new::<Self>(display))
             .shared_memory(ShmState::new::<Self>(display, vec![]))
             .surfaces(HashMap::new())
             .next_identifier(0)
+            .offscreen(offscreen)
             .build()
+    }
+
+    pub(crate) fn answer(&self, request: CompositorRequest) {
+        match request {
+            CompositorRequest::SurfaceSnapshots(reply) => {
+                let _ = reply.send(self.surface_snapshots());
+            }
+            CompositorRequest::RenderFrame(reply) => {
+                let _ = reply.send(self.offscreen.render());
+            }
+        }
     }
 }
 

@@ -1,0 +1,2 @@
+changes required:
+1. crates/compositor/src/offscreen_output.rs:39 breaks the brief’s `render_frame` error contract. At the documented 16384×16384 maximum, `pixels.to_vec()` allocates a third 1 GiB buffer while both Pixman images are live. With a 2.5 GiB address-space limit (`ulimit -v 2621440`), this aborts the compositor process instead of returning `CompositorError::Unavailable`. Make the capture allocation fallible and release the render target before allocating the capture.

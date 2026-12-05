@@ -5,14 +5,15 @@ use std::thread::JoinHandle;
 use bon::Builder;
 use smithay::reexports::calloop::channel::Sender;
 
-use crate::{CompositorError, SurfaceSnapshot};
+use crate::compositor_state::CompositorRequest;
+use crate::{CapturedFrame, CompositorError, SurfaceSnapshot};
 
 #[derive(Builder)]
 #[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
 pub struct RunningCompositor {
     socket_path: PathBuf,
     signal: Sender<()>,
-    snapshots: Sender<ReplySender<Vec<SurfaceSnapshot>>>,
+    requests: Sender<CompositorRequest>,
     thread: JoinHandle<Result<(), CompositorError>>,
 }
 
@@ -21,12 +22,12 @@ impl RunningCompositor {
         &self.socket_path
     }
 
+    pub fn render_frame(&self) -> Result<CapturedFrame, CompositorError> {
+        self.request(CompositorRequest::RenderFrame)?
+    }
+
     pub fn surface_snapshots(&self) -> Result<Vec<SurfaceSnapshot>, CompositorError> {
-        let (sender, receiver) = channel();
-        self.snapshots
-            .send(sender)
-            .map_err(|_| CompositorError::Unavailable)?;
-        receiver.recv().map_err(|_| CompositorError::Unavailable)
+        self.request(CompositorRequest::SurfaceSnapshots)
     }
 
     pub fn stop(self) -> Result<(), CompositorError> {
@@ -36,5 +37,16 @@ impl RunningCompositor {
         self.thread
             .join()
             .map_err(|_| CompositorError::Unavailable)?
+    }
+
+    fn request<Reply>(
+        &self,
+        into_request: fn(ReplySender<Reply>) -> CompositorRequest,
+    ) -> Result<Reply, CompositorError> {
+        let (sender, receiver) = channel();
+        self.requests
+            .send(into_request(sender))
+            .map_err(|_| CompositorError::Unavailable)?;
+        receiver.recv().map_err(|_| CompositorError::Unavailable)
     }
 }
