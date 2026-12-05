@@ -1,7 +1,7 @@
-Task: M1, several tasks in worktrees under target/worktrees/
+Task: M1 compositor core
 Branch: main
-Step: T-1001, T-1003, T-1004, T-1009, T-1022, T-1053, T-1057 merged (T-1071 queued). Running: T-1002 reviewer round 1; T-1005 reviewer round 2; T-1007 implementer; T-1010 test author round 2; T-1024 implementer; T-1058 test author
-Last green commit: d8d46c8
-Next action: wait for active role runs in target/worktrees/; adopt Codex work and merge approved tasks
-Blockers: claude is at its usage limit until 2026-12-05 00:45 UTC (.tools/vendor_limits.json)
-Updated: 2026-12-04 22:30 UTC by lead (gemini, antigravity)
+Step: T-1002, T-1007, T-1018, T-1023 and T-1071 have green commits in target/task-checkouts. T-1005, T-1010 and T-1024 remain green in target/worktrees. T-1058 is green after Q-0013 and still needs live VM verification.
+Last green commit: 4c39139
+Next action: Claude lead resumed: independent Anthropic reviews for the ten tasks in review (Q-0014 B), then merges one at a time
+Blockers: T-1058 needs a host with KVM and subordinate UID mapping
+Updated: 2026-12-05 00:42 UTC by lead (claude-opus-5-5), resumed after the Codex lead

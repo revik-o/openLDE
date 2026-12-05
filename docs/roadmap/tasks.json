@@ -210,8 +210,24 @@
         "Cargo.toml"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "review",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 1
+        },
+        "implementer_small": {
+          "vendor": "openai",
+          "model": "gpt-6-luna",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1003",
@@ -307,8 +323,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "review",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "google",
+          "model": "gemini-4-carbon-high",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-1006",
@@ -353,8 +385,19 @@
         "Cargo.toml"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "review",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1008",
@@ -442,8 +485,24 @@
         "crates/window_management/src/size.rs"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "review",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "google",
+          "model": "gemini-4-carbon-high",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-1011",
@@ -640,8 +699,19 @@
         "docs/architecture/crates/window_management.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "review",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1019",
@@ -778,8 +848,19 @@
         "Cargo.toml"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "review",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1024",
@@ -802,8 +883,19 @@
         "docs/architecture/crates/shell_interface.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "review",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1025",
@@ -899,8 +991,19 @@
         "docs/architecture/crates/window_management.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "review",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        },
+        "implementer_small": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1029",
@@ -1115,8 +1218,14 @@
         "docs/architecture/crates/window_management.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "in_progress",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1038",
@@ -1538,8 +1647,19 @@
         "docs/architecture/crates/shell_interface.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "review",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        },
+        "implementer_small": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1054",
@@ -1658,8 +1778,19 @@
         "tests/scenarios/boot_only.toml"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "in_progress",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "codex-interactive",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1059",

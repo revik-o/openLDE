@@ -3,6 +3,40 @@
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
 
+## Q-0014 (2026-12-04) Who should review the M1 branches while the other vendors are unavailable?
+
+The plan requires an independent reviewer before a task can land. T-1005
+is the first review that gates the headless compositor work. Its initial
+review found four issues, and the worktree at `target/worktrees/T-1005`
+contains the fixes and passing acceptance tests. T-1007 is also ready in
+`target/task-checkouts/T-1007` with its acceptance test enabled.
+
+- A. Use a human as the independent reviewer. Record approval or findings
+  for a specific task and commit after reviewing its brief, diff and tests.
+- B. Keep the candidates queued until a different vendor is available.
+
+Recommendation is A if a reviewer is available. Start with T-1005 at
+`7405c98` so its dependent compositor tasks can be picked up after approval
+and merge. The existing review and merge gates still apply.
+
+Answer: (Human answer) B.
+
+## Q-0013 (2026-12-04) May T-1058 regenerate the Claude adapter entries?
+
+`scripts/check` checks that every executable in `scripts/` appears in the
+generated `.claude/settings.json` allow list. T-1058 adds the planned
+`scripts/build_vm_image` command, so adapter parity fails until the settings
+include two generated entries for that command. The adapter is protected.
+
+- A. Authorize the two generated entries for `scripts/build_vm_image` and
+  `./scripts/build_vm_image` in the T-1058 change.
+- B. Keep T-1058 pending until you update the adapter yourself.
+
+Recommendation is A. This is a repository configuration change and requires
+no Claude Code session.
+
+Answer: (Human answer) A.
+
 ## Q-0012 (2026-12-04): May T-1004 update Cargo.lock?
 
 T-1004 permits adding `rustix` and `wayland-client` dependencies but does not list
