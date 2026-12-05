@@ -1494,6 +1494,27 @@
       "routing": {}
     },
     {
+      "id": "T-1080",
+      "title": "Crash reports: a compositor panic never waits for an earlier report's symbol resolution",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1054"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/crash_report.rs::second_panic_does_not_wait_for_symbol_resolution"
+      ],
+      "files": [
+        "crates/session/src/crash_report.rs",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1078",
       "title": "xdg toplevels unmap on a null buffer and map again after a new initial configure",
       "milestone": "M1",
@@ -1505,7 +1526,8 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/xdg_toplevels.rs::null_buffer_unmaps_the_toplevel",
-        "crates/compositor/tests/xdg_toplevels.rs::unmapped_toplevel_maps_again_after_a_new_initial_configure"
+        "crates/compositor/tests/xdg_toplevels.rs::unmapped_toplevel_maps_again_after_a_new_initial_configure",
+        "crates/compositor/tests/xdg_toplevels.rs::recreated_toplevel_is_unmapped_until_its_own_first_buffer"
       ],
       "files": [
         "crates/compositor/src/xdg_shell_handler.rs",
