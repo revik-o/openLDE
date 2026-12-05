@@ -438,10 +438,12 @@
       "type": "bug",
       "tier": "small",
       "dependencies": [
-        "T-1007"
+        "T-1007",
+        "T-1076"
       ],
       "acceptance_tests": [
-        "crates/end_to_end_testing/tests/window_timeouts.rs::open_window_times_out_while_another_queue_is_blocked"
+        "crates/end_to_end_testing/tests/window_timeouts.rs::open_window_times_out_while_another_queue_is_blocked",
+        "crates/end_to_end_testing/tests/output_queries.rs::session_roundtrip_and_output_query_on_two_threads_both_finish"
       ],
       "files": [
         "crates/end_to_end_testing/src/",
