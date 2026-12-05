@@ -32,16 +32,15 @@ restart when a worker starts the new attempt, before the factory is called: a re
 while queued is not counted. It is 0 for an unknown name. Tasks supervised under the same name
 share one count.
 
-A run lasts from the start of the attempt on the worker to the start of the poll that panics.
-Time spent queued or waiting for the supervisor does not count, and neither does the service's
-cleanup: its destructors run while that poll unwinds and when the future is dropped. Work done
-inside the panicking poll before the panic is not counted either, which can only delay a backoff
-reset. A panic in the factory is a run of zero.
+A run lasts from the start of the attempt on the worker through the poll that panics, including
+the time spent unwinding that poll. Dropping the future after the poll is outside that interval,
+as is time spent waiting for a worker or for the supervisor. A panic in the factory is a run
+of zero.
 
-The supervisor takes the panic payload out of the `JoinError` and drops it inside
-`catch_unwind`, so a panicking payload destructor cannot end the supervisor before the retry.
-The payload of such a destructor panic is dropped if it is a string and leaked otherwise,
-because dropping it could panic again.
+The supervisor drops the panic payload from the `JoinError` and any payload from its
+destructor under separate `catch_unwind` calls. If the second destructor also panics,
+the supervisor leaks that third payload and proceeds with the retry. This bounds cleanup
+for payloads that keep panicking as they are dropped.
 
 `shutdown` cancels every task at its next await point and blocks the calling thread for at
 most `timeout` while the runtime threads stop. Call it off the compositor thread, or after the

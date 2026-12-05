@@ -26,6 +26,17 @@ pub(crate) struct Supervisor<Task, Message> {
     restarts: Arc<AtomicU32>,
 }
 
+struct PollTimer {
+    started: Instant,
+    elapsed: Arc<Mutex<Duration>>,
+}
+
+impl Drop for PollTimer {
+    fn drop(&mut self) {
+        *self.elapsed.lock().unwrap_or_else(PoisonError::into_inner) = self.started.elapsed();
+    }
+}
+
 impl<Task, Message: Send + 'static> Supervisor<Task, Message> {
     pub(crate) async fn run<TaskFuture>(self)
     where
@@ -71,7 +82,10 @@ impl<Task, Message: Send + 'static> Supervisor<Task, Message> {
             let future = (task.lock().unwrap_or_else(PoisonError::into_inner))(sender);
             let mut future = pin!(future);
             poll_fn(|context| {
-                *run_time.lock().unwrap_or_else(PoisonError::into_inner) = started.elapsed();
+                let _timer = PollTimer {
+                    started,
+                    elapsed: Arc::clone(&run_time),
+                };
                 future.as_mut().poll(context)
             })
             .await;
@@ -104,7 +118,7 @@ fn release(payload: Box<dyn Any + Send>) {
     let Err(destructor_panic) = catch_unwind(AssertUnwindSafe(move || drop(payload))) else {
         return;
     };
-    if !destructor_panic.is::<String>() && !destructor_panic.is::<&'static str>() {
-        forget(destructor_panic);
+    if let Err(repeated_panic) = catch_unwind(AssertUnwindSafe(move || drop(destructor_panic))) {
+        forget(repeated_panic);
     }
 }

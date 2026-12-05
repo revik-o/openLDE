@@ -1,6 +1,8 @@
+use std::panic::panic_any;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::channel as synchronization_channel;
+use std::thread::sleep as blocking_sleep;
 use std::time::{Duration, Instant};
 
 use calloop::EventLoop;
@@ -42,6 +44,84 @@ fn panicking_task_is_restarted() {
         "task factory was not invoked again"
     );
     running.shutdown(Duration::from_secs(1));
+}
+
+#[test]
+fn long_panicking_poll_counts_toward_the_backoff_reset() {
+    let initial_backoff = Duration::from_secs(1);
+    let (running, _receiver) = ServicesRuntime::builder()
+        .worker_threads(2)
+        .initial_backoff(initial_backoff)
+        .maximum_backoff(Duration::from_secs(2))
+        .build()
+        .start::<()>()
+        .unwrap();
+    let attempts = AtomicUsize::new(0);
+    let (timestamp_sender, timestamps) = synchronization_channel();
+    running.supervise("backoff reset", move |_sender: Sender<()>| {
+        let attempt = attempts.fetch_add(1, Ordering::SeqCst);
+        let timestamp_sender = timestamp_sender.clone();
+        async move {
+            match attempt {
+                0 => panic!("first poll increases the backoff"),
+                1 => {
+                    blocking_sleep(Duration::from_secs(61));
+                    let _ = timestamp_sender.send(Instant::now());
+                    panic!("long poll should reset the backoff");
+                }
+                _ => {
+                    let _ = timestamp_sender.send(Instant::now());
+                }
+            }
+        }
+    });
+    let panicked_at = timestamps.recv_timeout(Duration::from_secs(70)).unwrap();
+    let restarted_at = timestamps.recv_timeout(Duration::from_secs(5)).unwrap();
+    running.shutdown(Duration::from_secs(1));
+    let retry_delay = restarted_at.duration_since(panicked_at);
+    assert!(
+        (initial_backoff..Duration::from_millis(1750)).contains(&retry_delay),
+        "expected the initial {initial_backoff:?} backoff after a long panicking poll, but retry took {retry_delay:?}"
+    );
+}
+
+#[test]
+fn nested_panic_payloads_are_released() {
+    struct PanickingPayload(Arc<()>);
+
+    impl Drop for PanickingPayload {
+        fn drop(&mut self) {
+            panic_any(Arc::clone(&self.0));
+        }
+    }
+
+    let (running, _receiver) = runtime().start::<()>().unwrap();
+    let payload = Arc::new(());
+    let task_payload = Arc::clone(&payload);
+    let has_panicked = AtomicBool::new(false);
+    let (restarted, restart_observed) = synchronization_channel();
+    running.supervise("nested panic", move |_sender: Sender<()>| {
+        let should_panic = !has_panicked.swap(true, Ordering::SeqCst);
+        let task_payload = Arc::clone(&task_payload);
+        let restarted = restarted.clone();
+        async move {
+            if should_panic {
+                panic_any(PanickingPayload(task_payload));
+            }
+            let _ = restarted.send(());
+        }
+    });
+    let restart = restart_observed.recv_timeout(Duration::from_secs(2));
+    running.shutdown(Duration::from_secs(1));
+    assert!(
+        restart.is_ok(),
+        "service did not restart after the nested panic"
+    );
+    assert_eq!(
+        Arc::strong_count(&payload),
+        1,
+        "nested panic payload retained a strong reference after shutdown"
+    );
 }
 
 #[test]
