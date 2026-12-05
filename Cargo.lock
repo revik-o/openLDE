@@ -951,6 +951,7 @@ dependencies = [
  "png",
  "rustix",
  "wayland-client",
+ "wayland-protocols",
 ]
 
 [[package]]

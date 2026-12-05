@@ -1,0 +1,2 @@
+changes required:
+1. crates/end_to_end_testing/src/window_queue.rs:58 breaks the brief’s two-second timeout. `guard.read()` can wait for a read guard held by `SurfaceSession::roundtrip()` on the same connection, before the deadline is checked. With a local peer that stopped answering a surface roundtrip, `open_window` stayed blocked until the peer disconnected 3.2 seconds later. Keep `open_window` bounded and `dispatch_pending` nonblocking when another queue shares the connection.

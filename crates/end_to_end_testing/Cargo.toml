@@ -10,8 +10,9 @@ publish.workspace = true
 [dependencies]
 bon.workspace = true
 png.workspace = true
-rustix.workspace = true
+rustix = { workspace = true, features = ["event"] }
 wayland-client.workspace = true
+wayland-protocols = { workspace = true, features = ["client"] }
 openlde_configuration.workspace = true
 
 [lints]

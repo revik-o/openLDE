@@ -22,5 +22,13 @@ pub use shared_memory_buffer::SharedMemoryBuffer;
 pub use surface_session::SurfaceSession;
 pub use test_client::TestClient;
 pub use test_client_error::TestClientError;
+
+mod test_window;
+mod window_configuration;
+mod window_dispatch;
+mod window_queue;
+mod window_request;
 pub use test_subsurface::TestSubsurface;
 pub use test_surface::TestSurface;
+pub use test_window::TestWindow;
+pub use window_request::WindowRequest;

@@ -1,0 +1,111 @@
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use bon::Builder;
+use wayland_client::QueueHandle;
+use wayland_client::protocol::wl_shm::{Format, WlShm};
+use wayland_client::protocol::wl_surface::WlSurface;
+
+use crate::colour::Colour;
+use crate::shared_memory_buffer::SharedMemoryBuffer;
+use crate::test_client_error::TestClientError;
+use crate::window_dispatch::WindowDispatch;
+
+type BufferLayout = (i32, i32, i32, i32);
+
+#[derive(Debug, Builder)]
+pub(crate) struct WindowConfiguration {
+    surface: WlSurface,
+    colour: Colour,
+    requested_size: (u32, u32),
+    buffer_size: Option<(u32, u32)>,
+    pending_size: Option<(i32, i32)>,
+    latest_size: Option<(i32, i32)>,
+    #[builder(default)]
+    close_requested: bool,
+}
+
+impl WindowConfiguration {
+    pub(crate) fn lock(configuration: &Mutex<Self>) -> MutexGuard<'_, Self> {
+        configuration.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn is_mapped(&self) -> bool {
+        self.buffer_size.is_some()
+    }
+
+    pub(crate) fn latest_size(&self) -> Option<(i32, i32)> {
+        self.latest_size
+    }
+
+    pub(crate) fn close_requested(&self) -> bool {
+        self.close_requested
+    }
+
+    pub(crate) fn request_close(&mut self) {
+        self.close_requested = true;
+    }
+
+    pub(crate) fn stage_size(&mut self, size: (i32, i32)) {
+        self.pending_size = Some(size);
+    }
+
+    pub(crate) fn apply(
+        &mut self,
+        shared_memory: &WlShm,
+        queue: &QueueHandle<WindowDispatch>,
+    ) -> Result<(), TestClientError> {
+        if let Some(size) = self.pending_size.take() {
+            self.latest_size = Some(size);
+        }
+        let (width, height) = self.effective_size();
+        if self.buffer_size == Some((width, height)) {
+            self.surface.commit();
+            return Ok(());
+        }
+        let (wire_width, wire_height, stride, size) = Self::buffer_layout(width, height)?;
+        let backing = SharedMemoryBuffer::builder()
+            .width(width)
+            .height(height)
+            .colour(self.colour)
+            .build()?;
+        let pool = shared_memory.create_pool(backing.descriptor(), size, queue, ());
+        let format = Format::Argb8888;
+        let buffer = pool.create_buffer(0, wire_width, wire_height, stride, format, queue, ());
+        pool.destroy();
+        self.surface.attach(Some(&buffer), 0, 0);
+        self.surface.damage(0, 0, wire_width, wire_height);
+        self.surface.commit();
+        buffer.destroy();
+        self.buffer_size = Some((width, height));
+        Ok(())
+    }
+
+    fn effective_size(&self) -> (u32, u32) {
+        let (fallback_width, fallback_height) = self.buffer_size.unwrap_or(self.requested_size);
+        let (width, height) = self.latest_size.unwrap_or_default();
+        (
+            positive_size(width, fallback_width),
+            positive_size(height, fallback_height),
+        )
+    }
+
+    fn buffer_layout(width: u32, height: u32) -> Result<BufferLayout, TestClientError> {
+        let wire_width = i32::try_from(width).map_err(|_| TestClientError::InvalidDimensions)?;
+        let wire_height = i32::try_from(height).map_err(|_| TestClientError::InvalidDimensions)?;
+        let stride = wire_width
+            .checked_mul(4)
+            .ok_or(TestClientError::InvalidDimensions)?;
+        let size = stride
+            .checked_mul(wire_height)
+            .filter(|size| *size > 0)
+            .ok_or(TestClientError::InvalidDimensions)?;
+        Ok((wire_width, wire_height, stride, size))
+    }
+}
+
+fn positive_size(size: i32, fallback: u32) -> u32 {
+    u32::try_from(size)
+        .ok()
+        .filter(|size| *size > 0)
+        .unwrap_or(fallback)
+}

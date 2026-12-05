@@ -1,0 +1,2 @@
+changes required:
+1. crates/end_to_end_testing/src/window_request.rs:65 breaks the brief's `open_window` contract for the requested title and application identifier. The 16-bit length check accepts requests larger than the 4,096-byte receive buffer of openLDE's Wayland server backend. A local server using the same backend opened a window with a 4,083-byte title and reset the connection with a 4,084-byte title. Reject oversized requests for both fields before registry discovery and update the limit documented in docs/architecture/crates/end_to_end_testing.md:17.

@@ -10,6 +10,21 @@ The test driver for headless, nested and virtual machine runs.
 
 `TestClient` connects to the given Wayland socket path. Its `global_interfaces` method
 performs one registry roundtrip to collect the advertised interface names.
+`open_window` first validates the request, before registry discovery or any other
+contact with the compositor, so the result never depends on the peer. It rejects a
+title or application identifier with an `InvalidInput` `TestClientError::InputOutput`
+when the text contains a NUL character or when its `set_title` or `set_app_id`
+request would exceed 4,096 bytes, the receive buffer of the wayland-server backend that
+Smithay and openLDE use. Wayland's 16-bit message size field could describe 65,535
+bytes, but that server resets the connection for any request larger than its buffer. The
+request counts the 8-byte header, the 4-byte string length, the text, its NUL terminator
+and the padding to a 4-byte boundary, which allows at most 4,083 bytes of text.
+Otherwise it binds the Wayland globals, submits an empty initial commit, waits for
+the first xdg configure and attaches a coloured shared-memory buffer. A two-second
+deadline covers registry discovery, the first configure and the compositor's
+confirmation that it processed the buffer commit. `dispatch_pending` handles later
+configures, pings and close requests without waiting for socket activity.
+`TestWindow` owns the surface and destroys it when dropped.
 
 `SharedMemoryBuffer` uses a memfd created through `rustix` and fills it with ARGB8888
 pixels in little-endian byte order. Accordingly, `Colour` stores each pixel's bytes in
@@ -65,6 +80,8 @@ lib.rs: use test_client::TestClient
 lib.rs: use test_client_error::TestClientError
 lib.rs: use test_subsurface::TestSubsurface
 lib.rs: use test_surface::TestSurface
+lib.rs: use test_window::TestWindow
+lib.rs: use window_request::WindowRequest
 rectangle.rs: struct Rectangle
 rectangle.rs: struct Rectangle.height: u32
 rectangle.rs: struct Rectangle.width: u32
@@ -79,7 +96,9 @@ surface_session.rs: impl SurfaceSession: fn create_surface(&self) -> TestSurface
 surface_session.rs: impl SurfaceSession: fn roundtrip(&mut self) -> Result<(), TestClientError>
 surface_session.rs: struct SurfaceSession
 test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
+test_client.rs: impl TestClient: fn dispatch_pending(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn global_interfaces(&self) -> Result<Vec<String>, TestClientError>
+test_client.rs: impl TestClient: fn open_window(&mut self, request: &WindowRequest) -> Result<TestWindow, TestClientError>
 test_client.rs: impl TestClient: fn surface_session(&self) -> Result<SurfaceSession, TestClientError>
 test_client.rs: struct TestClient
 test_client_error.rs: enum TestClientError { InputOutput(InputOutputError), Connection(ConnectError), Registry(GlobalError), InvalidDimensions, Binding(BindError), Dispatch(DispatchError) }
@@ -88,4 +107,13 @@ test_subsurface.rs: impl TestSubsurface: fn surface(&self) -> &TestSurface
 test_subsurface.rs: struct TestSubsurface
 test_surface.rs: impl TestSurface: fn commit(&self)
 test_surface.rs: struct TestSurface
+test_window.rs: impl TestWindow: fn close_requested(&self) -> bool
+test_window.rs: impl TestWindow: fn latest_configure_size(&self) -> Option<(i32, i32)>
+test_window.rs: struct TestWindow
+window_request.rs: impl WindowRequest: fn application_identifier(&self) -> &str
+window_request.rs: impl WindowRequest: fn colour(&self) -> Colour
+window_request.rs: impl WindowRequest: fn height(&self) -> u32
+window_request.rs: impl WindowRequest: fn title(&self) -> &str
+window_request.rs: impl WindowRequest: fn width(&self) -> u32
+window_request.rs: struct WindowRequest
 ```

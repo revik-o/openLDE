@@ -1,5 +1,6 @@
 use std::fs::File;
 use std::io::Write;
+use std::os::fd::{AsFd, BorrowedFd};
 use std::os::unix::fs::FileExt;
 
 use bon::bon;
@@ -34,6 +35,10 @@ impl SharedMemoryBuffer {
             file,
             dimensions: (width, height),
         })
+    }
+
+    pub(crate) fn descriptor(&self) -> BorrowedFd<'_> {
+        self.file.as_fd()
     }
 
     pub(crate) fn signed_dimensions(&self) -> Result<(i32, i32), TestClientError> {
