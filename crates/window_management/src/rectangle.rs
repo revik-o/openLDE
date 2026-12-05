@@ -7,3 +7,12 @@ pub struct Rectangle {
     pub width: i32,
     pub height: i32,
 }
+
+impl Rectangle {
+    pub(crate) fn contains(self, horizontal: f64, vertical: f64) -> bool {
+        let left = f64::from(self.x);
+        let top = f64::from(self.y);
+        (left..left + f64::from(self.width)).contains(&horizontal)
+            && (top..top + f64::from(self.height)).contains(&vertical)
+    }
+}

@@ -1,13 +1,21 @@
+mod output_identifier;
+mod output_layout;
+mod output_record;
 mod placement;
 mod rectangle;
+mod reserved_edges;
 mod size;
 mod window_identifier;
 mod window_list;
 mod window_record;
 mod window_state;
 
+pub use output_identifier::OutputIdentifier;
+pub use output_layout::OutputLayout;
+pub use output_record::OutputRecord;
 pub use placement::Placement;
 pub use rectangle::Rectangle;
+pub use reserved_edges::ReservedEdges;
 pub use size::Size;
 pub use window_identifier::WindowIdentifier;
 pub use window_list::WindowList;

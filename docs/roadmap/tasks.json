@@ -1233,12 +1233,22 @@
         "docs/architecture/crates/window_management.md"
       ],
       "manual_check": null,
-      "status": "in_progress",
+      "status": "done",
       "routing": {
         "test_author": {
           "vendor": "openai",
           "model": "codex-interactive",
           "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 1
         }
       }
     },

@@ -23,6 +23,7 @@ openlde_system_services = { path = "crates/system_services" }
 openlde_theme = { path = "crates/theme" }
 openlde_window_management = { path = "crates/window_management" }
 bon = "3.10"
+num-traits = "0.2"
 rustix = { version = "1.1", features = ["fs"] }
 wayland-client = "0.31"
 proc-macro2 = { version = "1.0", features = ["span-locations"] }

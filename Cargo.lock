@@ -926,6 +926,7 @@ name = "openlde_window_management"
 version = "0.1.0"
 dependencies = [
  "bon",
+ "num-traits",
  "openlde_configuration",
  "proptest",
 ]

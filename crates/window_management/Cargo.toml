@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 bon.workspace = true
+num-traits.workspace = true
 openlde_configuration.workspace = true
 
 [dev-dependencies]
