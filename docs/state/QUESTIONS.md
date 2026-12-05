@@ -286,3 +286,20 @@ and the rules in `clippy.toml` and `tools/code_style_check/`, which agents canno
 without you.
 
 Answer: (Human answer) Approved
+
+## Q-0019 (2026-12-05) Three process changes: limit reset times, the watchdog, a reviewer bar
+
+Asked in chat by the lead; the human answered there and the lead records it here.
+
+1. May `scripts/run_role` (protected) pause a vendor until the reset time its limit message
+   reports, instead of a flat hour? Codex said "try again at 1:36 PM" and stayed paused an hour
+   longer than needed.
+2. The lead watchdog's Codex lead cannot start nested roles: restart it, or redesign it?
+3. Should reviewers get an explicit bar: findings must be reached through realistic use, and
+   contrived inputs become follow-up tasks?
+
+Answer: (Human answer, in chat) "1. yes, change run_role to use Codex's reset time. 2. Hm, I
+guess you can chouse your option. 3. Also you can pick your choise". The lead chose: 2, the
+watchdog becomes a queue of role runs (`scripts/lead_watchdog add|list|serve`) started when
+their vendor is free, with no nested lead; 3, the bar in `.agents/roles/reviewer.md`, with
+client input that harms the compositor always blocking and a non-blocking `follow-up:` list.

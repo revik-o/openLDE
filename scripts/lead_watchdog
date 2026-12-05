@@ -4,27 +4,16 @@ import json
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[1]
-HEARTBEAT = REPOSITORY / ".tools/lead_heartbeat"
+QUEUE = REPOSITORY / ".tools/role_queue.jsonl"
 LIMITS = REPOSITORY / ".tools/vendor_limits.json"
 STOP = REPOSITORY / "docs/state/STOP"
 LOG = REPOSITORY / ".tools/lead_watchdog.log"
-STALE_AFTER = timedelta(minutes=45)
-POLL_SECONDS = 300
-HANDOFF_PROMPT = (
-    "The Claude lead has stopped: its heartbeat .tools/lead_heartbeat is older than 45 minutes, "
-    "most likely because of its usage limit. Act as the lead for one task, then stop. Follow the "
-    "resume-session skill, read docs/state/CURRENT.md and the baton of every directory under "
-    "target/worktrees and target/task-checkouts, and take the next step of one task: a test author, "
-    "implementer or reviewer round through scripts/run_role, with the reviewer's vendor different "
-    "from the implementer's. Your sandbox cannot write the main repository's .git: keep task commits "
-    "in a standalone checkout under target/task-checkouts/<id>, as the previous Codex lead did, and "
-    "write your notes to docs/state/CURRENT.md and the journal without committing them. Never merge "
-    "into main; the Claude lead reviews and merges when it returns."
-)
+POLL_SECONDS = 120
+OUTPUT_TAIL = 400
 
 
 def now():
@@ -37,54 +26,88 @@ def log(message):
         handle.write(f"{now():%Y-%m-%d %H:%M:%S} UTC {message}\n")
 
 
-def heartbeat_age():
-    if not HEARTBEAT.is_file():
-        return None
-    return now() - datetime.fromtimestamp(HEARTBEAT.stat().st_mtime, timezone.utc)
+def read_queue():
+    if not QUEUE.is_file():
+        return []
+    return [json.loads(line) for line in QUEUE.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def codex_limited():
+def write_queue(entries):
+    QUEUE.parent.mkdir(parents=True, exist_ok=True)
+    QUEUE.write_text("".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8")
+
+
+def paused_tools():
     if not LIMITS.is_file():
-        return False
-    until = json.loads(LIMITS.read_text()).get("codex")
-    return until is not None and datetime.fromisoformat(until) > now()
+        return set()
+    limits = json.loads(LIMITS.read_text())
+    return {tool for tool, until in limits.items() if datetime.fromisoformat(until) > now()}
 
 
-def decision():
-    age = heartbeat_age()
-    if STOP.exists():
-        return "stop", "docs/state/STOP exists"
-    if age is not None and age < STALE_AFTER:
-        return "wait", f"Claude lead heartbeat is {int(age.total_seconds() // 60)} minutes old"
-    if codex_limited():
-        return "wait", "codex is still paused by its usage limit"
-    return "handoff", "Claude lead heartbeat is stale or missing"
+def runnable(entry, paused):
+    return entry["candidate"].split(":", 1)[0] not in paused and (REPOSITORY / entry["directory"]).is_dir()
 
 
-def run_codex_lead(model):
+def run_entry(entry):
+    directory = REPOSITORY / entry["directory"]
     completed = subprocess.run(
-        ["scripts/run_role", "--candidate", f"codex:{model}", "lead", HANDOFF_PROMPT],
-        cwd=REPOSITORY, capture_output=True, text=True,
+        [str(directory / "scripts/run_role"), "--candidate", entry["candidate"], entry["role"], entry["task"]],
+        cwd=directory, capture_output=True, text=True,
     )
-    log(f"codex lead finished with status {completed.returncode}: {completed.stdout.strip()[-300:]}")
+    tail = completed.stdout.strip()[-OUTPUT_TAIL:].replace("\n", " | ")
+    log(f"{entry['role']} {entry['task'][:40]!r} on {entry['candidate']} in {entry['directory']}: {tail}")
+    return "no available candidate" not in completed.stdout
+
+
+def run_next():
+    entries = read_queue()
+    paused = paused_tools()
+    entry = next((entry for entry in entries if runnable(entry, paused)), None)
+    if entry is None:
+        return False
+    finished = run_entry(entry)
+    if finished:
+        write_queue([other for other in read_queue() if other != entry])
+    return finished
+
+
+def add(options):
+    entry = {"directory": options.directory, "candidate": options.candidate, "role": options.role, "task": options.task}
+    if not (REPOSITORY / options.directory).is_dir():
+        raise SystemExit(f"lead_watchdog: no directory {options.directory}")
+    write_queue([*read_queue(), entry])
+    print(f"queued: {json.dumps(entry)}")
+    return 0
+
+
+def show(_options):
+    paused = paused_tools()
+    for entry in read_queue():
+        state = "ready" if runnable(entry, paused) else "waiting"
+        print(f"{state}: {entry['role']} on {entry['candidate']} in {entry['directory']}: {entry['task'][:70]}")
+    return 0
+
+
+def serve(_options):
+    while not STOP.exists():
+        if not run_next():
+            time.sleep(POLL_SECONDS)
+    log("stop: docs/state/STOP exists")
+    return 0
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Hand the lead to Codex while the Claude lead is stopped.")
-    parser.add_argument("--model", default="gpt-6.2-sol")
-    parser.add_argument("--once", action="store_true", help="decide once and print the decision")
+    parser = argparse.ArgumentParser(description="Run queued role sessions as soon as their vendor is free.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    add_parser = commands.add_parser("add")
+    add_parser.add_argument("directory", help="repository-relative directory, for example target/worktrees/T-1052")
+    add_parser.add_argument("candidate", help="tool:model, for example codex:gpt-6.2-sol")
+    add_parser.add_argument("role")
+    add_parser.add_argument("task")
+    commands.add_parser("list")
+    commands.add_parser("serve")
     options = parser.parse_args()
-    while True:
-        action, reason = decision()
-        if options.once:
-            print(f"{action}: {reason}")
-            return 0
-        log(f"{action}: {reason}")
-        if action == "stop":
-            return 0
-        if action == "handoff":
-            run_codex_lead(options.model)
-        time.sleep(POLL_SECONDS)
+    return {"add": add, "list": show, "serve": serve}[options.command](options)
 
 
 if __name__ == "__main__":

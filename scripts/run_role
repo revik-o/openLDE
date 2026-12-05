@@ -9,6 +9,7 @@ import sys
 import time
 import tomllib
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[1]
@@ -25,6 +26,12 @@ LIMIT_PATTERN = re.compile(
     re.IGNORECASE,
 )
 LIMIT_PAUSE = timedelta(hours=1)
+RESET_MARGIN = timedelta(minutes=2)
+CLAUDE_RESET = re.compile(r"resets (\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*\(([^)]+)\)", re.IGNORECASE)
+CODEX_RESET = re.compile(
+    r"try again at (?:([A-Z][a-z]{2}) (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}),? )?(\d{1,2}):(\d{2})\s*(AM|PM)", re.IGNORECASE
+)
+DURATION_RESET = re.compile(r"resets? in (?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?", re.IGNORECASE)
 WAIT_SECONDS = 540
 STILL_RUNNING = 75
 NO_CANDIDATE = 3
@@ -69,9 +76,60 @@ def limited_tools():
     return {tool for tool, until in limits.items() if datetime.fromisoformat(until) > now()}
 
 
-def record_limit(tool):
+def hour_of_day(hour, meridiem):
+    return hour % 12 + (12 if meridiem.lower() == "pm" else 0)
+
+
+def next_occurrence(zone, hour, minute):
+    local_now = now().astimezone(zone)
+    candidate = local_now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return candidate if candidate > local_now else candidate + timedelta(days=1)
+
+
+def zone_named(name):
+    try:
+        return ZoneInfo(name.strip())
+    except (ZoneInfoNotFoundError, ValueError):
+        return datetime.now().astimezone().tzinfo
+
+
+def claude_reset(output):
+    found = CLAUDE_RESET.findall(output)
+    if not found:
+        return None
+    hour, minute, meridiem, zone = found[-1]
+    return next_occurrence(zone_named(zone), hour_of_day(int(hour), meridiem), int(minute or 0))
+
+
+def codex_reset(output):
+    found = CODEX_RESET.findall(output)
+    if not found:
+        return None
+    month, day, year, hour, minute, meridiem = found[-1]
+    zone = datetime.now().astimezone().tzinfo
+    if not month:
+        return next_occurrence(zone, hour_of_day(int(hour), meridiem), int(minute))
+    date = datetime.strptime(f"{month} {day} {year}", "%b %d %Y")
+    return date.replace(hour=hour_of_day(int(hour), meridiem), minute=int(minute), tzinfo=zone)
+
+
+def duration_reset(output):
+    found = [match for match in DURATION_RESET.findall(output) if any(match)]
+    if not found:
+        return None
+    hours, minutes, seconds = (int(part or 0) for part in found[-1])
+    return now() + timedelta(hours=hours, minutes=minutes, seconds=seconds)
+
+
+def reset_time(output):
+    parsed = [parser(output) for parser in (claude_reset, codex_reset, duration_reset)]
+    found = [moment for moment in parsed if moment is not None and moment > now()]
+    return found[0] + RESET_MARGIN if found else now() + LIMIT_PAUSE
+
+
+def record_limit(tool, output=""):
     limits = json.loads(LIMITS_FILE.read_text()) if LIMITS_FILE.is_file() else {}
-    limits[tool] = (now() + LIMIT_PAUSE).isoformat()
+    limits[tool] = reset_time(output).astimezone(timezone.utc).isoformat()
     LIMITS_FILE.parent.mkdir(parents=True, exist_ok=True)
     LIMITS_FILE.write_text(json.dumps(limits, indent=2))
 
@@ -194,7 +252,7 @@ def attempt(role, role_configuration, task, options):
         started = time.monotonic()
         exit_code, output = run_session(command_for(tool, model, prompt, role_configuration), environment, log_path, timeout_seconds)
         if exit_code != 0 and LIMIT_PATTERN.search(output[-4000:]):
-            record_limit(tool)
+            record_limit(tool, output[-4000:])
             append_ledger({"run_id": run_id, "role": role, "task": task, "tool": tool, "model": model, "outcome": "usage_limit"})
             continue
         return run_id, tool, model, exit_code, output, round(time.monotonic() - started)

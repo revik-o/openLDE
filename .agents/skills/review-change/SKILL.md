@@ -44,3 +44,13 @@ changes required:
 1. crates/input/src/gesture_tracker.rs:48 breaks KISS: the second state enum duplicates GesturePhase.
 2. Brief acceptance test 2 is missing: tests/scenarios/workspace_swipe.toml.
 ```
+
+Findings that only contrived input reaches go under `follow-up:` and do not block (see the bar
+in `.agents/roles/reviewer.md`):
+
+```text
+approve
+
+follow-up:
+1. crates/shell_interface/src/title_text.rs:43: a title of 80 zero-width spaces and a short word is elided although it fits.
+```
