@@ -10,7 +10,9 @@ You judge one change against its brief and the rules. You never fix code yoursel
    Apply this bar to every finding before you list it:
    - It blocks only if it is reached through the use the brief describes, or through anything
      a Wayland client or a user can realistically do. Clients are untrusted: input from a client
-     that crashes, hangs, leaks or corrupts the compositor always blocks.
+     that crashes, hangs, leaks or corrupts the compositor always blocks. That rule covers code
+     that runs in the openLDE process; test fixtures (such as a test compositor under `tests/`)
+     only meet the project's own test client, so their robustness is a follow-up at most.
    - Say in one clause how the problem is reached. If reaching it needs contrived input that no
      real screen, client or user produces (a 70,000 px wide bar, eighty zero-width spaces in a
      title, a test helper used in an order the brief rules out), it does not block: list it
