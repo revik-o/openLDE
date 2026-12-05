@@ -11,7 +11,7 @@ The shell UI painted into pixel buffers: dock, start menu, popups, splash screen
 
 ## Main types and data flow
 
-`PanicBoundary` wraps one widget operation. A successful operation returns `BoundaryOutcome::Completed`; a panic increments the reset count, logs the widget name and panic message, then returns `BoundaryOutcome::Reset`. Callers can use `unwrap_or_reset` to select a fallback view. This boundary contains shell UI work and does not access Smithay or compositor state.
+`PanicBoundary` wraps one widget operation. A successful operation returns `BoundaryOutcome::Completed`; a panic increments the reset count, logs the widget name and panic message, then returns `BoundaryOutcome::Reset`. Callers can use `unwrap_or_reset` to select a fallback view. The boundary reads string panic payloads and logs a generic message for other payloads. It leaks unknown payloads so their destructors cannot abort the process during recovery. This boundary contains shell UI work and does not access Smithay or compositor state.
 
 Title bar buttons are right-aligned using the theme height, diameter and centre spacing. Their square bounds are hit targets; remaining points inside the bar are draggable. The title occupies the space before the minimize button, clipped to the window.
 

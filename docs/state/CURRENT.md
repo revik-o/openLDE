@@ -1,7 +1,7 @@
-Task: T-1037 Output layout model: modes, scale, positions and usable area
+Task: T-1071 Contain arbitrary panic payload destructors and verify ERROR event level
 Branch: main
 Step: 4 of 4, merged
-Last green commit: db541b0
+Last green commit: ffa4540
 Next action: pick the next task
 Blockers: none
-Updated: 2026-12-05 01:17 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-05 01:18 UTC by lead (claude-opus-5-5)

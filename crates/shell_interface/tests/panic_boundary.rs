@@ -1,25 +1,45 @@
-use std::io::{Error, Result, Write};
+use std::env::{current_exe, temp_dir, var_os};
+use std::fmt::Debug;
+use std::io::Result;
 use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
-use std::sync::{Arc, Mutex};
+use std::process::{Command, Output};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use openlde_shell_interface::{BoundaryOutcome, PanicBoundary};
+use tracing::field::{Field, Visit};
 use tracing::subscriber::with_default;
-use tracing_subscriber::fmt;
+use tracing::{Event, Level, Subscriber};
+use tracing_subscriber::layer::{Context, SubscriberExt};
+use tracing_subscriber::{Layer, Registry};
 
-#[derive(Clone, Default)]
-struct LogWriter(Arc<Mutex<Vec<u8>>>);
+#[derive(Default)]
+struct PanicFields {
+    widget: String,
+    panic_message: String,
+}
 
-impl Write for LogWriter {
-    fn write(&mut self, bytes: &[u8]) -> Result<usize> {
-        let mut output = self
-            .0
-            .lock()
-            .map_err(|_| Error::other("log buffer poisoned"))?;
-        output.write(bytes)
+impl Visit for PanicFields {
+    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+        match field.name() {
+            "widget" => self.widget = format!("{value:?}"),
+            "panic_message" => self.panic_message = format!("{value:?}"),
+            _ => {}
+        }
     }
+}
 
-    fn flush(&mut self) -> Result<()> {
-        Ok(())
+struct CaptureExpectedError(Arc<AtomicBool>);
+
+impl<SubscriberType: Subscriber> Layer<SubscriberType> for CaptureExpectedError {
+    fn on_event(&self, event: &Event<'_>, _context: Context<'_, SubscriberType>) {
+        if *event.metadata().level() == Level::ERROR {
+            let mut fields = PanicFields::default();
+            event.record(&mut fields);
+            if fields.widget == "dock" && fields.panic_message == "layout failed" {
+                self.0.store(true, Ordering::Relaxed);
+            }
+        }
     }
 }
 
@@ -65,22 +85,84 @@ fn panic_inside_boundary_returns_reset_state() {
 
 #[test]
 fn panic_is_logged_with_widget_name() {
-    let output = LogWriter::default();
-    let captured = output.clone();
-    let subscriber = fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_writer(move || output.clone())
-        .finish();
+    const CHILD_MARKER: &str = "OPENLDE_TEST_PANIC_LOG_CHILD";
+    if var_os(CHILD_MARKER).is_none() {
+        let output = run_test_child("panic_is_logged_with_widget_name", CHILD_MARKER).unwrap();
+        assert!(
+            output.status.success(),
+            "the isolated log assertion failed: {}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        return;
+    }
+
+    let captured = Arc::new(AtomicBool::new(false));
+    let subscriber = Registry::default().with(CaptureExpectedError(Arc::clone(&captured)));
     with_default(subscriber, || {
         let mut boundary = PanicBoundary::new("dock");
         let _outcome = boundary.run(|| panic!("layout failed"));
     });
-    let logs = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
     assert!(
-        logs.lines().any(|event| event.contains("ERROR")
-            && event.contains("dock")
-            && event.contains("layout failed")),
-        "one error event must contain the widget name and panic message: {logs}"
+        captured.load(Ordering::Relaxed),
+        "one ERROR event must carry both the widget name and panic message"
     );
+}
+
+#[test]
+fn nested_panicking_payload_destructor_still_returns_reset() {
+    const CHILD_MARKER: &str = "OPENLDE_TEST_PANIC_PAYLOAD_CHILD";
+
+    struct PanickingField;
+
+    impl Drop for PanickingField {
+        fn drop(&mut self) {
+            panic!("payload field destructor failed");
+        }
+    }
+
+    struct PanickingPayload {
+        _inner: PanickingField,
+    }
+
+    impl Drop for PanickingPayload {
+        fn drop(&mut self) {
+            panic!("payload destructor failed");
+        }
+    }
+
+    if var_os(CHILD_MARKER).is_some() {
+        let mut boundary = PanicBoundary::new("dock");
+        let outcome = boundary.run(|| {
+            panic_any(PanickingPayload {
+                _inner: PanickingField,
+            })
+        });
+        assert!(matches!(outcome, BoundaryOutcome::Reset));
+        return;
+    }
+
+    let output = run_test_child(
+        "nested_panicking_payload_destructor_still_returns_reset",
+        CHILD_MARKER,
+    )
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "recovering from the nested payload must exit successfully: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+fn run_test_child(test: &str, child_marker: &str) -> Result<Output> {
+    let output = Command::new(current_exe()?)
+        .args(["--exact", test, "--include-ignored"])
+        .env(child_marker, "1")
+        .current_dir(temp_dir())
+        .output()?;
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("test result: ok. 1 passed;"),
+        "the child must run and pass exactly one test: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    Ok(output)
 }
