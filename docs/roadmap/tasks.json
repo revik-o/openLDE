@@ -696,7 +696,9 @@
         "crates/compositor/tests/render_windows.rs::window_pixels_appear_at_its_position",
         "crates/compositor/tests/render_windows.rs::upper_window_covers_lower_window",
         "crates/compositor/tests/render_windows.rs::unchanged_frame_reports_no_damage",
-        "crates/compositor/tests/render_windows.rs::default_builder_captures_a_mapped_window"
+        "crates/compositor/tests/render_windows.rs::default_builder_captures_a_mapped_window",
+        "crates/compositor/tests/render_windows.rs::explicit_headless_output_captures_a_mapped_window",
+        "crates/compositor/tests/render_windows.rs::mismatched_advertised_output_is_rejected"
       ],
       "files": [
         "crates/compositor/src/",
