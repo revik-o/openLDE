@@ -7120,7 +7120,8 @@
         "T-1054"
       ],
       "acceptance_tests": [
-        "crates/session/tests/crash_loop.rs::second_crash_within_a_minute_selects_safe_mode"
+        "crates/session/tests/crash_loop.rs::second_crash_within_a_minute_selects_safe_mode",
+        "crates/session/tests/crash_loop.rs::caught_service_panics_do_not_count_as_crashes"
       ],
       "files": [
         "crates/session/src/",
