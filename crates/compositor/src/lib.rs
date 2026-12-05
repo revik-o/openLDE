@@ -4,6 +4,7 @@ mod compositor_error;
 mod compositor_state;
 mod headless_output;
 mod offscreen_output;
+mod output_registry;
 mod running_compositor;
 mod surface_handlers;
 mod surface_identifier;

@@ -36,6 +36,19 @@ a `SurfaceSession` with its own event queue. The session creates `TestSurface` a
 synchronised mode, so its buffer and position take effect when the parent commits. Requests
 reach the compositor for certain only after `SurfaceSession::roundtrip`.
 
+`TestClient::outputs` creates a registry on its first call and reuses it afterwards, because a
+`wl_registry` cannot be destroyed. The internal `RegistryWatch` keeps the registry together with
+its event queue and drains the queue at the end of each query and when the client is dropped:
+every queued registry event refers back to the queue, so an undrained queue would grow and never
+be freed. Events that arrive between queries wait there until the next one. A mutex held for the
+whole query makes concurrent calls run one at a time and create one registry. Each call performs
+a roundtrip to learn of added or removed globals, binds every `wl_output` at version 4 together with its xdg-output object (manager
+version 3), performs a second roundtrip, then destroys the xdg-output objects and their manager,
+releases the outputs and flushes the connection.
+Each `OutputDescription` holds the name, current mode, integer scale and logical position and
+size. A value the compositor did not send stays empty or zero. The client bindings for
+xdg-output come from `wayland-protocols`.
+
 ## Main types and data flow
 
 `TestClient` connects to a Wayland socket and reads advertised global names after a registry roundtrip. `SharedMemoryBuffer` validates its dimensions, allocates a memfd, fills it with the selected `Colour`, and exposes pixel reads for assertions. Connection, registry, I/O and invalid-dimension failures are returned as `TestClientError`.
@@ -73,6 +86,7 @@ lib.rs: use comparison_outcome::ComparisonOutcome
 lib.rs: use image_buffer::ImageBuffer
 lib.rs: use image_comparison::ImageComparison
 lib.rs: use image_comparison_error::ImageComparisonError
+lib.rs: use output_description::OutputDescription
 lib.rs: use rectangle::Rectangle
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
 lib.rs: use surface_session::SurfaceSession
@@ -82,6 +96,12 @@ lib.rs: use test_subsurface::TestSubsurface
 lib.rs: use test_surface::TestSurface
 lib.rs: use test_window::TestWindow
 lib.rs: use window_request::WindowRequest
+output_description.rs: impl OutputDescription: fn logical_position(&self) ->(i32, i32)
+output_description.rs: impl OutputDescription: fn logical_size(&self) ->(i32, i32)
+output_description.rs: impl OutputDescription: fn mode(&self) ->(i32, i32, i32)
+output_description.rs: impl OutputDescription: fn name(&self) -> &str
+output_description.rs: impl OutputDescription: fn scale(&self) -> i32
+output_description.rs: struct OutputDescription
 rectangle.rs: struct Rectangle
 rectangle.rs: struct Rectangle.height: u32
 rectangle.rs: struct Rectangle.width: u32
@@ -99,6 +119,7 @@ test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, 
 test_client.rs: impl TestClient: fn dispatch_pending(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn global_interfaces(&self) -> Result<Vec<String>, TestClientError>
 test_client.rs: impl TestClient: fn open_window(&mut self, request: &WindowRequest) -> Result<TestWindow, TestClientError>
+test_client.rs: impl TestClient: fn outputs(&self) -> Result<Vec<OutputDescription>, TestClientError>
 test_client.rs: impl TestClient: fn surface_session(&self) -> Result<SurfaceSession, TestClientError>
 test_client.rs: struct TestClient
 test_client_error.rs: enum TestClientError { InputOutput(InputOutputError), Connection(ConnectError), Registry(GlobalError), InvalidDimensions, Binding(BindError), Dispatch(DispatchError) }

@@ -3,6 +3,7 @@ use std::sync::mpsc::{Sender as ReplySender, channel};
 use std::thread::JoinHandle;
 
 use bon::Builder;
+use openlde_window_management::OutputRecord;
 use smithay::reexports::calloop::channel::Sender;
 
 use crate::compositor_state::CompositorRequest;
@@ -18,6 +19,10 @@ pub struct RunningCompositor {
 }
 
 impl RunningCompositor {
+    pub fn connect_output(&self, record: OutputRecord) -> Result<(), CompositorError> {
+        self.request(|reply| CompositorRequest::ConnectOutput(record, reply))?
+    }
+
     pub fn socket_path(&self) -> &Path {
         &self.socket_path
     }
@@ -41,7 +46,7 @@ impl RunningCompositor {
 
     fn request<Reply>(
         &self,
-        into_request: fn(ReplySender<Reply>) -> CompositorRequest,
+        into_request: impl FnOnce(ReplySender<Reply>) -> CompositorRequest,
     ) -> Result<Reply, CompositorError> {
         let (sender, receiver) = channel();
         self.requests

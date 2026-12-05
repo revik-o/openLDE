@@ -18,6 +18,7 @@ openlde_configuration.workspace = true
 smithay.workspace = true
 
 [dev-dependencies]
+wayland-client.workspace = true
 openlde_end_to_end_testing.workspace = true
 
 [lints]

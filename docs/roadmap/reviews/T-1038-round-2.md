@@ -1,0 +1,4 @@
+changes required:
+
+1. crates/compositor/src/output_registry.rs:44 breaks the brief’s xdg-output requirement. A name such as `TEST 2` passes validation and Smithay advertises it as `zxdg_output_v1.name`, which permits only letters, digits and dashes. Check the protocol’s character set before adding the record to the layout. [xdg-output name event](https://wayland.app/protocols/xdg-output-unstable-v1#zxdg_output_v1:event:name)
+2. crates/end_to_end_testing/src/output_events.rs:22 breaks the brief’s `TestClient::outputs()` query by leaving a new registry, an xdg-output manager, and two bound objects per output alive on the connection after every call. Dropping the local proxies sends no destructor requests. Reuse the registry and release the temporary output and manager objects after the roundtrip.

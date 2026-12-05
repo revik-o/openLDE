@@ -1,0 +1,94 @@
+use std::collections::HashMap;
+
+use openlde_window_management::{OutputIdentifier, OutputLayout, OutputRecord, Rectangle};
+use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
+use smithay::reexports::wayland_server::DisplayHandle;
+use smithay::utils::Transform;
+
+use crate::CompositorError;
+use crate::compositor_state::HeadlessState;
+
+const REFRESH_MILLIHERTZ: i32 = 60_000;
+const MAXIMUM_STRING_BYTES: usize = 4083;
+
+#[derive(Default)]
+pub(crate) struct OutputRegistry {
+    layout: OutputLayout,
+    outputs: HashMap<Output, OutputIdentifier>,
+}
+
+impl OutputRegistry {
+    pub(crate) fn connect(
+        &mut self,
+        display: &DisplayHandle,
+        record: OutputRecord,
+    ) -> Result<(), CompositorError> {
+        let identifier = record.identifier;
+        if self.layout.logical_geometry(identifier).is_some() || !self.accepts_name(&record.name) {
+            return Err(CompositorError::Unavailable);
+        }
+        let mode = mode_of(&record)?;
+        let scale = scale_of(&record)?;
+        let output = unplaced_output(record.name.clone());
+        if output.description().len() > MAXIMUM_STRING_BYTES {
+            return Err(CompositorError::Unavailable);
+        }
+        self.layout.connect(record);
+        let geometry = self
+            .layout
+            .logical_geometry(identifier)
+            .ok_or(CompositorError::Unavailable)?;
+        announce(&output, (mode, scale), geometry);
+        output.create_global::<HeadlessState>(display);
+        self.outputs.insert(output, identifier);
+        Ok(())
+    }
+
+    fn accepts_name(&self, name: &str) -> bool {
+        is_protocol_name(name) && self.outputs.keys().all(|output| output.name() != name)
+    }
+}
+
+fn is_protocol_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '-')
+}
+
+fn mode_of(record: &OutputRecord) -> Result<Mode, CompositorError> {
+    let length = |pixels| i32::try_from(pixels).map_err(|_| CompositorError::Unavailable);
+    let size = (length(record.pixel_width)?, length(record.pixel_height)?);
+    Ok(Mode {
+        size: size.into(),
+        refresh: REFRESH_MILLIHERTZ,
+    })
+}
+
+fn scale_of(record: &OutputRecord) -> Result<Scale, CompositorError> {
+    if record.scale.ceil() > f64::from(i32::MAX) {
+        return Err(CompositorError::Unavailable);
+    }
+    Ok(Scale::Fractional(record.scale))
+}
+
+fn unplaced_output(name: String) -> Output {
+    let properties = PhysicalProperties {
+        size: (0, 0).into(),
+        subpixel: Subpixel::Unknown,
+        make: "openLDE".into(),
+        model: "Virtual".into(),
+        serial_number: "Unknown".into(),
+    };
+    Output::new(name, properties)
+}
+
+fn announce(output: &Output, (mode, scale): (Mode, Scale), geometry: Rectangle) {
+    output.set_preferred(mode);
+    output.change_current_state(
+        Some(mode),
+        Some(Transform::Normal),
+        Some(scale),
+        Some((geometry.x, geometry.y).into()),
+    );
+}

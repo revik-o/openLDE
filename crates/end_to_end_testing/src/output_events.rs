@@ -1,0 +1,124 @@
+use wayland_client::globals::GlobalList;
+use wayland_client::protocol::wl_output::{Event as OutputEvent, Mode, WlOutput};
+use wayland_client::{Connection, Dispatch, DispatchError, QueueHandle, WEnum, delegate_noop};
+use wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_manager_v1::ZxdgOutputManagerV1;
+use wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_v1::{
+    Event as LogicalEvent, ZxdgOutputV1,
+};
+
+use crate::OutputDescription;
+use crate::test_client_error::TestClientError;
+
+type BoundOutputs = Vec<(WlOutput, ZxdgOutputV1)>;
+
+#[derive(Default)]
+pub(crate) struct OutputEvents {
+    descriptions: Vec<OutputDescription>,
+}
+
+impl OutputEvents {
+    pub(crate) fn collect(
+        connection: &Connection,
+        globals: &GlobalList,
+    ) -> Result<Vec<OutputDescription>, TestClientError> {
+        let mut queue = connection.new_event_queue::<Self>();
+        let mut events = Self::default();
+        queue
+            .roundtrip(&mut events)
+            .map_err(TestClientError::Dispatch)?;
+        let (manager, outputs) = events.bind(globals, &queue.handle())?;
+        queue
+            .roundtrip(&mut events)
+            .map_err(TestClientError::Dispatch)?;
+        release(&manager, &outputs);
+        connection
+            .flush()
+            .map_err(|error| TestClientError::Dispatch(DispatchError::Backend(error)))?;
+        Ok(events.descriptions)
+    }
+
+    fn bind(
+        &mut self,
+        globals: &GlobalList,
+        handle: &QueueHandle<Self>,
+    ) -> Result<(ZxdgOutputManagerV1, BoundOutputs), TestClientError> {
+        let manager: ZxdgOutputManagerV1 = globals
+            .bind(handle, 3..=3, ())
+            .map_err(TestClientError::Binding)?;
+        let outputs: BoundOutputs = globals
+            .contents()
+            .clone_list()
+            .iter()
+            .filter(|global| global.interface == "wl_output")
+            .enumerate()
+            .map(|(index, global)| {
+                let output: WlOutput = globals.registry().bind(global.name, 4, handle, index);
+                let logical = manager.get_xdg_output(&output, handle, index);
+                (output, logical)
+            })
+            .collect();
+        self.descriptions = outputs
+            .iter()
+            .map(|_| OutputDescription::builder().build())
+            .collect();
+        Ok((manager, outputs))
+    }
+}
+
+fn release(manager: &ZxdgOutputManagerV1, outputs: &[(WlOutput, ZxdgOutputV1)]) {
+    outputs.iter().for_each(|(output, logical)| {
+        logical.destroy();
+        output.release();
+    });
+    manager.destroy();
+}
+
+impl Dispatch<WlOutput, usize> for OutputEvents {
+    fn event(
+        state: &mut Self,
+        _proxy: &WlOutput,
+        event: OutputEvent,
+        index: &usize,
+        _connection: &Connection,
+        _queue: &QueueHandle<Self>,
+    ) {
+        let Some(description) = state.descriptions.get_mut(*index) else {
+            return;
+        };
+        match event {
+            OutputEvent::Name { name } => description.name = name,
+            OutputEvent::Scale { factor } => description.scale = factor,
+            OutputEvent::Mode {
+                flags: WEnum::Value(flags),
+                width,
+                height,
+                refresh,
+            } if flags.contains(Mode::Current) => description.mode = (width, height, refresh),
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<ZxdgOutputV1, usize> for OutputEvents {
+    fn event(
+        state: &mut Self,
+        _proxy: &ZxdgOutputV1,
+        event: LogicalEvent,
+        index: &usize,
+        _connection: &Connection,
+        _queue: &QueueHandle<Self>,
+    ) {
+        let Some(description) = state.descriptions.get_mut(*index) else {
+            return;
+        };
+        match event {
+            LogicalEvent::LogicalPosition { x, y } => description.logical_position = (x, y),
+            LogicalEvent::LogicalSize { width, height } => {
+                description.logical_size = (width, height);
+            }
+            _ => {}
+        }
+    }
+}
+
+delegate_noop!(OutputEvents: ignore ZxdgOutputManagerV1);

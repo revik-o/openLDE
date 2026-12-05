@@ -5,21 +5,25 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread::Builder as ThreadBuilder;
 
 use bon::Builder;
+use openlde_window_management::{OutputIdentifier, OutputRecord};
 use smithay::reexports::calloop::channel::{
     Channel, Event, Sender as LoopSender, channel as loop_channel,
 };
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{EventLoop, Interest, LoopHandle, LoopSignal, Mode, PostAction};
-use smithay::reexports::wayland_server::{Display, ListeningSocket};
+use smithay::reexports::wayland_server::{Display, DisplayHandle, ListeningSocket};
 
 use crate::compositor_state::{CompositorRequest, HeadlessClient, HeadlessState};
 use crate::offscreen_output::OffscreenOutput;
 use crate::{CompositorError, HeadlessOutput, RunningCompositor};
 
 type ThreadChannels = (Sender<LoopSender<()>>, Channel<CompositorRequest>);
+type Screens = (OffscreenOutput, Vec<OutputRecord>);
 
 #[derive(Builder)]
 pub struct Compositor {
+    #[builder(default = default_outputs())]
+    outputs: Vec<OutputRecord>,
     runtime_directory: PathBuf,
     #[builder(into)]
     socket_name: String,
@@ -42,7 +46,13 @@ impl Compositor {
         let (request_sender, request_receiver) = loop_channel();
         let thread = ThreadBuilder::new()
             .name("openlde-compositor".into())
-            .spawn(move || run(socket, offscreen, (sender, request_receiver)))
+            .spawn(move || {
+                run(
+                    socket,
+                    (offscreen, self.outputs),
+                    (sender, request_receiver),
+                )
+            })
             .map_err(|_| CompositorError::Unavailable)?;
         let signal = receiver.recv().map_err(|_| CompositorError::Unavailable)?;
         Ok(RunningCompositor::builder()
@@ -54,29 +64,32 @@ impl Compositor {
     }
 }
 
+fn default_outputs() -> Vec<OutputRecord> {
+    vec![
+        OutputRecord::builder()
+            .identifier(OutputIdentifier::new(0))
+            .name("HEADLESS-1")
+            .pixel_width(1920)
+            .pixel_height(1080)
+            .scale(1.0)
+            .build(),
+    ]
+}
+
 fn run(
     socket: ListeningSocket,
-    offscreen: OffscreenOutput,
+    (offscreen, outputs): Screens,
     (ready, requests): ThreadChannels,
 ) -> Result<(), CompositorError> {
     let mut display = Display::<HeadlessState>::new().map_err(|_| CompositorError::Unavailable)?;
     let mut state = HeadlessState::new(&display.handle(), offscreen);
+    outputs
+        .into_iter()
+        .try_for_each(|record| state.connect_output(record))?;
     let mut event_loop = EventLoop::try_new().map_err(|_| CompositorError::Unavailable)?;
     let loop_handle = event_loop.handle();
-    let mut display_handle = display.handle();
     request_channel(&loop_handle, requests)?;
-    loop_handle
-        .insert_source(
-            Generic::new(socket, Interest::READ, Mode::Level),
-            move |_, socket, _state| {
-                while let Some(stream) = socket.accept()? {
-                    let _ =
-                        display_handle.insert_client(stream, Arc::new(HeadlessClient::default()));
-                }
-                Ok(PostAction::Continue)
-            },
-        )
-        .map_err(|_| CompositorError::Unavailable)?;
+    client_listener(&loop_handle, socket, display.handle())?;
     let descriptor = display
         .as_fd()
         .try_clone_to_owned()
@@ -97,6 +110,25 @@ fn run(
     event_loop
         .run(None, &mut state, |_| {})
         .map_err(|_| CompositorError::Unavailable)
+}
+
+fn client_listener(
+    loop_handle: &LoopHandle<HeadlessState>,
+    socket: ListeningSocket,
+    mut display: DisplayHandle,
+) -> Result<(), CompositorError> {
+    loop_handle
+        .insert_source(
+            Generic::new(socket, Interest::READ, Mode::Level),
+            move |_, socket, _state| {
+                while let Some(stream) = socket.accept()? {
+                    let _ = display.insert_client(stream, Arc::new(HeadlessClient::default()));
+                }
+                Ok(PostAction::Continue)
+            },
+        )
+        .map_err(|_| CompositorError::Unavailable)?;
+    Ok(())
 }
 
 fn stop_channel(
