@@ -10,7 +10,7 @@ use crate::test_client_error::TestClientError;
 
 #[derive(Debug)]
 pub struct SharedMemoryBuffer {
-    file: File,
+    pub(crate) file: File,
     dimensions: (u32, u32),
 }
 
@@ -34,6 +34,14 @@ impl SharedMemoryBuffer {
             file,
             dimensions: (width, height),
         })
+    }
+
+    pub(crate) fn signed_dimensions(&self) -> Result<(i32, i32), TestClientError> {
+        let (width, height) = self.dimensions;
+        i32::try_from(width)
+            .ok()
+            .zip(i32::try_from(height).ok())
+            .ok_or(TestClientError::InvalidDimensions)
     }
 
     pub fn pixel_at(&self, x: u32, y: u32) -> Option<Colour> {

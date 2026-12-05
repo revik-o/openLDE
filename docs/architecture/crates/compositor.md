@@ -13,6 +13,8 @@ Owns Smithay state, Wayland protocols, outputs and rendering. Everything that to
 
 The headless compositor (`Compositor`, returning `RunningCompositor`) binds an absolute Wayland socket and runs Smithay core, shared memory and xdg-shell globals on its own calloop thread. A calloop channel wakes the thread for shutdown; joining it releases the socket. Startup and loop failures currently map to `CompositorError::Unavailable`. Smithay-facing state stays inside this crate; the window management model uses `WindowIdentifier` and `WindowRecord` rather than Smithay types.
 
+`RunningCompositor::surface_snapshots` returns copies (`SurfaceSnapshot`) of the tracked surfaces: identifier, committed buffer size, parent identifier and offset from the parent. A root surface has no parent and the offset `(0, 0)`. Requests travel over a calloop channel; the compositor copies its committed surface state into the reply. Surface identifiers remain stable for the lifetime of each surface. Buffer sizes use Smithay’s logical coordinates, accounting for buffer scale and transform. Smithay retains committed buffers and releases them when replaced, removed or the surface is destroyed.
+
 ## Boundaries
 
 - May depend on: `openlde_window_management`, `openlde_input`, `openlde_shell_interface`, `openlde_application_launch`, `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
@@ -30,7 +32,16 @@ compositor_error.rs: enum CompositorError { Unavailable }
 lib.rs: use compositor::Compositor
 lib.rs: use compositor_error::CompositorError
 lib.rs: use running_compositor::RunningCompositor
+lib.rs: use surface_identifier::SurfaceIdentifier
+lib.rs: use surface_snapshot::SurfaceSnapshot
 running_compositor.rs: impl RunningCompositor: fn socket_path(&self) -> &Path
 running_compositor.rs: impl RunningCompositor: fn stop(self) -> Result<(), CompositorError>
+running_compositor.rs: impl RunningCompositor: fn surface_snapshots(&self) -> Result<Vec<SurfaceSnapshot>, CompositorError>
 running_compositor.rs: struct RunningCompositor
+surface_identifier.rs: struct SurfaceIdentifier
+surface_snapshot.rs: impl SurfaceSnapshot: fn buffer_size(&self) -> Option<(i32, i32)>
+surface_snapshot.rs: impl SurfaceSnapshot: fn identifier(&self) -> SurfaceIdentifier
+surface_snapshot.rs: impl SurfaceSnapshot: fn offset(&self) ->(i32, i32)
+surface_snapshot.rs: impl SurfaceSnapshot: fn parent(&self) -> Option<SurfaceIdentifier>
+surface_snapshot.rs: struct SurfaceSnapshot
 ```

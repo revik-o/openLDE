@@ -15,6 +15,12 @@ performs one registry roundtrip to collect the advertised interface names.
 pixels in little-endian byte order. Accordingly, `Colour` stores each pixel's bytes in
 blue, green, red, alpha order.
 
+`TestClient::surface_session` binds `wl_compositor`, `wl_subcompositor` and `wl_shm` and returns
+a `SurfaceSession` with its own event queue. The session creates `TestSurface` and
+`TestSubsurface` values and commits a `SharedMemoryBuffer` to a surface. A subsurface starts in
+synchronised mode, so its buffer and position take effect when the parent commits. Requests
+reach the compositor for certain only after `SurfaceSession::roundtrip`.
+
 ## Main types and data flow
 
 `TestClient` connects to a Wayland socket and reads advertised global names after a registry roundtrip. `SharedMemoryBuffer` validates its dimensions, allocates a memfd, fills it with the selected `Colour`, and exposes pixel reads for assertions. Connection, registry, I/O and invalid-dimension failures are returned as `TestClientError`.
@@ -33,13 +39,27 @@ colour.rs: impl Colour: fn opaque(red: u8, green: u8, blue: u8) -> Self
 colour.rs: struct Colour
 lib.rs: use colour::Colour
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
+lib.rs: use surface_session::SurfaceSession
 lib.rs: use test_client::TestClient
 lib.rs: use test_client_error::TestClientError
+lib.rs: use test_subsurface::TestSubsurface
+lib.rs: use test_surface::TestSurface
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn new(width: u32, height: u32, colour: Colour) -> Result<Self, TestClientError>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn pixel_at(&self, x: u32, y: u32) -> Option<Colour>
 shared_memory_buffer.rs: struct SharedMemoryBuffer
+surface_session.rs: impl SurfaceSession: fn commit_buffer(&self, surface: &TestSurface, buffer: &SharedMemoryBuffer,) -> Result<(), TestClientError>
+surface_session.rs: impl SurfaceSession: fn create_subsurface(&self, parent: &TestSurface) -> TestSubsurface
+surface_session.rs: impl SurfaceSession: fn create_surface(&self) -> TestSurface
+surface_session.rs: impl SurfaceSession: fn roundtrip(&mut self) -> Result<(), TestClientError>
+surface_session.rs: struct SurfaceSession
 test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
 test_client.rs: impl TestClient: fn global_interfaces(&self) -> Result<Vec<String>, TestClientError>
+test_client.rs: impl TestClient: fn surface_session(&self) -> Result<SurfaceSession, TestClientError>
 test_client.rs: struct TestClient
-test_client_error.rs: enum TestClientError { InputOutput(InputOutputError), Connection(ConnectError), Registry(GlobalError), InvalidDimensions }
+test_client_error.rs: enum TestClientError { InputOutput(InputOutputError), Connection(ConnectError), Registry(GlobalError), InvalidDimensions, Binding(BindError), Dispatch(DispatchError) }
+test_subsurface.rs: impl TestSubsurface: fn set_position(&self, position:(i32, i32))
+test_subsurface.rs: impl TestSubsurface: fn surface(&self) -> &TestSurface
+test_subsurface.rs: struct TestSubsurface
+test_surface.rs: impl TestSurface: fn commit(&self)
+test_surface.rs: struct TestSurface
 ```

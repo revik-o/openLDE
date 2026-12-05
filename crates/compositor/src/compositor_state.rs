@@ -1,25 +1,27 @@
-use std::sync::OnceLock;
+use std::collections::HashMap;
 
 use bon::Builder;
 use smithay::delegate_dispatch2;
+use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientData;
-use smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, DisplayHandle};
 use smithay::utils::Serial;
-use smithay::wayland::buffer::BufferHandler;
-use smithay::wayland::compositor::{CompositorClientState, CompositorHandler, CompositorState};
+use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
 };
-use smithay::wayland::shm::{ShmHandler, ShmState};
+use smithay::wayland::shm::ShmState;
+
+use crate::SurfaceIdentifier;
 
 #[derive(Builder)]
 pub(crate) struct HeadlessState {
-    compositor: CompositorState,
+    pub(crate) compositor: CompositorState,
     shell: XdgShellState,
-    shared_memory: ShmState,
+    pub(crate) shared_memory: ShmState,
+    pub(crate) surfaces: HashMap<WlSurface, SurfaceIdentifier>,
+    pub(crate) next_identifier: u64,
 }
 
 impl HeadlessState {
@@ -28,37 +30,18 @@ impl HeadlessState {
             .compositor(CompositorState::new::<Self>(display))
             .shell(XdgShellState::new::<Self>(display))
             .shared_memory(ShmState::new::<Self>(display, vec![]))
+            .surfaces(HashMap::new())
+            .next_identifier(0)
             .build()
     }
 }
 
 #[derive(Default)]
 pub(crate) struct HeadlessClient {
-    compositor: CompositorClientState,
+    pub(crate) compositor: CompositorClientState,
 }
 
 impl ClientData for HeadlessClient {}
-impl BufferHandler for HeadlessState {
-    fn buffer_destroyed(&mut self, _buffer: &WlBuffer) {}
-}
-impl CompositorHandler for HeadlessState {
-    fn compositor_state(&mut self) -> &mut CompositorState {
-        &mut self.compositor
-    }
-    fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
-        static FALLBACK: OnceLock<CompositorClientState> = OnceLock::new();
-        client.get_data::<HeadlessClient>().map_or_else(
-            || FALLBACK.get_or_init(CompositorClientState::default),
-            |client_state| &client_state.compositor,
-        )
-    }
-    fn commit(&mut self, _surface: &WlSurface) {}
-}
-impl ShmHandler for HeadlessState {
-    fn shm_state(&self) -> &ShmState {
-        &self.shared_memory
-    }
-}
 impl XdgShellHandler for HeadlessState {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
         &mut self.shell

@@ -5,13 +5,15 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread::Builder as ThreadBuilder;
 
 use bon::Builder;
-use smithay::reexports::calloop::channel::{Event, Sender as LoopSender, channel as loop_channel};
+use smithay::reexports::calloop::channel::{
+    Channel, Event, Sender as LoopSender, channel as loop_channel,
+};
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{EventLoop, Interest, LoopHandle, LoopSignal, Mode, PostAction};
 use smithay::reexports::wayland_server::{Display, ListeningSocket};
 
 use crate::compositor_state::{HeadlessClient, HeadlessState};
-use crate::{CompositorError, RunningCompositor};
+use crate::{CompositorError, RunningCompositor, SurfaceSnapshot};
 
 #[derive(Builder)]
 pub struct Compositor {
@@ -26,25 +28,32 @@ impl Compositor {
         let socket = ListeningSocket::bind_absolute(socket_path.clone())
             .map_err(|_| CompositorError::Unavailable)?;
         let (sender, receiver) = channel();
+        let (snapshot_sender, snapshot_receiver) = loop_channel();
         let thread = ThreadBuilder::new()
             .name("openlde-compositor".into())
-            .spawn(move || run(socket, &sender))
+            .spawn(move || run(socket, &sender, snapshot_receiver))
             .map_err(|_| CompositorError::Unavailable)?;
         let signal = receiver.recv().map_err(|_| CompositorError::Unavailable)?;
         Ok(RunningCompositor::builder()
             .socket_path(socket_path)
             .signal(signal)
+            .snapshots(snapshot_sender)
             .thread(thread)
             .build())
     }
 }
 
-fn run(socket: ListeningSocket, sender: &Sender<LoopSender<()>>) -> Result<(), CompositorError> {
+fn run(
+    socket: ListeningSocket,
+    sender: &Sender<LoopSender<()>>,
+    snapshot_receiver: Channel<Sender<Vec<SurfaceSnapshot>>>,
+) -> Result<(), CompositorError> {
     let mut display = Display::<HeadlessState>::new().map_err(|_| CompositorError::Unavailable)?;
     let mut state = HeadlessState::new(&display.handle());
     let mut event_loop = EventLoop::try_new().map_err(|_| CompositorError::Unavailable)?;
     let loop_handle = event_loop.handle();
     let mut display_handle = display.handle();
+    snapshot_channel(&loop_handle, snapshot_receiver)?;
     loop_handle
         .insert_source(
             Generic::new(socket, Interest::READ, Mode::Level),
@@ -90,4 +99,18 @@ fn stop_channel(
         })
         .map_err(|_| CompositorError::Unavailable)?;
     Ok(sender)
+}
+
+fn snapshot_channel(
+    loop_handle: &LoopHandle<HeadlessState>,
+    receiver: Channel<Sender<Vec<SurfaceSnapshot>>>,
+) -> Result<(), CompositorError> {
+    loop_handle
+        .insert_source(receiver, |event, (), state| {
+            if let Event::Msg(sender) = event {
+                let _ = sender.send(state.surface_snapshots());
+            }
+        })
+        .map_err(|_| CompositorError::Unavailable)?;
+    Ok(())
 }
