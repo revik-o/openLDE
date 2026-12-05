@@ -485,7 +485,7 @@
         "crates/window_management/src/size.rs"
       ],
       "manual_check": null,
-      "status": "review",
+      "status": "done",
       "routing": {
         "test_author": {
           "vendor": "openai",
