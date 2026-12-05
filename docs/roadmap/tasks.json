@@ -1694,6 +1694,27 @@
       "routing": {}
     },
     {
+      "id": "T-1073",
+      "title": "Compositor stop is reliable while the machine is busy",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "mid",
+      "dependencies": [
+        "T-1005"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/headless_startup.rs::compositor_stops_cleanly_when_asked"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1054",
       "title": "Panic hook writes a crash report with a backtrace",
       "milestone": "M1",

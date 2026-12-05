@@ -182,7 +182,9 @@ def resolve_conflicts():
             (REPOSITORY / relative).write_text(staged_version(2, relative), encoding="utf-8")
             subprocess.run(["cargo", "metadata", "--format-version", "1", "--offline"], cwd=REPOSITORY, capture_output=True)
         else:
-            raise SystemExit(f"lead_task: resolve {relative} by hand, then commit the squash yourself")
+            git("reset", "-q", "--hard", "HEAD")
+            raise SystemExit(f"lead_task: {relative} conflicts; main is unchanged. Merge main into the task "
+                             "branch, resolve it there, run the checks, then merge again")
         git("add", relative)
 
 
