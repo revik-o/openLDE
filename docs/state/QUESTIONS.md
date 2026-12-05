@@ -42,6 +42,33 @@ Recommendation: A for both.
 
 Answer: (Human answer) A for both.
 
+## Q-0024 (2026-12-05) T-1080: `std` alone cannot capture a backtrace while the writer resolves one (raised as Q-0023 in parallel with T-1079's)
+
+For the lead. The failing test is committed and passes under either A or B.
+
+The brief's note suggests capturing unresolved frames and resolving them on the writer thread.
+The hook already does that: `Backtrace::force_capture` resolves lazily, on the writer. The wait
+comes from `std` itself, which takes one lock for both capture and resolution (see the crate
+page). The brief lists neither `Cargo.toml` file, and says the public interface does not change.
+
+- A: add the `backtrace` crate to `openlde_session`. The hook captures raw frames and the writer
+  resolves them one frame at a time, releasing that crate's lock between frames. The brief's
+  files grow by `Cargo.toml`, `crates/session/Cargo.toml` and `Cargo.lock`. Not tried: the first
+  frame's resolution reads the debug information under the lock and may exceed 50 ms, and the
+  writer must not take the lock back before a waiting hook gets it.
+- B: `std` only. While the writer is resolving, the hook skips the backtrace and the report says
+  so. Stays within the brief's files, but that report has no backtrace, and a previous hook that
+  prints one (`RUST_BACKTRACE` set) still waits for the writer.
+
+Recommendation: A, because every report keeps its backtrace; B if A cannot meet 50 ms.
+
+Implementer note (2026-12-05, claude-sonnet-5-5): B is implemented in `e57bf39` because this
+question had no answer and A needs files the brief does not list. A was not tried. Choosing A
+later means adding the three files to the brief and replacing that commit's gate. The T-1079
+branch also has a Q-0023 (commit `07aaff3`), so one of the two needs a new number at merge.
+
+Answer: (lead, nothing needed from the human) B, as implemented in e57bf39. The goal is that the compositor never waits; a report without a backtrace needs two overlapping panics, and `RUST_BACKTRACE` is unset in a normal session. A adds a dependency without a sure 50 ms.
+
 ## Q-0022 (2026-12-05) T-1081: the test's backoffs had to shrink with the stable-run window
 
 For the lead. The test is committed on the assumption A.

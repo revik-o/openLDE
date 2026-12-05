@@ -55,8 +55,8 @@ its thread until that poll returns or the process exits. A runtime that cannot s
 `main` installs the `CrashReport` panic hook before it starts anything else, with
 `<XDG state home>/openlde` as its state directory and `Logging::log_file_path` as the log to
 quote. `install_panic_hook` starts the `openlde-crash-report` thread. The hook captures the
-message, the location, the thread name, the time and an unresolved backtrace in memory, queues
-them for that thread and calls the previous hook. It does not wait for the report, so a panic
+message, the location, the thread name, the time and, when available, an unresolved backtrace
+in memory and queues them for that thread. It does not wait for the report, so a panic
 that a boundary on the compositor thread catches costs that thread no file access by this
 crate. Resolving the backtrace symbols, reading the log and writing the report happen on the
 writer thread. A write error is ignored after one attempt, because the process is already
@@ -69,15 +69,22 @@ wait has no time limit and happens only when the session is over. `std::process:
 abort, for example a panic in a destructor that runs during unwinding, skip the wait, and
 queued reports can be lost.
 
-`std` guards backtrace capture and symbol resolution with one lock, so a panic that happens
-while the writer resolves an earlier backtrace waits for that resolution. The previous hook is
-outside this crate's control and runs on the panicking thread. `write_for` captures and writes
-on the calling thread; do not call it on the compositor thread.
+`std` uses the same lock for backtrace capture, symbol resolution and its default panic
+diagnostics, including when `RUST_BACKTRACE` is unset. The writer takes the write side of an
+`RwLock` while it resolves symbols. If the hook acquires the read side with `try_read`, it holds
+it across backtrace capture and the call to the previous hook, which prevents the writer from
+starting symbol resolution between them. If `try_read` fails, the hook queues the report
+without a backtrace and skips the call to the previous hook. That report contains
+`<not captured: an earlier backtrace was being resolved>`. Q-0024 records the backtrace tradeoff.
+
+`write_for` captures, resolves and writes synchronously outside the installed hook's gate.
+Call it off the compositor thread.
 
 A report is `<state directory>/crashes/crash-<UTC time>.txt`, with the time of the panic written
 as in the log file names; an existing file is never overwritten. It holds the panic message
 (`<not text>` for a payload that is not a string), the location, the thread name, a backtrace
-captured even when `RUST_BACKTRACE` is unset, and the last log lines.
+captured even when `RUST_BACKTRACE` is unset (or the note above when it was skipped), and the
+last log lines.
 
 The log lines are at most the last 100 lines within the final 64 KiB of the file given to the
 builder's optional `log_file_path`. The log writers run in the background, so events emitted
