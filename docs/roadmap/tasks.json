@@ -699,7 +699,7 @@
         "docs/architecture/crates/window_management.md"
       ],
       "manual_check": null,
-      "status": "review",
+      "status": "done",
       "routing": {
         "test_author": {
           "vendor": "openai",
@@ -710,6 +710,11 @@
           "vendor": "openai",
           "model": "codex-interactive",
           "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 2
         }
       }
     },
