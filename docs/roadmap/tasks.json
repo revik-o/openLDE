@@ -472,11 +472,30 @@
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
+        "crates/compositor/tests/xdg_toplevels.rs",
+        "crates/compositor/tests/support/mod.rs",
+        "crates/compositor/tests/surfaces.rs",
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 4
+        }
+      }
     },
     {
       "id": "T-1009",

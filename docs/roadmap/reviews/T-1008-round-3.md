@@ -1,0 +1,2 @@
+changes required:
+1. crates/compositor/Cargo.toml:22 and crates/compositor/tests/surfaces.rs:1 break the brief’s “Files that may change” clause at docs/roadmap/briefs/T-1008.md:8. Running the initial-configure regressions uses the new `wayland-protocols` dev-dependency, and running the existing surface tests now uses `crates/compositor/tests/support/mod.rs:6`. Add the manifest and both shared test setup files to the brief’s allowed list.

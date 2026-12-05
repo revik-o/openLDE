@@ -9,6 +9,8 @@ mod running_compositor;
 mod surface_handlers;
 mod surface_identifier;
 mod surface_snapshot;
+mod toplevel_snapshot;
+mod xdg_shell_handler;
 
 pub use captured_frame::CapturedFrame;
 pub use compositor::Compositor;
@@ -17,3 +19,4 @@ pub use headless_output::HeadlessOutput;
 pub use running_compositor::RunningCompositor;
 pub use surface_identifier::SurfaceIdentifier;
 pub use surface_snapshot::SurfaceSnapshot;
+pub use toplevel_snapshot::ToplevelSnapshot;

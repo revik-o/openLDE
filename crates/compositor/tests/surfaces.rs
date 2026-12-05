@@ -1,23 +1,14 @@
-use std::fs::create_dir_all;
-use std::path::Path;
+mod support;
 
-use openlde_compositor::{Compositor, CompositorError, RunningCompositor, SurfaceSnapshot};
+use openlde_compositor::{RunningCompositor, SurfaceSnapshot};
 use openlde_end_to_end_testing::{
     Colour, SharedMemoryBuffer, SurfaceSession, TestClient, TestClientError, TestSurface,
 };
 
+use support::start_compositor;
+
 const PARENT_SIZE: (i32, i32) = (64, 48);
 const CHILD_SIZE: (i32, i32) = (16, 8);
-
-fn start_compositor(name: &str) -> Result<RunningCompositor, CompositorError> {
-    let runtime_directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    create_dir_all(&runtime_directory).map_err(|_| CompositorError::Unavailable)?;
-    Compositor::builder()
-        .runtime_directory(runtime_directory)
-        .socket_name("wayland")
-        .build()
-        .start_headless()
-}
 
 fn open_session(running: &RunningCompositor) -> Result<SurfaceSession, TestClientError> {
     TestClient::connect(running.socket_path())?.surface_session()

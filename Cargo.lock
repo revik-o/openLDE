@@ -1037,6 +1037,7 @@ dependencies = [
  "openlde_window_management",
  "smithay",
  "wayland-client",
+ "wayland-protocols",
 ]
 
 [[package]]

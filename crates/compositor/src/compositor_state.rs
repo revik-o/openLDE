@@ -6,22 +6,19 @@ use openlde_window_management::OutputRecord;
 use smithay::delegate_dispatch2;
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientData;
-use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::Serial;
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
-use smithay::wayland::shell::xdg::{
-    PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
-};
+use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shm::ShmState;
 
 use crate::offscreen_output::OffscreenOutput;
 use crate::output_registry::OutputRegistry;
-use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot};
+use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot, ToplevelSnapshot};
 
 pub(crate) enum CompositorRequest {
     SurfaceSnapshots(Sender<Vec<SurfaceSnapshot>>),
+    ToplevelSnapshots(Sender<Vec<ToplevelSnapshot>>),
     RenderFrame(Sender<Result<CapturedFrame, CompositorError>>),
     ConnectOutput(OutputRecord, Sender<Result<(), CompositorError>>),
 }
@@ -29,7 +26,7 @@ pub(crate) enum CompositorRequest {
 #[derive(Builder)]
 pub(crate) struct HeadlessState {
     pub(crate) compositor: CompositorState,
-    shell: XdgShellState,
+    pub(crate) shell: XdgShellState,
     pub(crate) shared_memory: ShmState,
     pub(crate) surfaces: HashMap<WlSurface, SurfaceIdentifier>,
     pub(crate) next_identifier: u64,
@@ -45,7 +42,7 @@ impl HeadlessState {
         Self::builder()
             .display(display.clone())
             .compositor(CompositorState::new::<Self>(display))
-            .shell(XdgShellState::new::<Self>(display))
+            .shell(XdgShellState::new_with_capabilities::<Self>(display, []))
             .shared_memory(ShmState::new::<Self>(display, vec![]))
             .surfaces(HashMap::new())
             .next_identifier(0)
@@ -68,6 +65,9 @@ impl HeadlessState {
             CompositorRequest::SurfaceSnapshots(reply) => {
                 let _ = reply.send(self.surface_snapshots());
             }
+            CompositorRequest::ToplevelSnapshots(reply) => {
+                let _ = reply.send(self.toplevel_snapshots());
+            }
             CompositorRequest::RenderFrame(reply) => {
                 let _ = reply.send(self.offscreen.render());
             }
@@ -82,19 +82,4 @@ pub(crate) struct HeadlessClient {
 
 impl ClientData for HeadlessClient {}
 impl OutputHandler for HeadlessState {}
-impl XdgShellHandler for HeadlessState {
-    fn xdg_shell_state(&mut self) -> &mut XdgShellState {
-        &mut self.shell
-    }
-    fn new_toplevel(&mut self, _surface: ToplevelSurface) {}
-    fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {}
-    fn grab(&mut self, _surface: PopupSurface, _seat: WlSeat, _serial: Serial) {}
-    fn reposition_request(
-        &mut self,
-        _surface: PopupSurface,
-        _positioner: PositionerState,
-        _token: u32,
-    ) {
-    }
-}
 delegate_dispatch2!(HeadlessState);

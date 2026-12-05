@@ -7,7 +7,7 @@ use openlde_window_management::OutputRecord;
 use smithay::reexports::calloop::channel::Sender;
 
 use crate::compositor_state::CompositorRequest;
-use crate::{CapturedFrame, CompositorError, SurfaceSnapshot};
+use crate::{CapturedFrame, CompositorError, SurfaceSnapshot, ToplevelSnapshot};
 
 #[derive(Builder)]
 #[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
@@ -33,6 +33,10 @@ impl RunningCompositor {
 
     pub fn surface_snapshots(&self) -> Result<Vec<SurfaceSnapshot>, CompositorError> {
         self.request(CompositorRequest::SurfaceSnapshots)
+    }
+
+    pub fn toplevel_snapshots(&self) -> Result<Vec<ToplevelSnapshot>, CompositorError> {
+        self.request(CompositorRequest::ToplevelSnapshots)
     }
 
     pub fn stop(self) -> Result<(), CompositorError> {

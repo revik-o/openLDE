@@ -1,0 +1,2 @@
+changes required:
+1. crates/compositor/src/xdg_shell_handler.rs:86 breaks the brief’s first-buffer mapping requirement. When a client destroys a mapped `xdg_toplevel` and creates a new toplevel on the same `xdg_surface`, the new toplevel reports itself mapped at the old buffer’s size before its first commit. Track the buffer that belongs to the current toplevel lifecycle and cover role recreation in the destroy regression.
