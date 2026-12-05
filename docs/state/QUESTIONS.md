@@ -40,7 +40,8 @@ Notes for the implementer and reviewer:
 
 Recommendation: A for both.
 
-Answer:
+Answer: (Human answer) A for both.
+
 ## Q-0022 (2026-12-05) T-1081: the test's backoffs had to shrink with the stable-run window
 
 For the lead. The test is committed on the assumption A.
