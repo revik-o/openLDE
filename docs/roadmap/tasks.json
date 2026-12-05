@@ -695,7 +695,8 @@
       "acceptance_tests": [
         "crates/compositor/tests/render_windows.rs::window_pixels_appear_at_its_position",
         "crates/compositor/tests/render_windows.rs::upper_window_covers_lower_window",
-        "crates/compositor/tests/render_windows.rs::unchanged_frame_reports_no_damage"
+        "crates/compositor/tests/render_windows.rs::unchanged_frame_reports_no_damage",
+        "crates/compositor/tests/render_windows.rs::default_builder_captures_a_mapped_window"
       ],
       "files": [
         "crates/compositor/src/",
