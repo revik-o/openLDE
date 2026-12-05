@@ -1,4 +1,4 @@
-use crate::{WindowIdentifier, WindowRecord, WindowState};
+use crate::{Rectangle, WindowIdentifier, WindowRecord, WindowState};
 
 #[derive(Default)]
 pub struct WindowList {
@@ -28,14 +28,10 @@ impl WindowList {
     }
 
     pub fn set_state(&mut self, identifier: WindowIdentifier, state: WindowState) -> bool {
-        let Some(record) = self
-            .records
-            .iter_mut()
-            .find(|record| record.identifier == identifier)
-        else {
+        let Some(record) = self.mutable_record(identifier) else {
             return false;
         };
-        record.state = state;
+        record.set_state(state);
         if state == WindowState::Minimized {
             self.focus_next_after(identifier);
         }
@@ -56,12 +52,57 @@ impl WindowList {
         self.focused
     }
 
+    pub fn set_geometry(&mut self, identifier: WindowIdentifier, geometry: Rectangle) -> bool {
+        let Some(record) = self.mutable_record(identifier) else {
+            return false;
+        };
+        if record.state == WindowState::Maximized || record.maximized_geometry.is_some() {
+            record.maximized_geometry = Some(geometry);
+        } else {
+            record.floating_geometry = Some(geometry);
+        }
+        true
+    }
+
+    pub fn maximize(
+        &mut self,
+        identifier: WindowIdentifier,
+        usable_area: Rectangle,
+    ) -> Option<Rectangle> {
+        let record = self.mutable_record(identifier)?;
+        record.set_state(WindowState::Maximized);
+        record.maximized_geometry = Some(usable_area);
+        Some(usable_area)
+    }
+
+    pub fn restore(&mut self, identifier: WindowIdentifier) -> Option<Rectangle> {
+        let record = self.mutable_record(identifier)?;
+        if record.state != WindowState::Maximized && record.maximized_geometry.is_none() {
+            return None;
+        }
+        record.set_state(WindowState::Normal);
+        record.floating_geometry
+    }
+
+    pub fn geometry(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
+        self.records
+            .iter()
+            .find(|record| record.identifier == identifier)
+            .and_then(|record| record.maximized_geometry.or(record.floating_geometry))
+    }
+
     pub fn bottom_to_top(&self) -> impl Iterator<Item = &WindowRecord> {
         self.records.iter()
     }
 
     pub fn topmost(&self) -> Option<&WindowRecord> {
         self.records.last()
+    }
+
+    fn mutable_record(&mut self, identifier: WindowIdentifier) -> Option<&mut WindowRecord> {
+        self.records
+            .iter_mut()
+            .find(|record| record.identifier == identifier)
     }
 
     fn take_record(

@@ -1,6 +1,6 @@
 use bon::Builder;
 
-use crate::{WindowIdentifier, WindowState};
+use crate::{Rectangle, WindowIdentifier, WindowState};
 
 #[derive(Builder, Debug)]
 pub struct WindowRecord {
@@ -11,4 +11,17 @@ pub struct WindowRecord {
     pub application_identifier: String,
     #[builder(default)]
     pub state: WindowState,
+    #[builder(skip)]
+    pub(crate) floating_geometry: Option<Rectangle>,
+    #[builder(skip)]
+    pub(crate) maximized_geometry: Option<Rectangle>,
+}
+
+impl WindowRecord {
+    pub(crate) fn set_state(&mut self, state: WindowState) {
+        self.state = state;
+        if state == WindowState::Normal {
+            self.maximized_geometry = None;
+        }
+    }
 }

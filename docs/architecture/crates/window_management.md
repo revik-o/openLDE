@@ -21,10 +21,17 @@ Pure window management logic: floating windows, focus order, workspaces and the 
 - A new record is `WindowState::Normal` unless the builder sets `state`.
 - Stacking order and state are independent: `topmost` can return a minimized window, so a caller that wants the topmost visible one filters `bottom_to_top` by `state`.
 
+`WindowList` stores a floating rectangle separately from the maximized
+rectangle. Maximizing against another usable area and applying geometry
+updates while maximized preserve the floating rectangle. Restoring or
+setting the state to Normal clears the maximized rectangle. Maximizing
+an unplaced window succeeds and restoring it leaves the geometry unset.
+
 `WindowList::focus` selects a visible window for keyboard input and raises it.
 The list keeps focus on the same identifier when a visible record is replaced.
 Removing or minimizing the focused window selects the topmost visible window,
 if one remains. Applications can still change stacking with `raise`.
+
 ## Floating placement
 
 Placement shrinks the requested size to the usable area and starts at its centre. Occupied top-left corners advance down and right by the cascade step; an out-of-bounds step wraps to the usable area's origin. The search is bounded by the number of existing windows, so a full or repeating cascade terminates with an overlapping position. Negative sizes and cascade steps are treated as zero.
@@ -63,8 +70,12 @@ window_list.rs: impl WindowList: fn add(&mut self, record: WindowRecord)
 window_list.rs: impl WindowList: fn bottom_to_top(&self) -> impl Iterator<Item = &WindowRecord>
 window_list.rs: impl WindowList: fn focus(&mut self, identifier: WindowIdentifier) -> bool
 window_list.rs: impl WindowList: fn focused(&self) -> Option<WindowIdentifier>
+window_list.rs: impl WindowList: fn geometry(&self, identifier: WindowIdentifier) -> Option<Rectangle>
+window_list.rs: impl WindowList: fn maximize(&mut self, identifier: WindowIdentifier, usable_area: Rectangle,) -> Option<Rectangle>
 window_list.rs: impl WindowList: fn raise(&mut self, identifier: WindowIdentifier) -> bool
 window_list.rs: impl WindowList: fn remove(&mut self, identifier: WindowIdentifier) -> Option<WindowRecord>
+window_list.rs: impl WindowList: fn restore(&mut self, identifier: WindowIdentifier) -> Option<Rectangle>
+window_list.rs: impl WindowList: fn set_geometry(&mut self, identifier: WindowIdentifier, geometry: Rectangle) -> bool
 window_list.rs: impl WindowList: fn set_state(&mut self, identifier: WindowIdentifier, state: WindowState) -> bool
 window_list.rs: impl WindowList: fn topmost(&self) -> Option<&WindowRecord>
 window_list.rs: struct WindowList

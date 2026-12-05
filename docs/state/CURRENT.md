@@ -1,7 +1,7 @@
-Task: T-1018 Focus policy: click to focus and raise, focus falls back when a window closes
+Task: T-1028 Maximize and restore geometry in the window model
 Branch: main
 Step: 4 of 4, merged
-Last green commit: b02dfd7
+Last green commit: 6ce5245
 Next action: pick the next task
 Blockers: none
-Updated: 2026-12-05 01:01 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-05 01:03 UTC by lead (claude-opus-5-5)
