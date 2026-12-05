@@ -17,6 +17,7 @@ pub struct RunningServices<Message> {
     sender: Sender<Message>,
     initial_backoff: Duration,
     maximum_backoff: Duration,
+    stable_run: Duration,
     #[builder(skip)]
     restart_counts: Mutex<HashMap<String, Arc<AtomicU32>>>,
 }
@@ -35,6 +36,7 @@ impl<Message> RunningServices<Message> {
             .sender(self.sender.clone())
             .initial_backoff(self.initial_backoff)
             .maximum_backoff(self.maximum_backoff)
+            .stable_run(self.stable_run)
             .restarts(restarts)
             .build();
         if let Some(runtime) = &self.runtime {

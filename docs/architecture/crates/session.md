@@ -27,7 +27,8 @@ channel, which the caller inserts into its event loop (ADR-0003). Sending never 
 start, so a panic in the factory or in its future ends at the `JoinHandle`, is logged through
 `tracing` with the task's name, and the task starts again after a delay. A task that returns
 is not restarted. The delay starts at `initial_backoff`, doubles up to `maximum_backoff` and
-returns to `initial_backoff` after a run of at least 60 seconds. `restart_count` counts a
+returns to `initial_backoff` after a run of at least `stable_run`, an optional builder field
+that defaults to 60 seconds. `restart_count` counts a
 restart when a worker starts the new attempt, before the factory is called: a retry cancelled
 while queued is not counted. It is 0 for an unknown name. Tasks supervised under the same name
 share one count.

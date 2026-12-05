@@ -3,6 +3,27 @@
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
 
+## Q-0022 (2026-12-05) T-1081: the test's backoffs had to shrink with the stable-run window
+
+For the lead. The test is committed on the assumption A.
+
+The brief wants `long_panicking_poll_counts_toward_the_backoff_reset` to take under one second
+with its assertions kept. A 200 ms window alone cannot do that: the test also waits two backoffs
+of `initial_backoff`, which was 1 s, so it would still take over 2 s. The test author therefore
+changed `initial_backoff` from 1 s to 250 ms, `maximum_backoff` from 2 s to 500 ms and the upper
+bound of the retry delay from 1750 ms to `initial_backoff * 7 / 4` (437.5 ms, the same ratio).
+The receive timeouts are now 5 s each. The assertion still tells the initial backoff from the
+doubled one, but the room for scheduling delay falls from 750 ms to 187.5 ms. ADR-0023 names
+only the window and the blocking time.
+
+- A: accept; the lead adds the backoffs to ADR-0023 or the brief.
+- B: keep the 1 s and 2 s backoffs and the 1750 ms bound, and relax "under one second" to about
+  2.5 s; the test author restores those values.
+
+Recommendation: A. If the test turns out to be intermittent on a loaded machine, choose B.
+
+Answer: (lead, nothing needed from the human) B. `scripts/check` runs tests in parallel on a busy machine; 187.5 ms of room invites an intermittent failure. Keep the 1 s and 2 s backoffs and the 1750 ms bound; about 2.5 s still saves almost a minute. ADR-0023 and the brief now say so.
+
 ## Q-0021 (2026-12-05) T-1076: the fix changes more source files than the brief lists
 
 For the lead. The implementation is committed on the assumption A.

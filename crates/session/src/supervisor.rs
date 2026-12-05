@@ -14,8 +14,6 @@ use tokio::task::JoinError;
 use tokio::time::sleep;
 use tracing::error;
 
-const STABLE_RUN: Duration = Duration::from_secs(60);
-
 #[derive(Builder)]
 pub(crate) struct Supervisor<Task, Message> {
     name: String,
@@ -23,6 +21,7 @@ pub(crate) struct Supervisor<Task, Message> {
     sender: Sender<Message>,
     initial_backoff: Duration,
     maximum_backoff: Duration,
+    stable_run: Duration,
     restarts: Arc<AtomicU32>,
 }
 
@@ -93,7 +92,7 @@ impl<Task, Message: Send + 'static> Supervisor<Task, Message> {
     }
 
     fn delay_after(&self, backoff: Duration, run_time: Duration) -> Duration {
-        let delay = if run_time >= STABLE_RUN {
+        let delay = if run_time >= self.stable_run {
             self.initial_backoff
         } else {
             backoff

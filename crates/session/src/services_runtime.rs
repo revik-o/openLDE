@@ -14,6 +14,8 @@ pub struct ServicesRuntime {
     worker_threads: usize,
     initial_backoff: Duration,
     maximum_backoff: Duration,
+    #[builder(default = Duration::from_secs(60))]
+    stable_run: Duration,
 }
 
 impl ServicesRuntime {
@@ -29,6 +31,7 @@ impl ServicesRuntime {
             .sender(sender)
             .initial_backoff(self.initial_backoff)
             .maximum_backoff(self.maximum_backoff)
+            .stable_run(self.stable_run)
             .build();
         Ok((running, receiver))
     }

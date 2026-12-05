@@ -53,6 +53,7 @@ fn long_panicking_poll_counts_toward_the_backoff_reset() {
         .worker_threads(2)
         .initial_backoff(initial_backoff)
         .maximum_backoff(Duration::from_secs(2))
+        .stable_run(Duration::from_millis(200))
         .build()
         .start::<()>()
         .unwrap();
@@ -65,7 +66,7 @@ fn long_panicking_poll_counts_toward_the_backoff_reset() {
             match attempt {
                 0 => panic!("first poll increases the backoff"),
                 1 => {
-                    blocking_sleep(Duration::from_secs(61));
+                    blocking_sleep(Duration::from_millis(210));
                     let _ = timestamp_sender.send(Instant::now());
                     panic!("long poll should reset the backoff");
                 }
@@ -75,7 +76,7 @@ fn long_panicking_poll_counts_toward_the_backoff_reset() {
             }
         }
     });
-    let panicked_at = timestamps.recv_timeout(Duration::from_secs(70)).unwrap();
+    let panicked_at = timestamps.recv_timeout(Duration::from_secs(5)).unwrap();
     let restarted_at = timestamps.recv_timeout(Duration::from_secs(5)).unwrap();
     running.shutdown(Duration::from_secs(1));
     let retry_delay = restarted_at.duration_since(panicked_at);
