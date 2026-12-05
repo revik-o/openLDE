@@ -13,6 +13,8 @@ The shell UI painted into pixel buffers: dock, start menu, popups, splash screen
 
 `PanicBoundary` wraps one widget operation. A successful operation returns `BoundaryOutcome::Completed`; a panic increments the reset count, logs the widget name and panic message, then returns `BoundaryOutcome::Reset`. Callers can use `unwrap_or_reset` to select a fallback view. This boundary contains shell UI work and does not access Smithay or compositor state.
 
+Title bar buttons are right-aligned using the theme height, diameter and centre spacing. Their square bounds are hit targets; remaining points inside the bar are draggable. The title occupies the space before the minimize button, clipped to the window.
+
 ## Boundaries
 
 - May depend on: `openlde_theme`, `openlde_configuration`, `openlde_window_management`, `openlde_application_launch`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
@@ -27,8 +29,15 @@ boundary_outcome.rs: enum BoundaryOutcome<Value> { Completed(Value), Reset }
 boundary_outcome.rs: impl BoundaryOutcome<Value>: fn unwrap_or_reset(self, fallback: Value) -> Value
 lib.rs: use boundary_outcome::BoundaryOutcome
 lib.rs: use panic_boundary::PanicBoundary
+lib.rs: use title_bar_layout::TitleBarLayout
+lib.rs: use title_bar_part::TitleBarPart
 panic_boundary.rs: impl PanicBoundary: fn new(widget_name: &str) -> Self
 panic_boundary.rs: impl PanicBoundary: fn reset_count(&self) -> u32
 panic_boundary.rs: impl PanicBoundary: fn run<Value>(&mut self, operation: impl FnOnce() -> Value + UnwindSafe,) -> BoundaryOutcome<Value>
 panic_boundary.rs: struct PanicBoundary
+title_bar_layout.rs: impl TitleBarLayout: fn button_bounds(&self, part: TitleBarPart) -> Option<(i32, i32, u32, u32)>
+title_bar_layout.rs: impl TitleBarLayout: fn part_at(&self, horizontal: i32, vertical: i32) -> Option<TitleBarPart>
+title_bar_layout.rs: impl TitleBarLayout: fn title_bounds(&self) ->(i32, i32, u32, u32)
+title_bar_layout.rs: struct TitleBarLayout
+title_bar_part.rs: enum TitleBarPart { DragArea, Minimize, Maximize, Close }
 ```

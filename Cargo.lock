@@ -897,10 +897,12 @@ dependencies = [
 name = "openlde_shell_interface"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openlde_application_launch",
  "openlde_configuration",
  "openlde_theme",
  "openlde_window_management",
+ "proptest",
  "tracing",
  "tracing-subscriber",
 ]
