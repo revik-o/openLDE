@@ -2,6 +2,9 @@
 
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
+Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: tasks run in
+parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
+plain numbers on main.
 
 ## Q-0023 (2026-12-05) T-1079: one test already passes, and how the other observes a queue (raised as Q-0022 in parallel with T-1081's)
 
