@@ -39,7 +39,7 @@ same font on every machine, including CI.
 Recommendation: A, or C if you know the font the design was drawn with. Until then T-1025 paints
 the title bar without text and T-1074 waits.
 
-Answer:
+Answer: (Human answer) A.
 
 ## Q-0015 (2026-12-05) Fix the intermittent `panic_is_logged_with_widget_name` failure?
 
