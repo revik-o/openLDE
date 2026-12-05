@@ -439,11 +439,13 @@
       "tier": "small",
       "dependencies": [
         "T-1007",
-        "T-1076"
+        "T-1076",
+        "T-1079"
       ],
       "acceptance_tests": [
         "crates/end_to_end_testing/tests/window_timeouts.rs::open_window_times_out_while_another_queue_is_blocked",
-        "crates/end_to_end_testing/tests/output_queries.rs::session_roundtrip_and_output_query_on_two_threads_both_finish"
+        "crates/end_to_end_testing/tests/output_queries.rs::session_roundtrip_and_output_query_on_two_threads_both_finish",
+        "crates/end_to_end_testing/tests/output_queries.rs::session_dropped_during_a_query_on_another_thread_lets_the_query_finish"
       ],
       "files": [
         "crates/end_to_end_testing/src/",
@@ -1629,6 +1631,30 @@
       "acceptance_tests": [
         "crates/end_to_end_testing/tests/test_client.rs::open_window_maps_against_the_test_compositor",
         "crates/end_to_end_testing/tests/output_queries.rs::dropped_session_with_pending_events_releases_its_queue"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/fake_compositor/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1082",
+      "title": "Test client: events that arrive after teardown never keep a queue alive",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1079"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/test_client.rs::dropped_client_with_a_pending_window_event_releases_the_window_queue",
+        "crates/end_to_end_testing/tests/output_queries.rs::output_update_during_a_query_leaves_no_queue_alive",
+        "crates/end_to_end_testing/tests/output_queries.rs::buffer_release_after_session_teardown_leaves_no_queue_alive"
       ],
       "files": [
         "crates/end_to_end_testing/src/",
