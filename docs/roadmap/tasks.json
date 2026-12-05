@@ -1416,6 +1416,27 @@
       "routing": {}
     },
     {
+      "id": "T-1076",
+      "title": "Test client: registry events stay drainable when a surface session outlives its client",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1038"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/output_queries.rs::session_outliving_its_client_releases_the_registry"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1039",
       "title": "Frame callbacks and presentation-time feedback",
       "milestone": "M1",
