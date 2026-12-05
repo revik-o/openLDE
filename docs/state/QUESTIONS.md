@@ -3,6 +3,24 @@
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
 
+## Q-0016 (2026-12-05): Which font does the shell use for text?
+
+The design exports in `app-refs/` turn every text into paths, so they name no font. Title bars
+(T-1074), the dock labels, the start menu and every popup need one, and snapshot tests need the
+same font on every machine, including CI.
+
+- A: bundle Inter (SIL OFL 1.1) in the repository for the shell and its tests; at run time the
+  shell uses the bundled copy. A `.license` file next to the font covers REUSE, and deny.toml is
+  untouched because it is not a crate.
+- B: use the system's default sans-serif through fontconfig at run time, and bundle a font only
+  for tests. Snapshots then differ from what users see.
+- C: another font you name, bundled as in A.
+
+Recommendation: A, or C if you know the font the design was drawn with. Until then T-1025 paints
+the title bar without text and T-1074 waits.
+
+Answer:
+
 ## Q-0015 (2026-12-05) Fix the intermittent `panic_is_logged_with_widget_name` failure?
 
 `crates/shell_interface/tests/panic_boundary.rs::panic_is_logged_with_widget_name` failed once

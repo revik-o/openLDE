@@ -935,7 +935,7 @@
     },
     {
       "id": "T-1025",
-      "title": "Paint title bars into textures with the title and the buttons",
+      "title": "Paint title bars into textures with the buttons",
       "milestone": "M1",
       "crate": "shell_interface",
       "type": "feature",
@@ -946,7 +946,34 @@
       ],
       "acceptance_tests": [
         "crates/shell_interface/tests/title_bar_snapshot.rs::title_bar_matches_approved_light_image",
-        "crates/shell_interface/tests/title_bar_snapshot.rs::title_bar_matches_approved_dark_image"
+        "crates/shell_interface/tests/title_bar_snapshot.rs::title_bar_matches_approved_dark_image",
+        "crates/shell_interface/tests/title_bar_snapshot.rs::title_bar_pixels_follow_the_tokens"
+      ],
+      "files": [
+        "crates/shell_interface/src/",
+        "crates/shell_interface/Cargo.toml",
+        "docs/architecture/crates/shell_interface.md",
+        "Cargo.toml",
+        "crates/theme/src/title_bar_tokens.rs",
+        "docs/architecture/crates/theme.md"
+      ],
+      "manual_check": "The human compares the two approved title bar PNGs with the app-refs canvases.",
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1074",
+      "title": "Title bar text: the window title in the bar, elided to fit",
+      "milestone": "M1",
+      "crate": "shell_interface",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [
+        "T-1025"
+      ],
+      "acceptance_tests": [
+        "crates/shell_interface/tests/title_bar_text.rs::title_is_drawn_inside_the_title_bounds",
+        "crates/shell_interface/tests/title_bar_text.rs::long_title_is_elided_before_the_buttons"
       ],
       "files": [
         "crates/shell_interface/src/",
