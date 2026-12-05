@@ -323,7 +323,7 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "review",
+      "status": "done",
       "routing": {
         "test_author": {
           "vendor": "openai",
@@ -336,9 +336,9 @@
           "attempts": 2
         },
         "reviewer": {
-          "vendor": "google",
-          "model": "gemini-4-carbon-high",
-          "rounds": 1
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 4
         }
       }
     },

@@ -836,8 +836,10 @@ dependencies = [
 name = "openlde_compositor"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openlde_application_launch",
  "openlde_configuration",
+ "openlde_end_to_end_testing",
  "openlde_input",
  "openlde_shell_interface",
  "openlde_theme",
