@@ -589,12 +589,17 @@
         "T-1010"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/window_list_integration.rs::mapped_toplevel_appears_in_the_window_list_with_its_title"
+        "crates/compositor/tests/window_list_integration.rs::mapped_toplevel_appears_in_the_window_list_with_its_title",
+        "crates/compositor/tests/window_list_integration.rs::mapped_toplevel_gets_the_placement_policy_position",
+        "crates/compositor/tests/window_list_integration.rs::unmapped_toplevel_leaves_the_window_list",
+        "crates/compositor/tests/window_list_integration.rs::title_change_after_mapping_updates_the_record_without_restacking"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/window_management/src/",
+        "docs/architecture/crates/window_management.md"
       ],
       "manual_check": null,
       "status": "todo",
