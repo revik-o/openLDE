@@ -1525,8 +1525,19 @@
         "docs/architecture/crates/session.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "review",
+      "routing": {
+        "test_author": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-1080",
