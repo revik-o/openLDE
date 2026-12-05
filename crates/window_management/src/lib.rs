@@ -1,3 +1,4 @@
+mod dialog_placement;
 mod output_identifier;
 mod output_layout;
 mod output_record;
@@ -10,6 +11,7 @@ mod window_list;
 mod window_record;
 mod window_state;
 
+pub use dialog_placement::DialogPlacement;
 pub use output_identifier::OutputIdentifier;
 pub use output_layout::OutputLayout;
 pub use output_record::OutputRecord;

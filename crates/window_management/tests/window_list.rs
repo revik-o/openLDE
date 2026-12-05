@@ -1,30 +1,10 @@
+mod support;
+
 use openlde_window_management::{WindowIdentifier, WindowList, WindowRecord, WindowState};
 use proptest::collection::vec as sequence;
 use proptest::prelude::*;
 use std::collections::BTreeSet;
-
-fn record(identifier: u64) -> WindowRecord {
-    WindowRecord::builder()
-        .identifier(WindowIdentifier::new(identifier))
-        .title("Terminal")
-        .application_identifier("org.gnome.Console")
-        .build()
-}
-
-fn list_with_windows(numbers: &[u64]) -> WindowList {
-    let mut list = WindowList::default();
-    numbers
-        .iter()
-        .copied()
-        .for_each(|number| list.add(record(number)));
-    list
-}
-
-fn stacked_identifiers(list: &WindowList) -> Vec<WindowIdentifier> {
-    list.bottom_to_top()
-        .map(|window| window.identifier)
-        .collect()
-}
+use support::{list_with_windows, record, stacked_identifiers};
 
 fn expected_identifiers(numbers: &[u64]) -> Vec<WindowIdentifier> {
     numbers.iter().copied().map(WindowIdentifier::new).collect()

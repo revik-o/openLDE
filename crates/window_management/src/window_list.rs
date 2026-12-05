@@ -1,3 +1,7 @@
+use std::collections::BTreeSet;
+use std::iter::{once, successors};
+use std::mem::take;
+
 use crate::{Rectangle, WindowIdentifier, WindowRecord, WindowState};
 
 #[derive(Default)]
@@ -7,11 +11,39 @@ pub struct WindowList {
 }
 
 impl WindowList {
+    pub fn set_parent(&mut self, child: WindowIdentifier, parent: WindowIdentifier) -> bool {
+        let (Some(child_position), Some(parent_position)) =
+            (self.position(child), self.position(parent))
+        else {
+            return false;
+        };
+        if self.is_ancestor(child, parent) {
+            return false;
+        }
+        let Some(record) = self.records.get_mut(child_position) else {
+            return false;
+        };
+        record.parent = Some(parent);
+        if child_position < parent_position {
+            self.move_above_parent(child, parent);
+        }
+        true
+    }
+
+    pub fn parent_of(&self, identifier: WindowIdentifier) -> Option<WindowIdentifier> {
+        self.records.get(self.position(identifier)?)?.parent
+    }
+
     pub fn add(&mut self, record: WindowRecord) {
+        let mut record = record;
         let identifier = record.identifier;
         let minimized = record.state == WindowState::Minimized;
-        self.take_record(|existing| existing.identifier == identifier);
+        let replaced = self.take_record(|existing| existing.identifier == identifier);
+        record.parent = replaced.as_ref().and_then(|previous| previous.parent);
         self.records.push(record);
+        if replaced.is_some() {
+            self.raise_with_descendants(identifier);
+        }
         if minimized {
             self.focus_next_after(identifier);
         }
@@ -19,12 +51,20 @@ impl WindowList {
 
     pub fn remove(&mut self, identifier: WindowIdentifier) -> Option<WindowRecord> {
         let record = self.take_record(|record| record.identifier == identifier)?;
+        self.records
+            .iter_mut()
+            .filter(|remaining| remaining.parent == Some(identifier))
+            .for_each(|child| child.parent = None);
         self.focus_next_after(identifier);
         Some(record)
     }
 
     pub fn raise(&mut self, identifier: WindowIdentifier) -> bool {
-        self.raise_matching(|record| record.identifier == identifier)
+        if self.position(identifier).is_none() {
+            return false;
+        }
+        self.raise_with_descendants(identifier);
+        true
     }
 
     pub fn set_state(&mut self, identifier: WindowIdentifier, state: WindowState) -> bool {
@@ -39,13 +79,16 @@ impl WindowList {
     }
 
     pub fn focus(&mut self, identifier: WindowIdentifier) -> bool {
-        let raised = self.raise_matching(|record| {
-            record.identifier == identifier && record.state != WindowState::Minimized
-        });
-        if raised {
-            self.focused = Some(identifier);
+        let visible = self
+            .position(identifier)
+            .and_then(|index| self.records.get(index))
+            .is_some_and(|record| record.state != WindowState::Minimized);
+        if !visible {
+            return false;
         }
-        raised
+        self.raise_with_descendants(identifier);
+        self.focused = Some(identifier);
+        true
     }
 
     pub fn focused(&self) -> Option<WindowIdentifier> {
@@ -85,10 +128,8 @@ impl WindowList {
     }
 
     pub fn geometry(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
-        self.records
-            .iter()
-            .find(|record| record.identifier == identifier)
-            .and_then(|record| record.maximized_geometry.or(record.floating_geometry))
+        let record = self.records.get(self.position(identifier)?)?;
+        record.maximized_geometry.or(record.floating_geometry)
     }
 
     pub fn bottom_to_top(&self) -> impl Iterator<Item = &WindowRecord> {
@@ -99,10 +140,15 @@ impl WindowList {
         self.records.last()
     }
 
-    fn mutable_record(&mut self, identifier: WindowIdentifier) -> Option<&mut WindowRecord> {
+    fn position(&self, identifier: WindowIdentifier) -> Option<usize> {
         self.records
-            .iter_mut()
-            .find(|record| record.identifier == identifier)
+            .iter()
+            .position(|record| record.identifier == identifier)
+    }
+
+    fn mutable_record(&mut self, identifier: WindowIdentifier) -> Option<&mut WindowRecord> {
+        let index = self.position(identifier)?;
+        self.records.get_mut(index)
     }
 
     fn take_record(
@@ -113,10 +159,53 @@ impl WindowList {
         Some(self.records.remove(position))
     }
 
-    fn raise_matching(&mut self, predicate: impl FnMut(&WindowRecord) -> bool) -> bool {
-        self.take_record(predicate)
-            .map(|record| self.records.push(record))
-            .is_some()
+    fn is_ancestor(&self, candidate: WindowIdentifier, descendant: WindowIdentifier) -> bool {
+        successors(Some(descendant), |current| self.parent_of(*current))
+            .take(self.records.len())
+            .any(|ancestor| ancestor == candidate)
+    }
+
+    fn is_descendant_of(&self, record: &WindowRecord, ancestor: WindowIdentifier) -> bool {
+        let Some(parent) = record.parent else {
+            return false;
+        };
+        self.is_ancestor(ancestor, parent)
+    }
+
+    fn take_subtree(&mut self, root: WindowIdentifier) -> Vec<WindowRecord> {
+        let descendants: BTreeSet<WindowIdentifier> = self
+            .records
+            .iter()
+            .filter(|record| self.is_descendant_of(record, root))
+            .map(|record| record.identifier)
+            .collect();
+        let Some(root_record) = self.take_record(|record| record.identifier == root) else {
+            return Vec::new();
+        };
+        let (descendant_records, remaining): (Vec<_>, Vec<_>) = take(&mut self.records)
+            .into_iter()
+            .partition(|record| descendants.contains(&record.identifier));
+        self.records = remaining;
+        once(root_record).chain(descendant_records).collect()
+    }
+
+    fn move_above_parent(&mut self, child: WindowIdentifier, parent: WindowIdentifier) {
+        let subtree = self.take_subtree(child);
+        let prefix_length = self
+            .records
+            .iter()
+            .rposition(|record| self.is_ancestor(parent, record.identifier))
+            .map_or(self.records.len(), |index| index.saturating_add(1));
+        let mut remaining = take(&mut self.records).into_iter();
+        let mut reordered: Vec<WindowRecord> = remaining.by_ref().take(prefix_length).collect();
+        reordered.extend(subtree);
+        reordered.extend(remaining);
+        self.records = reordered;
+    }
+
+    fn raise_with_descendants(&mut self, identifier: WindowIdentifier) {
+        let subtree = self.take_subtree(identifier);
+        self.records.extend(subtree);
     }
 
     fn focus_next_after(&mut self, identifier: WindowIdentifier) {

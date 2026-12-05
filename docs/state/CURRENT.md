@@ -1,7 +1,7 @@
-Task: T-1023 Snapshot harness: compare rendered images with approved PNGs within a tolerance
+Task: T-1035 Dialogs stay above and centred on their parent window
 Branch: main
 Step: 4 of 4, merged
-Last green commit: ec8588f
+Last green commit: 3823184
 Next action: pick the next task
 Blockers: none
-Updated: 2026-12-05 05:56 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-05 06:03 UTC by lead (claude-opus-5-5)

@@ -15,6 +15,8 @@ pub struct WindowRecord {
     pub(crate) floating_geometry: Option<Rectangle>,
     #[builder(skip)]
     pub(crate) maximized_geometry: Option<Rectangle>,
+    #[builder(skip)]
+    pub(crate) parent: Option<WindowIdentifier>,
 }
 
 impl WindowRecord {
