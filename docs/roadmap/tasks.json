@@ -1488,7 +1488,8 @@
         "docs/architecture/crates/session.md"
       ],
       "manual_check": null,
-      "status": "todo"
+      "status": "todo",
+      "routing": {}
     },
     {
       "id": "T-1039",
