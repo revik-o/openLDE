@@ -6,6 +6,8 @@ const BUTTON_SPACING: u32 = 28;
 const BUTTON_GLYPH_SIZE: u32 = 10;
 const BUTTON_GLYPH_STROKE: f32 = 1.5;
 const CORNER_RADIUS: u32 = 12;
+const TITLE_FONT_SIZE: f32 = 13.0;
+const TITLE_FONT_WEIGHT: u16 = 500;
 
 const LIGHT_BACKGROUND: Colour = Colour::from_rgba([238, 241, 245, 255]);
 const LIGHT_TITLE_TEXT: Colour = Colour::from_rgba([52, 64, 84, 255]);
@@ -71,6 +73,14 @@ impl TitleBarTokens {
 
     pub const fn corner_radius(&self) -> u32 {
         CORNER_RADIUS
+    }
+
+    pub const fn title_font_size(&self) -> f32 {
+        TITLE_FONT_SIZE
+    }
+
+    pub const fn title_font_weight(&self) -> u16 {
+        TITLE_FONT_WEIGHT
     }
 
     const fn choose_colour(self, light: Colour, dark: Colour) -> Colour {

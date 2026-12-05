@@ -1,12 +1,26 @@
+use cosmic_text::{Color, SwashCache};
 use openlde_theme::Colour;
-use tiny_skia::{FillRule, Paint, Path, PathBuilder, Pixmap, Stroke, Transform};
+use tiny_skia::{FillRule, Paint, Path, PathBuilder, Pixmap, Rect, Stroke, Transform};
 
+use crate::shell_fonts::bundled_font_system;
+use crate::title_text::TitleText;
 use crate::{ShellImage, TitleBarLayout, TitleBarPart};
 
 pub struct TitleBarPainter;
 
 impl TitleBarPainter {
+    pub fn paint_with_title(layout: &TitleBarLayout, title: &str) -> ShellImage {
+        Self::paint_over_background(layout, |canvas| paint_title(canvas, layout, title))
+    }
+
     pub fn paint(layout: &TitleBarLayout) -> ShellImage {
+        Self::paint_over_background(layout, |_| {})
+    }
+
+    fn paint_over_background(
+        layout: &TitleBarLayout,
+        paint_content: impl FnOnce(&mut Pixmap),
+    ) -> ShellImage {
         let width = layout.window_width();
         let height = layout.tokens().height();
         let mut pixmap = Pixmap::new(width, height);
@@ -19,6 +33,7 @@ impl TitleBarPainter {
             ]
             .into_iter()
             .for_each(|part| paint_button(canvas, layout, part));
+            paint_content(canvas);
         }
         let rgba = pixmap.map_or_else(Vec::new, |canvas| straight_alpha(&canvas));
         ShellImage::builder()
@@ -133,6 +148,42 @@ fn paint_button(canvas: &mut Pixmap, layout: &TitleBarLayout, part: TitleBarPart
                 None,
             );
         }
+    }
+}
+
+fn paint_title(canvas: &mut Pixmap, layout: &TitleBarLayout, title: &str) {
+    let (left, top, width, _) = layout.title_bounds();
+    let mut text = TitleText::builder()
+        .tokens(layout.tokens())
+        .width(scalar(width))
+        .font_system(bundled_font_system())
+        .build();
+    let Some(mut buffer) = text.fitted(title) else {
+        return;
+    };
+    let mut cache = SwashCache::new();
+    let top = top.saturating_add(text.capital_centring_shift(&mut cache));
+    let colour = layout.tokens().title_text();
+    let base = Color::rgba(colour.red(), colour.green(), colour.blue(), colour.alpha());
+    let columns = 0..i64::from(width);
+    buffer.draw(
+        text.font_system(),
+        &mut cache,
+        base,
+        |column, row, _, _, ink| {
+            if columns.contains(&i64::from(column)) {
+                let channels = [ink.r(), ink.g(), ink.b(), ink.a()];
+                let corner = (left.saturating_add(column), top.saturating_add(row));
+                paint_pixel(canvas, corner, Colour::from_rgba(channels));
+            }
+        },
+    );
+}
+
+fn paint_pixel(canvas: &mut Pixmap, corner: (i32, i32), colour: Colour) {
+    let (column, row) = corner;
+    if let Some(pixel) = Rect::from_xywh(position(column), position(row), 1.0, 1.0) {
+        canvas.fill_rect(pixel, &paint_for(colour), Transform::identity(), None);
     }
 }
 

@@ -1048,8 +1048,24 @@
         "docs/architecture/crates/theme.md"
       ],
       "manual_check": "The human compares the titled title bar snapshot with the app-refs canvases.",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 4
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 6
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1026",

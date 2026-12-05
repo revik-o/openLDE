@@ -3,6 +3,26 @@
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
 
+## Q-0018 (2026-12-05) T-1074: the title is painted 1.5 px above the centre of the bar
+
+The test author rendered "Files" at 480 px, light, from `69d5968` and did not approve it. Font size,
+colour (darkest pixel is exactly `title_text`) and horizontal centring are right. The ink covers
+rows 13 to 23 of the 40 px bar: 13 px free above, 16 px below, so its centre is at 18.5 and not
+20. It visibly sits higher than the button glyphs. The brief says "vertically centred in the bar".
+
+Likely causes, inferred from the font metrics and not confirmed in the cosmic-text or swash source:
+the line box is centred, which puts the baseline at 24.73, but the glyphs land on 24; hinting makes
+the 9.46 px capitals 11 px tall, all of the extra upwards.
+
+- A: the implementer places the baseline so that the capitals are centred within 1 px (rows 15 to
+  24 or 14 to 25, depending on hinting), then the test author renders the PNG again.
+- B: accept line box centring as it is; the test author commits the current rendering.
+
+Recommendation: A. An approved PNG would lock the offset in. The current rendering is in
+`target/tmp/title_bar_snapshot/title_bar_titled_light.actual.png` of the T-1074 worktree.
+
+Answer: (lead, nothing needed from the human) A. The brief asks for the title vertically centred; centre the capitals (cap height) within 1 px, then the test author renders the PNG.
+
 ## Q-0017 (2026-12-05) Who commits the approved title bar PNGs of T-1025?
 
 The T-1025 brief says the implementer renders `crates/shell_interface/tests/snapshots/title_bar_light.png`

@@ -1,8 +1,9 @@
-use std::path::Path;
+mod approved_image;
 
-use openlde_end_to_end_testing::{ComparisonOutcome, ImageBuffer, ImageComparison};
 use openlde_shell_interface::{ShellImage, TitleBarLayout, TitleBarPainter, TitleBarPart};
 use openlde_theme::{Colour, ColourScheme, TitleBarTokens};
+
+use crate::approved_image::assert_matches_approved;
 
 const SNAPSHOT_WIDTH: u32 = 480;
 const WIDTHS: [u32; 3] = [160, 480, 1920];
@@ -27,38 +28,6 @@ fn button_centre(layout: &TitleBarLayout, part: TitleBarPart) -> Option<(u32, u3
         u32::try_from(left).ok()? + width / 2,
         u32::try_from(top).ok()? + height / 2,
     ))
-}
-
-fn assert_matches_approved(scheme: ColourScheme, name: &str) {
-    let approved = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/snapshots")
-        .join(format!("{name}.png"));
-    let output_directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("title_bar_snapshot");
-    assert!(
-        approved.is_file(),
-        "the approved image is missing, create {}; with any PNG at that path this test writes the painted image to {}/{name}.actual.png",
-        approved.display(),
-        output_directory.display()
-    );
-    let tokens = TitleBarTokens::for_scheme(scheme);
-    let layout = TitleBarLayout::builder()
-        .window_width(SNAPSHOT_WIDTH)
-        .tokens(tokens)
-        .build();
-    let painted = TitleBarPainter::paint(&layout);
-    let comparison = ImageComparison::builder()
-        .channel_tolerance(2)
-        .maximum_differing_pixels(0)
-        .output_directory(output_directory)
-        .build();
-    let outcome =
-        ImageBuffer::from_rgba(painted.width(), painted.height(), painted.rgba().to_vec())
-            .and_then(|actual| comparison.compare_with_file(&actual, &approved));
-    assert!(
-        matches!(outcome, Ok(ComparisonOutcome::Match)),
-        "the painted {scheme:?} title bar must match {}: {outcome:?}",
-        approved.display()
-    );
 }
 
 fn assert_size_follows_layout(image: &ShellImage, width: u32, tokens: TitleBarTokens) {
@@ -170,14 +139,22 @@ fn assert_maximize_outline(image: &ShellImage, layout: &TitleBarLayout, tokens: 
     }
 }
 
+fn painted_snapshot(scheme: ColourScheme) -> ShellImage {
+    let layout = TitleBarLayout::builder()
+        .window_width(SNAPSHOT_WIDTH)
+        .tokens(TitleBarTokens::for_scheme(scheme))
+        .build();
+    TitleBarPainter::paint(&layout)
+}
+
 #[test]
 fn title_bar_matches_approved_light_image() {
-    assert_matches_approved(ColourScheme::Light, "title_bar_light");
+    assert_matches_approved(&painted_snapshot(ColourScheme::Light), "title_bar_light");
 }
 
 #[test]
 fn title_bar_matches_approved_dark_image() {
-    assert_matches_approved(ColourScheme::Dark, "title_bar_dark");
+    assert_matches_approved(&painted_snapshot(ColourScheme::Dark), "title_bar_dark");
 }
 
 #[test]
