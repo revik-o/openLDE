@@ -3,6 +3,8 @@ use crate::{Colour, ColourScheme};
 const TITLE_BAR_HEIGHT: u32 = 40;
 const BUTTON_DIAMETER: u32 = 24;
 const BUTTON_SPACING: u32 = 28;
+const BUTTON_GLYPH_SIZE: u32 = 10;
+const BUTTON_GLYPH_STROKE: f32 = 1.5;
 const CORNER_RADIUS: u32 = 12;
 
 const LIGHT_BACKGROUND: Colour = Colour::from_rgba([238, 241, 245, 255]);
@@ -53,6 +55,14 @@ impl TitleBarTokens {
 
     pub const fn button_diameter(&self) -> u32 {
         BUTTON_DIAMETER
+    }
+
+    pub const fn button_glyph_size(&self) -> u32 {
+        BUTTON_GLYPH_SIZE
+    }
+
+    pub const fn button_glyph_stroke(&self) -> f32 {
+        BUTTON_GLYPH_STROKE
     }
 
     pub const fn button_spacing(&self) -> u32 {

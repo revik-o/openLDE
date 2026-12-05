@@ -10,6 +10,14 @@ pub struct TitleBarLayout {
 }
 
 impl TitleBarLayout {
+    pub(crate) fn tokens(&self) -> TitleBarTokens {
+        self.tokens
+    }
+
+    pub(crate) fn window_width(&self) -> u32 {
+        self.window_width
+    }
+
     pub fn part_at(&self, horizontal: i32, vertical: i32) -> Option<TitleBarPart> {
         if horizontal < 0
             || vertical < 0

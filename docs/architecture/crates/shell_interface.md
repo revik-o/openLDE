@@ -15,6 +15,8 @@ The shell UI painted into pixel buffers: dock, start menu, popups, splash screen
 
 Title bar buttons are right-aligned using the theme height, diameter and centre spacing. Their square bounds are hit targets; remaining points inside the bar are draggable. The title occupies the space before the minimize button, clipped to the window.
 
+`TitleBarPainter::paint` takes a `TitleBarLayout` and paints the themed background with rounded top corners and the three button glyphs using tiny-skia. It converts the premultiplied pixels to straight alpha and returns a `ShellImage`: a width, a height and row-major RGBA bytes, four per pixel. The title text is deferred to T-1074.
+
 ## Boundaries
 
 - May depend on: `openlde_theme`, `openlde_configuration`, `openlde_window_management`, `openlde_application_launch`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
@@ -29,15 +31,23 @@ boundary_outcome.rs: enum BoundaryOutcome<Value> { Completed(Value), Reset }
 boundary_outcome.rs: impl BoundaryOutcome<Value>: fn unwrap_or_reset(self, fallback: Value) -> Value
 lib.rs: use boundary_outcome::BoundaryOutcome
 lib.rs: use panic_boundary::PanicBoundary
+lib.rs: use shell_image::ShellImage
 lib.rs: use title_bar_layout::TitleBarLayout
+lib.rs: use title_bar_painter::TitleBarPainter
 lib.rs: use title_bar_part::TitleBarPart
 panic_boundary.rs: impl PanicBoundary: fn new(widget_name: &str) -> Self
 panic_boundary.rs: impl PanicBoundary: fn reset_count(&self) -> u32
 panic_boundary.rs: impl PanicBoundary: fn run<Value>(&mut self, operation: impl FnOnce() -> Value + UnwindSafe,) -> BoundaryOutcome<Value>
 panic_boundary.rs: struct PanicBoundary
+shell_image.rs: impl ShellImage: fn height(&self) -> u32
+shell_image.rs: impl ShellImage: fn rgba(&self) -> &[u8]
+shell_image.rs: impl ShellImage: fn width(&self) -> u32
+shell_image.rs: struct ShellImage
 title_bar_layout.rs: impl TitleBarLayout: fn button_bounds(&self, part: TitleBarPart) -> Option<(i32, i32, u32, u32)>
 title_bar_layout.rs: impl TitleBarLayout: fn part_at(&self, horizontal: i32, vertical: i32) -> Option<TitleBarPart>
 title_bar_layout.rs: impl TitleBarLayout: fn title_bounds(&self) ->(i32, i32, u32, u32)
 title_bar_layout.rs: struct TitleBarLayout
+title_bar_painter.rs: impl TitleBarPainter: fn paint(layout: &TitleBarLayout) -> ShellImage
+title_bar_painter.rs: struct TitleBarPainter
 title_bar_part.rs: enum TitleBarPart { DragArea, Minimize, Maximize, Close }
 ```

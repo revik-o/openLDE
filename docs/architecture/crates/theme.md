@@ -7,7 +7,7 @@ Design tokens taken from the exports in `app-refs/`: colours, spacing, radii and
 - One token set per scheme, chosen at runtime; switching announces the colour scheme to apps through the portal backend.
 - Tokens are data, not code paths: shell code asks for `surface_background`, never for a hex value.
 - `Colour` stores four RGBA byte channels constructed from `[red, green, blue, alpha]` and exposes each channel as a `u8`.
-- `TitleBarTokens::for_scheme` provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `icon/default`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (40 px height, 24 px button diameter, 28 px button spacing, 12 px corner radius, per ADR-0020).
+- `TitleBarTokens::for_scheme` provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `icon/default`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (40 px height, 24 px button diameter, 28 px button spacing, 12 px corner radius, per ADR-0020). The provisional button glyphs use a 10 px square and a 1.5 px stroke.
 
 ## Main types and data flow
 
@@ -36,6 +36,8 @@ lib.rs: use title_bar_tokens::TitleBarTokens
 title_bar_tokens.rs: impl TitleBarTokens: const fn background(&self) -> Colour
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_diameter(&self) -> u32
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_glyph(&self) -> Colour
+title_bar_tokens.rs: impl TitleBarTokens: const fn button_glyph_size(&self) -> u32
+title_bar_tokens.rs: impl TitleBarTokens: const fn button_glyph_stroke(&self) -> f32
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_hover_background(&self) -> Colour
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_spacing(&self) -> u32
 title_bar_tokens.rs: impl TitleBarTokens: const fn close_hover_background(&self) -> Colour

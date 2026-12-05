@@ -3,6 +3,26 @@
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
 
+## Q-0017 (2026-12-05) Who commits the approved title bar PNGs of T-1025?
+
+The T-1025 brief says the implementer renders `crates/shell_interface/tests/snapshots/title_bar_light.png`
+and `title_bar_dark.png` and commits them with the implementation. `.agents/hooks/run_hook` and
+`scripts/guard_role_result` forbid implementers to write anything under `**/tests/**`, so the
+implementer cannot do that.
+
+- A: after the implementer makes `title_bar_pixels_follow_the_tokens` pass, the lead runs the test
+  author again, which renders the two PNGs and commits them before the review.
+- B: the lead renders and commits them itself.
+- C: change the guards so implementers may add new files under `tests/snapshots/` (needs your edit
+  of protected files).
+
+Recommendation: A. It keeps the guards as they are and the reviewer still opens both images. To
+render: put any PNG at each approved path, run
+`scripts/test title_bar_matches -- --include-ignored`, then copy
+`target/tmp/title_bar_snapshot/<name>.actual.png` over it.
+
+Answer: (lead, nothing needed from the human) The test author's recommendation: the implementer makes the pixel test pass, then the test author renders and commits the two approved PNGs, then the review. The brief says so.
+
 ## Q-0016 (2026-12-05): Which font does the shell use for text?
 
 The design exports in `app-refs/` turn every text into paths, so they name no font. Title bars

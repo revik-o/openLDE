@@ -13,9 +13,11 @@ openlde_theme.workspace = true
 openlde_configuration.workspace = true
 openlde_window_management.workspace = true
 openlde_application_launch.workspace = true
+tiny-skia.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+openlde_end_to_end_testing.workspace = true
 proptest.workspace = true
 tracing-subscriber.workspace = true
 
