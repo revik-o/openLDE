@@ -421,6 +421,27 @@
       }
     },
     {
+      "id": "T-1075",
+      "title": "Test client: open_window stays bounded when another thread blocks the same connection",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1007"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/window_timeouts.rs::open_window_times_out_while_another_queue_is_blocked"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1008",
       "title": "xdg-shell toplevels: configure, map on the first buffer, unmap on destroy",
       "milestone": "M1",
