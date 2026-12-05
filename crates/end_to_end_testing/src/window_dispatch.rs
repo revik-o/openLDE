@@ -1,15 +1,10 @@
 use std::io::{Error as InputOutputError, ErrorKind};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use bon::Builder;
-use wayland_client::protocol::wl_buffer::WlBuffer;
-use wayland_client::protocol::wl_callback::{Event as CallbackEvent, WlCallback};
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_shm::WlShm;
-use wayland_client::protocol::wl_shm_pool::WlShmPool;
-use wayland_client::protocol::wl_surface::WlSurface;
-use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop};
+use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEvent, XdgSurface};
 use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent, XdgToplevel};
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
@@ -58,19 +53,6 @@ impl WindowDispatch {
         self.shared_memory
             .as_ref()
             .ok_or_else(|| missing_global("wl_shm"))
-    }
-}
-
-impl Dispatch<WlCallback, Arc<AtomicBool>> for WindowDispatch {
-    fn event(
-        _state: &mut Self,
-        _callback: &WlCallback,
-        _event: CallbackEvent,
-        finished: &Arc<AtomicBool>,
-        _connection: &Connection,
-        _queue: &QueueHandle<Self>,
-    ) {
-        finished.store(true, Ordering::Relaxed);
     }
 }
 
@@ -129,12 +111,6 @@ impl Dispatch<XdgToplevel, Configuration> for WindowDispatch {
         }
     }
 }
-
-delegate_noop!(WindowDispatch: ignore WlCompositor);
-delegate_noop!(WindowDispatch: ignore WlShm);
-delegate_noop!(WindowDispatch: ignore WlShmPool);
-delegate_noop!(WindowDispatch: ignore WlBuffer);
-delegate_noop!(WindowDispatch: ignore WlSurface);
 
 fn missing_global(interface: &str) -> TestClientError {
     TestClientError::InputOutput(InputOutputError::new(

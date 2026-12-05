@@ -1,0 +1,5 @@
+changes required:
+
+1. crates/end_to_end_testing/tests/fake_compositor/surface_data.rs:80 breaks the reviewer’s compositor safety rule. When a client requests `wl_surface.frame` to pace redraws, the fixture drops the request without initializing its callback, and the Wayland server panics. Initialize the callback or reject the request with a client protocol error.
+2. crates/end_to_end_testing/tests/fake_compositor/shell.rs:28 breaks the reviewer’s compositor safety rule. When a client creates an `xdg_positioner` to open a menu, the fixture leaves the new object uninitialized, and the Wayland server panics. Handle or reject the positioner and popup constructors without panicking.
+3. crates/end_to_end_testing/tests/fake_compositor/mod.rs:52 breaks the reviewer’s compositor safety rule. When a client repeatedly commits shared-memory redraws while the test leaves captures unread, the unbounded channel retains a full pixel copy of every commit and can exhaust the fixture’s memory. Bound the capture backlog without blocking the server thread.

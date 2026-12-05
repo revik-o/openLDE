@@ -3,6 +3,41 @@
 Answer inline under each question; the lead reads the answers at the next session start.
 Newest questions first. Each question names the options and the agent's recommendation.
 
+## Q-0023 (2026-12-05) T-1079: one test already passes, and how the other observes a queue (raised as Q-0022 in parallel with T-1081's)
+
+For the lead. The tests are committed on the assumption A for both points.
+
+1. `open_window_maps_against_the_test_compositor` passes against the current client now that the
+   fake compositor offers `xdg_wm_base` and answers `wl_shm`. It is missing coverage, not a bug,
+   so ADR-0019's "shows that it fails" cannot be met without inventing a requirement. Temporary
+   mutations of the client (wrong colour, halved width) each made it fail on the matching
+   assertion.
+   - A: accept it as a coverage test.
+   - B: name the behaviour `open_window` lacks, and the test author adds an assertion for it.
+2. A leaked object queue cannot be seen through the public interface. The brief allows no
+   interface change, so `dropped_session_with_pending_events_releases_its_queue` requires
+   `TestClient::registry_states` to also return, for each surface session, at least one weak
+   reference to state that a pending event of that session's queue keeps alive (for example the
+   object data of its `wl_shm`). The test cannot tell what a reference points to, so the
+   reviewer must check that.
+   - A: widen what the existing test hook reports.
+   - B: add a separate hook for queues; the brief then allows the interface change and the test
+     changes with it.
+
+Notes for the implementer and reviewer:
+
+- The test drops one session whose events are already queued and one whose events arrive only
+  after the drop, so draining the queue without first reading those events is not enough.
+- With a throwaway hook and no fix, the final assertion reported 2 live queues, and the existing
+  `registries_from_global_interfaces_and_sessions_are_released_after_hotplug` failed too. With
+  the same hook and no `wl_shm.format` events the new test passed.
+- No acceptance test covers the window queue half of the goal.
+- `tests/fake_compositor/mod.rs` has `#![expect(dead_code, reason = "...")]`, because each test
+  binary uses only part of it; it needs the reviewer's approval.
+
+Recommendation: A for both.
+
+Answer:
 ## Q-0022 (2026-12-05) T-1081: the test's backoffs had to shrink with the stable-run window
 
 For the lead. The test is committed on the assumption A.

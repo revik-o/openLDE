@@ -7,12 +7,21 @@ use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
 use wayland_client::protocol::wl_subsurface::WlSubsurface;
 use wayland_client::protocol::wl_surface::WlSurface;
 
+use crate::window_dispatch::WindowDispatch;
+
 pub(crate) struct ClientEvents;
 
-delegate_noop!(ClientEvents: ignore WlBuffer);
-delegate_noop!(ClientEvents: ignore WlCompositor);
-delegate_noop!(ClientEvents: ignore WlShm);
-delegate_noop!(ClientEvents: ignore WlShmPool);
+macro_rules! ignore_buffer_and_surface_events {
+    ($state:ty) => {
+        delegate_noop!($state: ignore WlBuffer);
+        delegate_noop!($state: ignore WlCompositor);
+        delegate_noop!($state: ignore WlShm);
+        delegate_noop!($state: ignore WlShmPool);
+        delegate_noop!($state: ignore WlSurface);
+    };
+}
+
+ignore_buffer_and_surface_events!(ClientEvents);
+ignore_buffer_and_surface_events!(WindowDispatch);
 delegate_noop!(ClientEvents: ignore WlSubcompositor);
 delegate_noop!(ClientEvents: ignore WlSubsurface);
-delegate_noop!(ClientEvents: ignore WlSurface);

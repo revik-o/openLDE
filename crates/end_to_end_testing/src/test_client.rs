@@ -24,6 +24,7 @@ pub struct TestClient {
     connection: Connection,
     registry_watch: Mutex<Option<RegistryWatch>>,
     window_queue: Option<WindowQueue>,
+    session_queue_states: Mutex<Vec<Weak<dyn Any + Send + Sync>>>,
 }
 
 impl TestClient {
@@ -33,6 +34,7 @@ impl TestClient {
         Ok(Self::builder()
             .connection(connection)
             .registry_watch(Mutex::new(None))
+            .session_queue_states(Mutex::default())
             .build())
     }
 
@@ -41,11 +43,21 @@ impl TestClient {
     }
 
     pub fn surface_session(&self) -> Result<SurfaceSession, TestClientError> {
-        self.with_registry(SurfaceSession::bind)
+        let session = self.with_registry(SurfaceSession::bind)?;
+        with_lock(&self.session_queue_states, |states| {
+            states.extend(session.queue_state());
+        });
+        Ok(session)
     }
 
     pub fn registry_states(&self) -> Vec<Weak<dyn Any + Send + Sync>> {
-        self.with_registry_slot(|slot| slot.iter().map(RegistryWatch::weak_state).collect())
+        let mut states: Vec<_> = with_lock(&self.registry_watch, |slot| {
+            slot.iter().map(RegistryWatch::weak_state).collect()
+        });
+        with_lock(&self.session_queue_states, |queue_states| {
+            states.extend_from_slice(queue_states);
+        });
+        states
     }
 
     pub fn global_interfaces(&self) -> Result<Vec<String>, TestClientError> {
@@ -75,7 +87,7 @@ impl TestClient {
         &self,
         query: impl FnOnce(&Connection, &RegistryWatch) -> Result<Answer, TestClientError>,
     ) -> Result<Answer, TestClientError> {
-        self.with_registry_slot(|slot| {
+        with_lock(&self.registry_watch, |slot| {
             let watch = match slot {
                 Some(watch) => watch,
                 empty => empty.insert(RegistryWatch::new(&self.connection)?),
@@ -83,15 +95,12 @@ impl TestClient {
             query(&self.connection, watch)
         })
     }
+}
 
-    fn with_registry_slot<Answer>(
-        &self,
-        access: impl FnOnce(&mut Option<RegistryWatch>) -> Answer,
-    ) -> Answer {
-        let mut slot = self
-            .registry_watch
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        access(&mut slot)
-    }
+fn with_lock<Value, Answer>(
+    mutex: &Mutex<Value>,
+    access: impl FnOnce(&mut Value) -> Answer,
+) -> Answer {
+    let mut value = mutex.lock().unwrap_or_else(PoisonError::into_inner);
+    access(&mut value)
 }

@@ -1,12 +1,15 @@
+use std::any::Any;
 use std::os::fd::AsFd;
+use std::sync::{Arc, Weak};
 
 use bon::Builder;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_shm::{Format, WlShm};
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
-use wayland_client::{Connection, EventQueue};
+use wayland_client::{Connection, Proxy};
 
 use crate::client_events::ClientEvents;
+use crate::object_queue::ObjectQueue;
 use crate::registry_watch::RegistryWatch;
 use crate::shared_memory_buffer::SharedMemoryBuffer;
 use crate::test_client_error::TestClientError;
@@ -16,7 +19,7 @@ use crate::test_surface::TestSurface;
 #[derive(Builder)]
 #[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
 pub struct SurfaceSession {
-    queue: EventQueue<ClientEvents>,
+    queue: ObjectQueue<ClientEvents>,
     compositor: WlCompositor,
     subcompositor: WlSubcompositor,
     shared_memory: WlShm,
@@ -28,7 +31,7 @@ impl SurfaceSession {
         registry_watch: &RegistryWatch,
     ) -> Result<Self, TestClientError> {
         registry_watch.refresh(connection)?;
-        let queue = connection.new_event_queue::<ClientEvents>();
+        let queue = ObjectQueue::new(connection, ClientEvents);
         let handle = queue.handle();
         let compositor = registry_watch
             .bind(&handle, 1..=6)
@@ -84,9 +87,12 @@ impl SurfaceSession {
     }
 
     pub fn roundtrip(&mut self) -> Result<(), TestClientError> {
-        self.queue
-            .roundtrip(&mut ClientEvents)
-            .map_err(TestClientError::Dispatch)?;
-        Ok(())
+        self.queue.roundtrip()
+    }
+
+    pub(crate) fn queue_state(&self) -> Option<Weak<dyn Any + Send + Sync>> {
+        let object_data = Arc::clone(self.shared_memory.object_data()?);
+        let state: Arc<dyn Any + Send + Sync> = object_data;
+        Some(Arc::downgrade(&state))
     }
 }

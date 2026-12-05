@@ -64,3 +64,34 @@ fn registries_from_global_interfaces_and_sessions_are_released_after_hotplug() {
         "no registry state may survive the client"
     );
 }
+
+#[test]
+fn dropped_session_with_pending_events_releases_its_queue() {
+    let compositor = FakeCompositor::start("t1079-pending").expect("start compositor");
+    let client = TestClient::connect(compositor.socket_path()).expect("connect client");
+    client.global_interfaces().expect("list Wayland globals");
+    let states_without_sessions = client.registry_states().len();
+    let session_with_read_events = client.surface_session().expect("bind first session");
+    client
+        .global_interfaces()
+        .expect("read the first session's events into its queue");
+    let session_with_unread_events = client.surface_session().expect("bind second session");
+    let states = client.registry_states();
+    assert!(
+        states.len() >= states_without_sessions + 2,
+        "the test hook must also observe the state held by the object queue of each session"
+    );
+
+    drop(session_with_read_events);
+    drop(session_with_unread_events);
+    client
+        .global_interfaces()
+        .expect("read the events that arrive after the sessions were dropped");
+    drop(client);
+
+    assert_eq!(
+        alive_count(&states),
+        0,
+        "no queue of a dropped session may stay alive after the client disconnects"
+    );
+}

@@ -46,11 +46,22 @@ after outputs were added or removed. A caller learns of current globals with a r
 own before it reads the list: `global_interfaces` and `surface_session` use a connection
 roundtrip, `outputs` its query queue and `open_window` a sync callback bounded by its deadline.
 
+The event queues of a `SurfaceSession` and of the client's window objects are held by the
+internal `ObjectQueue`. A queued event keeps the data of its object alive, and that data holds the
+queue's handle, so a queue dropped with queued events would keep itself and the data alive for
+ever. Dropping an `ObjectQueue` therefore sends a sync request, reads and dispatches events until
+the reply arrives, for at most two seconds, and then dispatches whatever is still queued, also
+when the connection has failed. Dropping a session, or a client that has opened a window, can
+block that long, and an `open_window` that fails while binding its globals can take that long on
+top of its deadline. The sync reply sets a `SynchronizeFlag`, the callback's own object data, as
+soon as it is read. Events that the compositor sends after the drop for objects that still exist,
+for example a late `wl_buffer.release`, are not covered by this.
+
 The roundtrips of `outputs`, `global_interfaces` and `surface_session` run one at a time: each
 holds the client's registry lock until it ends. A thread that waits in a roundtrip while another
 thread reads its sync reply from the shared connection can otherwise sleep on an idle socket for
-ever. The lock does not cover `SurfaceSession::roundtrip`, so a test must not run it while another
-thread uses the same connection.
+ever. The lock does not cover `SurfaceSession::roundtrip` or the drop of an `ObjectQueue`, so a
+test must not run the one or cause the other while another thread uses the same connection.
 
 `TestClient::outputs` binds every `wl_output` at version 4 together with its xdg-output object
 (manager version 3), performs a second roundtrip, then destroys the xdg-output objects and their
@@ -60,12 +71,16 @@ size. A value the compositor did not send stays empty or zero. The client bindin
 xdg-output come from `wayland-protocols`.
 
 `TestClient::registry_states` is a test hook. It returns a weak reference to the state of the
-client's registry, or an empty list before the registry exists, so a test can check after
-dropping the client that it is no longer alive.
+client's registry and, for each surface session the client has created, one to the object data of
+the session's `wl_shm`, which a queued `wl_shm.format` event of that session keeps alive. The
+list is empty before the registry exists. A test can check after dropping the sessions and the
+client that none of it is still alive. Window queues are not reported.
 
-`tests/output_queries.rs` runs against its own small `wayland-server` compositor in
-`tests/fake_compositor/`, which can add a second `wl_output`, because this crate may not
-depend on `openlde_compositor`.
+`tests/output_queries.rs` and `tests/test_client.rs` run against their own small
+`wayland-server` compositor in `tests/fake_compositor/`, because this crate may not depend on
+`openlde_compositor`. It can add a second `wl_output`, announces the ARGB8888 and XRGB8888
+formats when `wl_shm` is bound, configures an `xdg_toplevel` on its first commit without a
+buffer and records the size, format and pixels of each committed buffer.
 
 ## Main types and data flow
 
