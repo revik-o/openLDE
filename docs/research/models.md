@@ -39,3 +39,11 @@ generation" and offers GPT-6.2 Sol as its current Sol model, so the big OpenAI t
 ## Recommendation
 Use the table above in `.agents/roles.toml` (done), recorded in
 [ADR-0010](../decisions/ADR-0010-model-roster.md); revisit when routing data from M1 exists.
+
+## 2026-12-05: Gemini 4 Hydrogen writes the Google side's code
+
+The human reports that Gemini 4 Hydrogen (through `agy`) writes good code and asked to use it
+for code generation. The Google candidate of every implementer tier is now Hydrogen:
+`gemini-4-hydrogen-high` for `implementer` and `implementer_small`, `gemini-4-hydrogen-xhigh`
+for `implementer_big`. Reviews, research and the lead keep Carbon and Neon. Not yet measured
+here: Gemini's quota is exhausted until about 2026-12-10.

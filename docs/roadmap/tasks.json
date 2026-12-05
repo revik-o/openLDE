@@ -3046,7 +3046,7 @@
     },
     {
       "id": "T-2023",
-      "title": "Maximized windows leave room for the dock",
+      "title": "Maximized windows fill the output; the auto-hidden dock reserves no space (ADR-0022)",
       "milestone": "M2",
       "crate": "window_management",
       "type": "feature",
@@ -3056,7 +3056,7 @@
         "T-1028"
       ],
       "acceptance_tests": [
-        "crates/window_management/tests/usable_area.rs::usable_area_excludes_dock_height"
+        "crates/window_management/tests/usable_area.rs::hidden_dock_reserves_no_space"
       ],
       "files": [
         "crates/window_management/src/",
@@ -3357,7 +3357,7 @@
     },
     {
       "id": "T-2036",
-      "title": "Exclusive zones of layer surfaces combine with the dock",
+      "title": "Exclusive zones of layer surfaces reduce the usable area; the dock overlays (ADR-0022)",
       "milestone": "M2",
       "crate": "window_management",
       "type": "feature",
@@ -3367,7 +3367,7 @@
         "T-2023"
       ],
       "acceptance_tests": [
-        "crates/window_management/tests/usable_area.rs::top_bar_and_dock_both_reduce_usable_area"
+        "crates/window_management/tests/usable_area.rs::only_layer_surface_exclusive_zones_reduce_usable_area"
       ],
       "files": [
         "crates/window_management/src/",
@@ -3518,6 +3518,58 @@
       "routing": {}
     },
     {
+      "id": "T-2049",
+      "title": "Dock visibility: hidden by default, revealed at the bottom edge, slid in and out (ADR-0022)",
+      "milestone": "M2",
+      "crate": "shell_interface",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [
+        "T-2018",
+        "T-2034"
+      ],
+      "acceptance_tests": [
+        "crates/shell_interface/tests/dock_visibility.rs::pointer_resting_at_the_bottom_edge_reveals_the_dock",
+        "crates/shell_interface/tests/dock_visibility.rs::pointer_passing_the_edge_does_not_reveal_the_dock",
+        "crates/shell_interface/tests/dock_visibility.rs::dock_hides_after_the_pointer_leaves",
+        "crates/shell_interface/tests/dock_visibility.rs::open_popup_or_start_menu_keeps_the_dock_revealed",
+        "crates/shell_interface/tests/dock_visibility.rs::slide_offset_follows_the_easing_tokens",
+        "crates/shell_interface/tests/dock_visibility.rs::fullscreen_window_suppresses_reveal"
+      ],
+      "files": [
+        "crates/shell_interface/src/",
+        "crates/theme/src/",
+        "docs/architecture/crates/shell_interface.md",
+        "docs/architecture/crates/theme.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-2050",
+      "title": "The compositor feeds the dock visibility and draws the dock at its slide offset (ADR-0022)",
+      "milestone": "M2",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-2049",
+        "T-2023"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/dock_reveal.rs::pointer_at_the_bottom_edge_draws_the_dock_after_the_slide",
+        "crates/compositor/tests/dock_reveal.rs::maximized_window_keeps_its_height_when_the_dock_reveals"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "Move the pointer to the bottom edge: the dock slides up smoothly; move away: it slides down after half a second.",
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-2043",
       "title": "M2 architecture review against the decision records",
       "milestone": "M2",
@@ -3534,7 +3586,8 @@
         "T-2037",
         "T-2039",
         "T-2040",
-        "T-2042"
+        "T-2042",
+        "T-2050"
       ],
       "acceptance_tests": [
         "docs/roadmap/reviews/M2-architecture.md marks each decision record kept, superseded by a new record, or violated with a new task"
