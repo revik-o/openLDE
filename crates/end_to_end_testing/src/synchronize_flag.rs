@@ -12,7 +12,7 @@ pub(crate) struct SynchronizeFlag {
 
 impl SynchronizeFlag {
     pub(crate) fn is_done(&self) -> bool {
-        self.done.load(Ordering::Relaxed)
+        self.done.load(Ordering::Acquire)
     }
 }
 
@@ -22,7 +22,7 @@ impl ObjectData for SynchronizeFlag {
         _backend: &Backend,
         _message: Message<ObjectId, OwnedFd>,
     ) -> Option<Arc<dyn ObjectData>> {
-        self.done.store(true, Ordering::Relaxed);
+        self.done.store(true, Ordering::Release);
         None
     }
 

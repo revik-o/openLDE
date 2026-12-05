@@ -10,6 +10,7 @@ use wayland_client::protocol::wl_display::Request as DisplayRequest;
 use wayland_client::protocol::wl_registry::{Event, WlRegistry};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
 
+use crate::connection_wait::{ClientConnection, synchronize};
 use crate::test_client_error::TestClientError;
 
 #[derive(Debug, Default)]
@@ -62,19 +63,21 @@ pub(crate) struct RegistryWatch {
 }
 
 impl RegistryWatch {
-    pub(crate) fn new(connection: &Connection) -> Result<Self, TestClientError> {
+    pub(crate) fn new(connection: &ClientConnection) -> Result<Self, TestClientError> {
         let state = Arc::new(RegistryState::default());
         let registry = connection
+            .transport()
             .display()
             .send_constructor(DisplayRequest::GetRegistry {}, state.clone())
             .map_err(|error| TestClientError::Registry(GlobalError::InvalidId(error)))?;
         Ok(Self { registry, state })
     }
 
-    pub(crate) fn refresh(&self, connection: &Connection) -> Result<Vec<Global>, TestClientError> {
-        connection
-            .roundtrip()
-            .map_err(|error| TestClientError::Registry(GlobalError::Backend(error)))?;
+    pub(crate) fn refresh(
+        &self,
+        connection: &ClientConnection,
+    ) -> Result<Vec<Global>, TestClientError> {
+        synchronize(connection, None).map_err(TestClientError::for_registry_refresh)?;
         Ok(self.globals())
     }
 

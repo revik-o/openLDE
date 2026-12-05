@@ -1,0 +1,2 @@
+changes required:
+1. crates/end_to_end_testing/src/connection_wait.rs:103 breaks the brief’s public-interface requirement. When the compositor disconnects during the initial sync, `open_window` returns `TestClientError::Dispatch` where it previously returned `InputOutput`. The same disconnect during registry refresh changes `global_interfaces` and `surface_session` from `Registry` to `Dispatch`. Preserve the error variants at the public entry points.

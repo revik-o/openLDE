@@ -3,12 +3,13 @@ use std::os::fd::AsFd;
 use std::sync::{Arc, Weak};
 
 use bon::Builder;
+use wayland_client::Proxy;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_shm::{Format, WlShm};
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
-use wayland_client::{Connection, Proxy};
 
 use crate::client_events::ClientEvents;
+use crate::connection_wait::ClientConnection;
 use crate::object_queue::ObjectQueue;
 use crate::registry_watch::RegistryWatch;
 use crate::shared_memory_buffer::SharedMemoryBuffer;
@@ -27,7 +28,7 @@ pub struct SurfaceSession {
 
 impl SurfaceSession {
     pub(crate) fn bind(
-        connection: &Connection,
+        connection: &ClientConnection,
         registry_watch: &RegistryWatch,
     ) -> Result<Self, TestClientError> {
         registry_watch.refresh(connection)?;

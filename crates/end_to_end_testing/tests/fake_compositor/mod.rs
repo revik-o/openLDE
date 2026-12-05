@@ -69,10 +69,15 @@ impl Dispatch<ZxdgOutputManagerV1, ()> for ServerState {
     }
 }
 
+pub(crate) enum Instruction {
+    ConnectSecondOutput(SyncSender<()>),
+    StopAnswering(SyncSender<()>),
+}
+
 #[derive(Builder)]
 pub struct FakeCompositor {
     socket_path: PathBuf,
-    hotplugs: Sender<SyncSender<()>>,
+    instructions: Sender<Instruction>,
     commits: Receiver<CommittedBuffer>,
 }
 
@@ -86,7 +91,7 @@ impl FakeCompositor {
         listener.set_nonblocking(true)?;
         let display = Display::<ServerState>::new().map_err(InputOutputError::other)?;
         create_globals(&display.handle());
-        let (hotplugs, requests) = channel();
+        let (instructions, requests) = channel();
         let (committed, commits) = channel();
         let state = ServerState {
             listener,
@@ -95,7 +100,7 @@ impl FakeCompositor {
         spawn(move || serve(display, state, &requests));
         Ok(Self::builder()
             .socket_path(socket_path)
-            .hotplugs(hotplugs)
+            .instructions(instructions)
             .commits(commits)
             .build())
     }
@@ -111,8 +116,21 @@ impl FakeCompositor {
     }
 
     pub fn connect_second_output(&self) -> Result<(), InputOutputError> {
+        self.perform(Instruction::ConnectSecondOutput)
+    }
+
+    pub fn stop_answering(&self) -> Result<(), InputOutputError> {
+        self.perform(Instruction::StopAnswering)
+    }
+
+    fn perform(
+        &self,
+        instruction: impl FnOnce(SyncSender<()>) -> Instruction,
+    ) -> Result<(), InputOutputError> {
         let (done, reply) = sync_channel(1);
-        self.hotplugs.send(done).map_err(InputOutputError::other)?;
+        self.instructions
+            .send(instruction(done))
+            .map_err(InputOutputError::other)?;
         reply
             .recv_timeout(REPLY_TIMEOUT)
             .map_err(InputOutputError::other)
@@ -131,22 +149,33 @@ fn create_globals(handle: &DisplayHandle) {
 fn serve(
     mut display: Display<ServerState>,
     mut state: ServerState,
-    requests: &Receiver<SyncSender<()>>,
+    requests: &Receiver<Instruction>,
 ) {
     loop {
-        let hotplug = requests.recv_timeout(POLL_INTERVAL);
-        if matches!(hotplug, Err(RecvTimeoutError::Disconnected)) {
+        let instruction = requests.recv_timeout(POLL_INTERVAL);
+        if matches!(instruction, Err(RecvTimeoutError::Disconnected)) {
             return;
         }
         accept_and_dispatch(&mut display, &mut state);
-        if let Ok(done) = hotplug {
-            display
-                .handle()
-                .create_global::<ServerState, WlOutput, _>(4, Ignored);
-            let _flushed = display.flush_clients();
-            let _delivered = done.send(());
+        match instruction {
+            Ok(Instruction::ConnectSecondOutput(done)) => add_output(&mut display, &done),
+            Ok(Instruction::StopAnswering(done)) => return stay_silent(requests, &done),
+            Err(_) => {}
         }
     }
+}
+
+fn add_output(display: &mut Display<ServerState>, done: &SyncSender<()>) {
+    display
+        .handle()
+        .create_global::<ServerState, WlOutput, _>(4, Ignored);
+    let _flushed = display.flush_clients();
+    let _delivered = done.send(());
+}
+
+fn stay_silent(requests: &Receiver<Instruction>, done: &SyncSender<()>) {
+    let _delivered = done.send(());
+    requests.iter().for_each(drop);
 }
 
 fn accept_and_dispatch(display: &mut Display<ServerState>, state: &mut ServerState) {

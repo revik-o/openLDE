@@ -42,9 +42,9 @@ reuse it. The internal `RegistryWatch` implements the registry's object data its
 `global` and `global_remove` event updates a list of globals as soon as it is read from the
 socket. The registry belongs to no event queue, so its state refers neither to a queue nor to the
 connection, and it is released with the connection when the last client or session goes, also
-after outputs were added or removed. A caller learns of current globals with a roundtrip of its
-own before it reads the list: `global_interfaces` and `surface_session` use a connection
-roundtrip, `outputs` its query queue and `open_window` a sync callback bounded by its deadline.
+after outputs were added or removed. A caller learns of current globals with a sync request of its
+own before it reads the list: `global_interfaces` and `surface_session` wait for it on the
+connection, `outputs` through its query queue and `open_window` bounded by its deadline.
 
 The event queues of a `SurfaceSession` and of the client's window objects are held by the
 internal `ObjectQueue`. A queued event keeps the data of its object alive, and that data holds the
@@ -53,15 +53,31 @@ ever. Dropping an `ObjectQueue` therefore sends a sync request, reads and dispat
 the reply arrives, for at most two seconds, and then dispatches whatever is still queued, also
 when the connection has failed. Dropping a session, or a client that has opened a window, can
 block that long, and an `open_window` that fails while binding its globals can take that long on
-top of its deadline. The sync reply sets a `SynchronizeFlag`, the callback's own object data, as
+top of its deadline. Its first sync request is waited for before the window queue exists, so a
+compositor that does not answer it makes `open_window` return `TimedOut` at its deadline. The sync reply sets a `SynchronizeFlag`, the callback's own object data, as
 soon as it is read. Events that the compositor sends after the drop for objects that still exist,
 for example a late `wl_buffer.release`, are not covered by this.
 
-The roundtrips of `outputs`, `global_interfaces` and `surface_session` run one at a time: each
-holds the client's registry lock until it ends. A thread that waits in a roundtrip while another
-thread reads its sync reply from the shared connection can otherwise sleep on an idle socket for
-ever. The lock does not cover `SurfaceSession::roundtrip` or the drop of an `ObjectQueue`, so a
-test must not run the one or cause the other while another thread uses the same connection.
+Several threads can use one connection, for example a `SurfaceSession` on one thread and its
+`TestClient` on another. The crate therefore never calls the blocking roundtrip or dispatch
+functions of `wayland-client`: they keep a read guard while they sleep, which blocks every other
+reader, and they can sleep on an idle socket for ever after another thread has read their sync
+reply. Every roundtrip, including `SurfaceSession::roundtrip` and the one in the drop of an
+`ObjectQueue`, instead goes through the internal `connection_wait` functions. They take a read
+guard only when the socket is readable. All queues on one connection share one reader permit,
+which each tries without blocking. Holding it across the readiness check and read keeps
+Wayland's read guards from waiting for one another. Polling between checks holds no reader
+permit and lasts at most five milliseconds before the roundtrip rechecks its condition.
+When the compositor stops answering, a waiting roundtrip on one thread leaves
+`open_window` on another thread free to enforce its deadline.
+`SurfaceSession::roundtrip`, `outputs`, `global_interfaces` and `surface_session` have no deadline
+of their own. The client's registry lock is still held during each of the last three, so those run
+one at a time.
+
+Each caller retains its error variants when a Wayland connection fails. Refreshing the registry
+for `global_interfaces` or `surface_session` returns `TestClientError::Registry`. A socket
+failure in `open_window` or `dispatch_pending` returns `InputOutput`. Output queries and
+session roundtrips return `Dispatch` for transport failures.
 
 `TestClient::outputs` binds every `wl_output` at version 4 together with its xdg-output object
 (manager version 3), performs a second roundtrip, then destroys the xdg-output objects and their

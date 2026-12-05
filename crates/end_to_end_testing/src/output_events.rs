@@ -1,3 +1,5 @@
+use std::mem::take;
+
 use wayland_client::protocol::wl_output::{Event as OutputEvent, Mode, WlOutput};
 use wayland_client::{Connection, Dispatch, DispatchError, QueueHandle, WEnum, delegate_noop};
 use wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_manager_v1::ZxdgOutputManagerV1;
@@ -6,6 +8,8 @@ use wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_v1::{
 };
 
 use crate::OutputDescription;
+use crate::connection_wait::ClientConnection;
+use crate::object_queue::ObjectQueue;
 use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
 
@@ -18,23 +22,20 @@ pub(crate) struct OutputEvents {
 
 impl OutputEvents {
     pub(crate) fn collect(
-        connection: &Connection,
+        connection: &ClientConnection,
         registry_watch: &RegistryWatch,
     ) -> Result<Vec<OutputDescription>, TestClientError> {
-        let mut queue = connection.new_event_queue::<Self>();
-        let mut events = Self::default();
-        queue
-            .roundtrip(&mut events)
-            .map_err(TestClientError::Dispatch)?;
-        let (manager, outputs) = events.bind(registry_watch, &queue.handle())?;
-        queue
-            .roundtrip(&mut events)
-            .map_err(TestClientError::Dispatch)?;
+        let mut queue = ObjectQueue::new(connection, Self::default());
+        queue.roundtrip()?;
+        let handle = queue.handle();
+        let (manager, outputs) = queue.mutable_state().bind(registry_watch, &handle)?;
+        queue.roundtrip()?;
         release(&manager, &outputs);
         connection
+            .transport()
             .flush()
             .map_err(|error| TestClientError::Dispatch(DispatchError::Backend(error)))?;
-        Ok(events.descriptions)
+        Ok(take(&mut queue.mutable_state().descriptions))
     }
 
     fn bind(

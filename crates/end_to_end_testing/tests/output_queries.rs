@@ -1,11 +1,30 @@
 mod fake_compositor;
 
 use std::any::Any;
+use std::iter::repeat_with;
 use std::sync::Weak;
+use std::sync::mpsc::channel;
+use std::thread::spawn;
+use std::time::{Duration, Instant};
 
-use openlde_end_to_end_testing::TestClient;
+use openlde_end_to_end_testing::{SurfaceSession, TestClient, TestClientError};
 
 use crate::fake_compositor::FakeCompositor;
+
+const CONCURRENT_BOUND: Duration = Duration::from_secs(5);
+const CONCURRENT_ROUNDS: usize = 300;
+
+fn repeated_within_bound(
+    mut work: impl FnMut() -> Result<(), TestClientError> + Send + 'static,
+) -> impl FnOnce() -> bool {
+    let (finished, outcome) = channel();
+    let deadline = Instant::now() + CONCURRENT_BOUND;
+    spawn(move || {
+        let rounds: Result<(), _> = repeat_with(&mut work).take(CONCURRENT_ROUNDS).collect();
+        finished.send(rounds.is_ok())
+    });
+    move || outcome.recv_timeout(deadline.saturating_duration_since(Instant::now())) == Ok(true)
+}
 
 fn alive_count(registry_states: &[Weak<dyn Any + Send + Sync>]) -> usize {
     registry_states
@@ -93,5 +112,39 @@ fn dropped_session_with_pending_events_releases_its_queue() {
         alive_count(&states),
         0,
         "no queue of a dropped session may stay alive after the client disconnects"
+    );
+}
+
+#[test]
+fn session_roundtrip_and_output_query_on_two_threads_both_finish() {
+    let compositor = FakeCompositor::start("t1075-roundtrip").expect("start compositor");
+    let client = TestClient::connect(compositor.socket_path()).expect("connect client");
+    let mut session = client.surface_session().expect("bind surface session");
+
+    let roundtrips = repeated_within_bound(move || session.roundtrip());
+    let queries = repeated_within_bound(move || client.outputs().map(drop));
+
+    assert_eq!(
+        (roundtrips(), queries()),
+        (true, true),
+        "(session roundtrips, output queries) must both succeed within 5 s"
+    );
+}
+
+#[test]
+fn session_dropped_during_a_query_on_another_thread_lets_the_query_finish() {
+    let compositor = FakeCompositor::start("t1075-drop").expect("start compositor");
+    let client = TestClient::connect(compositor.socket_path()).expect("connect client");
+    let sessions: Vec<SurfaceSession> = repeat_with(|| client.surface_session())
+        .take(CONCURRENT_ROUNDS)
+        .collect::<Result<_, _>>()
+        .expect("bind surface sessions");
+
+    let _drops = spawn(move || sessions.into_iter().for_each(drop));
+    let queries = repeated_within_bound(move || client.global_interfaces().map(drop));
+
+    assert!(
+        queries(),
+        "the queries must succeed within 5 s while sessions are dropped on another thread"
     );
 }

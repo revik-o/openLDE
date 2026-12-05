@@ -1,6 +1,7 @@
 mod client_events;
 mod colour;
 mod comparison_outcome;
+mod connection_wait;
 mod image_buffer;
 mod image_comparison;
 mod image_comparison_error;

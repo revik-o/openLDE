@@ -1,7 +1,6 @@
 use std::time::Instant;
 
-use wayland_client::Connection;
-
+use crate::connection_wait::{ClientConnection, synchronize};
 use crate::object_queue::ObjectQueue;
 use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
@@ -17,11 +16,11 @@ pub(crate) struct WindowQueue {
 impl WindowQueue {
     pub(crate) fn initialize(
         registry_watch: &RegistryWatch,
-        connection: &Connection,
+        connection: &ClientConnection,
         deadline: Instant,
     ) -> Result<Self, TestClientError> {
+        synchronize(connection, Some(deadline)).map_err(TestClientError::for_window_queue)?;
         let mut objects = ObjectQueue::new(connection, WindowDispatch::builder().build());
-        objects.synchronize(deadline)?;
         let handle = objects.handle();
         objects
             .mutable_state()
@@ -37,17 +36,23 @@ impl WindowQueue {
         deadline: Instant,
     ) -> Result<TestWindow, TestClientError> {
         let window = TestWindow::create(self.objects.state(), &self.objects.handle(), request)?;
-        self.objects.wait_until(deadline, |state| {
-            state.take_error()?;
-            Ok(window.is_mapped())
-        })?;
-        self.objects.synchronize(deadline)?;
+        self.objects
+            .wait_until(Some(deadline), |state| {
+                state.take_error()?;
+                Ok(window.is_mapped())
+            })
+            .map_err(TestClientError::for_window_queue)?;
+        self.objects
+            .synchronize(Some(deadline))
+            .map_err(TestClientError::for_window_queue)?;
         self.objects.mutable_state().take_error()?;
         Ok(window)
     }
 
     pub(crate) fn dispatch_pending(&mut self) -> Result<(), TestClientError> {
-        self.objects.dispatch_pending()?;
+        self.objects
+            .dispatch_pending()
+            .map_err(TestClientError::for_window_queue)?;
         self.objects.mutable_state().take_error()
     }
 }

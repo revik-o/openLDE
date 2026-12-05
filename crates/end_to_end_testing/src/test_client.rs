@@ -8,6 +8,7 @@ use bon::Builder;
 use wayland_client::Connection;
 
 use crate::OutputDescription;
+use crate::connection_wait::ClientConnection;
 use crate::output_events::OutputEvents;
 use crate::registry_watch::RegistryWatch;
 use crate::surface_session::SurfaceSession;
@@ -21,7 +22,7 @@ const OPEN_WINDOW_TIMEOUT: Duration = Duration::from_secs(2);
 #[derive(Builder, Debug)]
 #[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
 pub struct TestClient {
-    connection: Connection,
+    connection: ClientConnection,
     registry_watch: Mutex<Option<RegistryWatch>>,
     window_queue: Option<WindowQueue>,
     session_queue_states: Mutex<Vec<Weak<dyn Any + Send + Sync>>>,
@@ -32,7 +33,7 @@ impl TestClient {
         let stream = UnixStream::connect(socket_path).map_err(TestClientError::InputOutput)?;
         let connection = Connection::from_socket(stream).map_err(TestClientError::Connection)?;
         Ok(Self::builder()
-            .connection(connection)
+            .connection(ClientConnection::new(connection))
             .registry_watch(Mutex::new(None))
             .session_queue_states(Mutex::default())
             .build())
@@ -85,7 +86,7 @@ impl TestClient {
 
     fn with_registry<Answer>(
         &self,
-        query: impl FnOnce(&Connection, &RegistryWatch) -> Result<Answer, TestClientError>,
+        query: impl FnOnce(&ClientConnection, &RegistryWatch) -> Result<Answer, TestClientError>,
     ) -> Result<Answer, TestClientError> {
         with_lock(&self.registry_watch, |slot| {
             let watch = match slot {

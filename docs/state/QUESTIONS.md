@@ -6,6 +6,47 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-0027 (2026-12-05) T-1075: the session roundtrip does not join the client's serialisation
+
+For the lead and reviewer. The implementation is committed on the assumption A.
+
+The brief says the session's roundtrip must take part in the client's serialisation of roundtrips.
+A shared lock would let a blocked session roundtrip hold up `open_window`, queue drops and client
+queries, and `open_window` would still read the connection without it. Instead every roundtrip,
+including the session's, now uses one wait that reads without blocking and rechecks its condition
+every 5 ms, so a sync reply read by another thread cannot strand it. No roundtrip needs
+serialising. The cost is a wake-up every 5 ms while a thread waits.
+
+- A: accept; the lead rewords the note of acceptance test 2.
+- B: also make `SurfaceSession::roundtrip` take a lock shared with the client's queries; a query
+  then waits for as long as a session roundtrip is blocked.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A. A bounded wait that rechecks its condition is better than the lock the brief suggested: no roundtrip can hold up another. The lead rewords acceptance test 2's note.
+
+## Q-0026 (2026-12-05) T-1075: two of the three acceptance tests pass before the fix
+
+For the lead. The tests are committed on the assumption A.
+
+`session_roundtrip_and_output_query_on_two_threads_both_finish` and
+`session_dropped_during_a_query_on_another_thread_lets_the_query_finish` pass against the
+current client. The hang needs one thread to read the other's sync reply in the few instructions
+between its flush and `prepare_read`, and neither the test nor the peer can force that
+(T-1076 review round 1 needed a debugger). Stress variants did not hang either: 1500 rounds,
+16 client pairs with 1000 rounds each and a compositor without its 1 ms pause, and 64 pairs.
+They were dropped; the committed tests use one client and 300 rounds.
+
+- A: keep both unmarked as regression guards that rarely detect the race; the reviewer checks by
+  reading that `SurfaceSession::roundtrip` and the queue drop are coordinated with the client's
+  other roundtrips.
+- B: add a test hook that pauses a roundtrip between flush and read, so both fail on demand; this
+  changes the public interface, which the brief rules out.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A. Keep both as regression guards; the reviewer checks the coordination by reading the code.
+
 ## Q-0023 (2026-12-05) T-1079: one test already passes, and how the other observes a queue (raised as Q-0022 in parallel with T-1081's)
 
 For the lead. The tests are committed on the assumption A for both points.
