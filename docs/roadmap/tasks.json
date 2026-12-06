@@ -8099,6 +8099,32 @@
       "manual_check": "scripts/run_nested, resize the window: not stretched, windows stay inside",
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1084",
+      "title": "Pointer focus and coordinates stay exact through subsurface changes and grabs",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1017"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/pointer.rs::subsurface_moved_away_and_back_in_one_flush_sends_both_transitions",
+        "crates/compositor/tests/pointer.rs::drag_after_a_subsurface_moves_reports_its_new_local_coordinates",
+        "crates/end_to_end_testing/tests/test_client.rs::pointer_events_of_an_unwatched_subsurface_belong_to_its_own_window"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
