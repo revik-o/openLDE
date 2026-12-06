@@ -48,9 +48,25 @@ impl ThemeDirectory {
 
     pub(crate) fn distance(&self, request: &IconRequest) -> u32 {
         let wanted = request.size.saturating_mul(request.scale);
-        let low = (*self.size_range().start()).saturating_mul(self.scale);
-        let high = (*self.size_range().end()).saturating_mul(self.scale);
-        low.saturating_sub(wanted).max(wanted.saturating_sub(high))
+        let scaled = |size: u32| size.saturating_mul(self.scale);
+        let range = self.size_range();
+        let outer = self.outer_range();
+        if wanted < scaled(*range.start()) {
+            scaled(*outer.start()).abs_diff(wanted)
+        } else if wanted > scaled(*range.end()) {
+            wanted.abs_diff(scaled(*outer.end()))
+        } else {
+            0
+        }
+    }
+
+    fn outer_range(&self) -> RangeInclusive<u32> {
+        match self.kind {
+            DirectoryKind::Fixed => self.size..=self.size,
+            DirectoryKind::Scalable | DirectoryKind::Threshold => {
+                self.minimum_size..=self.maximum_size
+            }
+        }
     }
 
     fn size_range(&self) -> RangeInclusive<u32> {

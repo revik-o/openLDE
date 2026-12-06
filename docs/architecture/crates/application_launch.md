@@ -17,12 +17,15 @@ parents. Within a theme the `Directories=` and `ScaledDirectories=` lists are wa
 the first directory that matches the requested size and scale wins (`Fixed` equals the size,
 `Scalable` lies within `MinSize..=MaxSize`, `Threshold` within `Size ± Threshold`); when none
 matches, the file in the directory with the smallest size distance wins, the earlier directory
-on a tie. `png` is tried before `svg`; `xpm` is ignored. Each theme is looked up in every base
+on a tie. The distance follows `DirectorySizeDistance`: zero inside the matching range, else the
+gap to the range end, where a `Threshold` directory measures the gap to `MinSize` and `MaxSize`
+once the size is outside `Size ± Threshold`. `png` is tried before `svg`; `xpm` is ignored. Each theme is looked up in every base
 directory, in order. Unthemed files directly inside a base directory (such as
 `/usr/share/pixmaps`) come last. An absolute path as the name is returned as is when it is an
 existing `png` or `svg` file.
 
-Results, including misses, are cached per `IconRequest` until `clear_cache`. The lookup reads
+Results, including misses, are cached per `IconRequest` until `clear_cache`. The theme chain, with every `index.theme` parsed, is built on the first
+uncached lookup and kept until `clear_cache`, which makes the next lookup build it again. The lookup reads
 the disk and runs off the compositor thread. `index.theme` is read by a small parser in
 `ini_document.rs`, to be replaced by the desktop entry reader once T-2015 has merged.
 

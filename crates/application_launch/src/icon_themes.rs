@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use bon::Builder;
 
 use crate::environment_directories::icon_base_directories;
 use crate::icon_files::{icon_at_path, icon_in_directory};
+use crate::icon_theme_index::IconThemeIndex;
 use crate::theme_chain::theme_chain;
 use crate::{IconFile, IconRequest};
 
@@ -16,6 +17,8 @@ pub struct IconThemes {
     theme_name: String,
     #[builder(skip)]
     cache: Mutex<HashMap<IconRequest, Option<IconFile>>>,
+    #[builder(skip)]
+    chain: Mutex<Option<Arc<Vec<IconThemeIndex>>>>,
 }
 
 impl IconThemes {
@@ -39,6 +42,16 @@ impl IconThemes {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
+        *self.chain.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    fn chain(&self) -> Arc<Vec<IconThemeIndex>> {
+        let mut chain = self.chain.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(
+            chain.get_or_insert_with(|| {
+                Arc::new(theme_chain(&self.base_directories, &self.theme_name))
+            }),
+        )
     }
 
     fn search(&self, request: &IconRequest) -> Option<IconFile> {
@@ -46,7 +59,7 @@ impl IconThemes {
         if absolute.is_absolute() {
             return icon_at_path(absolute);
         }
-        theme_chain(&self.base_directories, &self.theme_name)
+        self.chain()
             .iter()
             .find_map(|theme| theme.lookup(request))
             .or_else(|| self.unthemed(request))
