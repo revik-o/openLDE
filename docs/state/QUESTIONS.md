@@ -757,3 +757,17 @@ T-2003), the configuration file (T-2004), icon theme lookup and desktop entries
 - B: keep the plan's order.
 
 Answer: (Human answer) A
+
+## Q-T1041-1 (2026-12-06) Step vocabulary for boot_to_background.toml
+
+For the lead. `tests/scenarios/boot_to_background.toml` needs steps the documented vocabulary
+(`launch`, `capture`, `expect`) does not cover: starting `openlde` from the tester session,
+waiting 5 seconds, sending SIGTERM, and expecting a uniform background frame, a 1280x800
+frame size, exit code 0 and the console back on the VT. I used `wait`, `signal` and the
+properties `frame_uniform_colour`, `frame_size`, `process_exit_code` and `console_active`.
+
+- A (recommended): the scenario runner task (T-1059 family) adopts these names and documents
+  them in the `write-failing-test` skill.
+- B: the lead renames them in the file when the runner's vocabulary is fixed.
+
+Answer: (lead, nothing needed from the human) A: the scenario runner adopts these step names.

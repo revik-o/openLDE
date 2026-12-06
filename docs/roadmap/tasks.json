@@ -2024,8 +2024,24 @@
         "docs/architecture/crates/session.md"
       ],
       "manual_check": "From a text console run openlde: the background fills the laptop panel; pkill -TERM openlde from another console returns to the first",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1042",

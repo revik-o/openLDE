@@ -1,6 +1,6 @@
 # Crate `compositor` (`openlde_compositor`)
 
-Owns Smithay state, Wayland protocols, outputs and rendering. Everything that touches Smithay lives here. The workspace pins Smithay to the ADR-0004 master revision and enables the M1 Wayland frontend, desktop, winit, EGL, GL and pixman features.
+Owns Smithay state, Wayland protocols, outputs and rendering. Everything that touches Smithay lives here. The workspace pins Smithay to the ADR-0004 master revision and enables the M1 Wayland frontend, desktop, winit, EGL, GL and pixman features; this crate adds `backend_drm`, `backend_gbm`, `backend_session_libseat`, `backend_udev`, `renderer_gl` and `renderer_multi` for the DRM backend.
 
 ## Responsibilities
 
@@ -96,7 +96,7 @@ Host pointer motion, buttons and scrolling go through the same path. Smithay's w
 
 - May depend on: `openlde_window_management`, `openlde_input`, `openlde_shell_interface`, `openlde_application_launch`, `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
 - Built in: M1 onward.
-- Smithay is pinned to the ADR-0004 master revision with the M1 Wayland frontend, desktop, winit, EGL, GL and pixman features. DRM, GBM and libinput features arrive with T-1041 and T-1042.
+- Smithay is pinned to the ADR-0004 master revision with the M1 Wayland frontend, desktop, winit, EGL, GL and pixman features. T-1041 adds DRM, GBM, libseat, udev and multi-GPU renderer features in this crate's manifest; libinput arrives with T-1042.
 
 ## Public interface
 
@@ -108,10 +108,16 @@ captured_frame.rs: impl CapturedFrame: fn height(&self) -> u32
 captured_frame.rs: impl CapturedFrame: fn pixel_at(&self, x: u32, y: u32) -> Option<[u8 ; 4]>
 captured_frame.rs: impl CapturedFrame: fn width(&self) -> u32
 captured_frame.rs: struct CapturedFrame
+compositor.rs: impl Compositor: fn start_drm(self) -> Result<RunningCompositor, CompositorError>
 compositor.rs: impl Compositor: fn start_headless(self) -> Result<RunningCompositor, CompositorError>
 compositor.rs: impl Compositor: fn start_nested(self) -> Result<RunningCompositor, CompositorError>
 compositor.rs: struct Compositor
 compositor_error.rs: enum CompositorError { Unavailable }
+connector_mode.rs: struct ConnectorMode
+connector_mode.rs: struct ConnectorMode.height: u32
+connector_mode.rs: struct ConnectorMode.preferred: bool
+connector_mode.rs: struct ConnectorMode.refresh_millihertz: u32
+connector_mode.rs: struct ConnectorMode.width: u32
 decoration_mode.rs: enum DecorationMode { ServerSide, ClientSide }
 headless_output.rs: struct HeadlessOutput
 headless_output.rs: struct HeadlessOutput.height: u32
@@ -120,12 +126,15 @@ headless_output.rs: struct HeadlessOutput.width: u32
 lib.rs: use captured_frame::CapturedFrame
 lib.rs: use compositor::Compositor
 lib.rs: use compositor_error::CompositorError
+lib.rs: use connector_mode::ConnectorMode
 lib.rs: use decoration_mode::DecorationMode
 lib.rs: use headless_output::HeadlessOutput
+lib.rs: use preferred_mode::preferred_mode
 lib.rs: use running_compositor::RunningCompositor
 lib.rs: use surface_identifier::SurfaceIdentifier
 lib.rs: use surface_snapshot::SurfaceSnapshot
 lib.rs: use toplevel_snapshot::ToplevelSnapshot
+preferred_mode.rs: fn preferred_mode(modes: &[ConnectorMode]) -> Option<ConnectorMode>
 running_compositor.rs: impl RunningCompositor: fn connect_output(&self, record: OutputRecord) -> Result<(), CompositorError>
 running_compositor.rs: impl RunningCompositor: fn move_pointer_to(&self, x: f64, y: f64) -> Result<(), CompositorError>
 running_compositor.rs: impl RunningCompositor: fn press_key(&self, keycode: u32) -> Result<(), CompositorError>
@@ -156,3 +165,23 @@ toplevel_snapshot.rs: impl ToplevelSnapshot: fn size(&self) ->(i32, i32)
 toplevel_snapshot.rs: impl ToplevelSnapshot: fn title(&self) -> &str
 toplevel_snapshot.rs: struct ToplevelSnapshot
 ```
+
+## DRM mode choice
+
+`preferred_mode` picks the mode a DRM connector is lit at, from `ConnectorMode` values (width, height, refresh in millihertz and the preferred flag): the first flagged mode, else the largest area, ties broken by the highest refresh; an empty list gives `None`. `drm_connectors.rs` describes each DRM mode as a `ConnectorMode` (refresh from Smithay's `output::Mode` conversion, flag from `ModeTypeFlags::PREFERRED`) and lights the DRM mode whose description is the chosen one.
+
+## DRM backend
+
+`Compositor::start_drm` binds the socket, opens the DRM backend and parks it like the nested backend; `RunningCompositor::run_until(shutdown)` serves clients and draws until the shutdown source fires, and `stop` or dropping the `RunningCompositor` on the starting thread releases it. Both backends park through `ParkedBackend` (`parked_backend.rs`), a thread-local holding the backend as `Box<dyn Any>` and handing it back by type. `outputs`, `headless_output` and `connect_output` are not used, as in nested mode.
+
+Both backends are a `BackendLoop<Handler>` (`backend_loop.rs`): `NestedBackend` is `BackendLoop<HostWindow>` and `DrmBackend` is `BackendLoop<DrmDisplay>`. `BackendLoop::serve` creates the channel, serves clients with a dispatch callback that sends the handler's `CONTENT_CHANGED` message, adds the keyboard and lets the backend open its handler with the event loop, the state and a sender. `run_until` adds the shutdown source and hands every queued message to `MessageHandler::handle` after each loop iteration; the first error stops the loop and is returned. `Compositor::start_parked` binds the socket, starts a backend and parks it for `start_nested` and `start_drm`.
+
+Startup, all on the calling thread (ADR-0003 accepts opening the device through libseat at startup):
+
+- `DrmGraphics::open` (`drm_graphics.rs`) opens a `LibSeatSession`, asks udev for the seat's primary GPU (`primary_gpu`, else the first of `all_gpus`), opens its card node through the session, and builds a `DrmDevice` (connectors disabled first), a `GbmDevice` and a `GpuManager<GbmGlesBackend<GlesRenderer, _>>` with the card's render node, or the card itself when it has none. `GpuManager` creates the `EGLDisplay` and `GlesRenderer`, whose constructors are `unsafe` in Smithay, so this crate stays free of `unsafe`; that is why `renderer_multi` is enabled although only one GPU is used.
+- `lit_connectors` (`drm_connectors.rs`) takes every connected connector in resource order, gives it the first CRTC its encoders allow that no earlier connector took, and the mode `preferred_mode` chooses. A connector without a free CRTC or without modes stays dark.
+- `DrmScreen::light` (`drm_screen.rs`) creates a `DrmSurface` and a `DrmCompositor` per lit connector with a GBM allocator (rendering and scanout), a GBM framebuffer exporter, the colour formats `Xrgb8888` then `Argb8888`, the renderer's dmabuf render formats and the device cursor size; its mode source is static (mode size, scale 1, normal transform). Each becomes an `OutputRecord` named `<interface>-<id>` (for example `eDP-1` or `Virtual-1`) with identifiers 0, 1, … at scale 1.0, connected through `HeadlessState::connect_output`, so `OutputLayout` places the outputs left to right. No lit connector fails `start_drm` with `CompositorError::Unavailable`.
+
+Drawing (`drm_display.rs`): client dispatch, page flips (`DrmEvent::VBlank`), estimated frame timers and session events send `DrmMessage`s that the loop's per-iteration callback hands to `DrmDisplay`'s `MessageHandler::handle`, as in nested mode. `start_drm` draws every screen once after lighting them, so the background shows before `run_until`; the page flips it queued are handled once the loop runs. A redraw draws `render_list` relocated by minus the output's logical origin through `DrmCompositor::render_frame` (its own damage tracking and plane assignment) with the background colour, and queues the frame. While a flip is pending a redraw request only marks the screen; the flip's VBlank calls `frame_submitted`, sends `send_frame_feedback` with that frame's element states, and draws again if marked, so frame callbacks follow page flips. A frame without damage queues nothing and a 16 ms timer sends the frame callbacks instead, so a client committing without damage is not starved and does not spin. `send_frame_feedback` still reports for the primary output only and without the `Vsync` flag.
+
+Session: a pause pauses the `DrmDevice` and stops drawing; activation activates it, resets each `DrmCompositor`'s state and redraws. Drawing also waits while the libseat session is inactive. Any error while handling a message (failed activation, render or queue) ends `run_until` with `CompositorError::Unavailable`. VT switching proper is T-1043 and input through libinput is T-1042. Connector hotplug and udev change events are not handled. Startup failures all map to `CompositorError::Unavailable`; Smithay's own `tracing` output in the session log carries the cause. No automated test covers the backend outside the virtual machine scenario `boot_to_background`.

@@ -9,13 +9,16 @@ use smithay::reexports::calloop::EventSource;
 use smithay::reexports::calloop::channel::Sender;
 
 use crate::compositor_state::CompositorRequest;
+use crate::drm_backend::DrmBackend;
 use crate::input_action::InputAction;
-use crate::nested_backend::{NestedBackend, ParkedBackend};
+use crate::nested_backend::NestedBackend;
+use crate::parked_backend::ParkedBackend;
 use crate::{CapturedFrame, CompositorError, SurfaceSnapshot, ToplevelSnapshot};
 
 pub(crate) enum CompositorLoop {
     Thread(Sender<()>, JoinHandle<Result<(), CompositorError>>),
     Nested(ParkedBackend),
+    Drm(ParkedBackend),
 }
 
 #[derive(Builder)]
@@ -96,6 +99,7 @@ impl RunningCompositor {
     {
         match self.compositor_loop {
             CompositorLoop::Nested(_) => NestedBackend::unpark()?.run_until(shutdown),
+            CompositorLoop::Drm(_) => DrmBackend::unpark()?.run_until(shutdown),
             CompositorLoop::Thread(..) => Err(CompositorError::Unavailable),
         }
     }
@@ -103,6 +107,7 @@ impl RunningCompositor {
     pub fn stop(self) -> Result<(), CompositorError> {
         match self.compositor_loop {
             CompositorLoop::Nested(_) => NestedBackend::unpark().map(drop),
+            CompositorLoop::Drm(_) => DrmBackend::unpark().map(drop),
             CompositorLoop::Thread(signal, thread) => {
                 signal.send(()).map_err(|_| CompositorError::Unavailable)?;
                 thread.join().map_err(|_| CompositorError::Unavailable)?

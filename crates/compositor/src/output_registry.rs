@@ -81,6 +81,12 @@ impl OutputRegistry {
         self.output_of(self.layout.output_at(0.0, 0.0)?)
     }
 
+    pub(crate) fn logical_origin(&self, identifier: OutputIdentifier) -> Option<(i32, i32)> {
+        self.layout
+            .logical_geometry(identifier)
+            .map(|geometry| (geometry.x, geometry.y))
+    }
+
     pub(crate) fn covers(&self, x: f64, y: f64) -> bool {
         self.layout.output_at(x, y).is_some()
     }

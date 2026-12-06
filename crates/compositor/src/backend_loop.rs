@@ -1,0 +1,108 @@
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+use bon::Builder;
+use openlde_configuration::KeyboardLayout;
+use smithay::reexports::calloop::{EventLoop, EventSource};
+use smithay::reexports::wayland_server::ListeningSocket;
+
+use crate::CompositorError;
+use crate::compositor::serve_clients;
+use crate::compositor_state::HeadlessState;
+use crate::offscreen_output::OffscreenOutput;
+use crate::parked_backend::ParkedBackend;
+
+pub(crate) type ServedLoop = EventLoop<'static, HeadlessState>;
+pub(crate) type BackendInputs<'layout> = (OffscreenOutput, &'layout KeyboardLayout);
+pub(crate) type BackendStart<Handler> =
+    for<'layout> fn(
+        ListeningSocket,
+        BackendInputs<'layout>,
+    ) -> Result<BackendLoop<Handler>, CompositorError>;
+
+pub(crate) trait MessageHandler: Sized + 'static {
+    type Message: Copy + 'static;
+
+    const CONTENT_CHANGED: Self::Message;
+
+    fn handle(
+        &mut self,
+        message: Self::Message,
+        state: &mut HeadlessState,
+    ) -> Result<(), CompositorError>;
+}
+
+#[derive(Builder)]
+pub(crate) struct BackendLoop<Handler: MessageHandler> {
+    event_loop: ServedLoop,
+    state: HeadlessState,
+    handler: Handler,
+    messages: Receiver<Handler::Message>,
+}
+
+impl<Handler: MessageHandler> BackendLoop<Handler> {
+    pub(crate) fn serve<Open>(
+        socket: ListeningSocket,
+        (offscreen, keyboard_layout): BackendInputs<'_>,
+        open: Open,
+    ) -> Result<Self, CompositorError>
+    where
+        Open: FnOnce(
+            &ServedLoop,
+            &mut HeadlessState,
+            Sender<Handler::Message>,
+        ) -> Result<Handler, CompositorError>,
+    {
+        let (sender, messages) = channel();
+        let dispatched = sender.clone();
+        let (event_loop, mut state, _display) = serve_clients(socket, offscreen, move || {
+            let _ = dispatched.send(Handler::CONTENT_CHANGED);
+        })?;
+        state.add_keyboard(keyboard_layout)?;
+        let handler = open(&event_loop, &mut state, sender)?;
+        Ok(Self::builder()
+            .event_loop(event_loop)
+            .state(state)
+            .handler(handler)
+            .messages(messages)
+            .build())
+    }
+
+    pub(crate) fn park(self) -> ParkedBackend {
+        ParkedBackend::park(self)
+    }
+
+    pub(crate) fn unpark() -> Result<Self, CompositorError> {
+        ParkedBackend::unpark()
+    }
+
+    pub(crate) fn run_until<Shutdown>(self, shutdown: Shutdown) -> Result<(), CompositorError>
+    where
+        Shutdown: EventSource<Ret = ()> + 'static,
+    {
+        let Self {
+            mut event_loop,
+            mut state,
+            mut handler,
+            messages,
+        } = self;
+        let signal = event_loop.get_signal();
+        let stop = signal.clone();
+        event_loop
+            .handle()
+            .insert_source(shutdown, move |_, _, _| stop.stop())
+            .map_err(|_| CompositorError::Unavailable)?;
+        let mut outcome = Ok(());
+        event_loop
+            .run(None, &mut state, |state| {
+                let handled = messages
+                    .try_iter()
+                    .try_for_each(|message| handler.handle(message, state));
+                if handled.is_err() {
+                    outcome = handled;
+                    signal.stop();
+                }
+            })
+            .map_err(|_| CompositorError::Unavailable)?;
+        outcome
+    }
+}

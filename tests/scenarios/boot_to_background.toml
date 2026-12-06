@@ -1,0 +1,46 @@
+name = "boot_to_background"
+description = "openlde started from the tester session on seat0 lights the output with the background colour and ends cleanly on SIGTERM"
+theme = "light"
+output = { width = 1280, height = 800, scale = 1.0 }
+
+[[step]]
+action = "expect"
+property = "active_session_seat"
+equals = "seat0"
+
+[[step]]
+action = "launch"
+application = "openlde"
+
+[[step]]
+action = "wait"
+duration_milliseconds = 5000
+
+[[step]]
+action = "capture"
+name = "background"
+
+[[step]]
+action = "expect"
+property = "frame_uniform_colour"
+equals = "background"
+
+[[step]]
+action = "expect"
+property = "frame_size"
+equals = "1280x800"
+
+[[step]]
+action = "signal"
+application = "openlde"
+signal = "SIGTERM"
+
+[[step]]
+action = "expect"
+property = "process_exit_code"
+equals = 0
+
+[[step]]
+action = "expect"
+property = "console_active"
+equals = true
