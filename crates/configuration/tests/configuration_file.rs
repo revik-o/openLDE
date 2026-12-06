@@ -66,3 +66,31 @@ fn unknown_key_is_reported_but_not_fatal() {
     assert!(!loaded.configuration.dock.auto_hide);
     assert_eq!(loaded.configuration.appearance.theme, ThemeChoice::Dark);
 }
+
+#[test]
+#[ignore = "T-2004: failing until implemented"]
+fn syntax_error_loses_only_its_line() {
+    let text = lines(&[
+        "[keyboard]",
+        "layout = \"de\"",
+        "[appearance]",
+        "theme = dark",
+        "[dock]",
+        "auto_hide = false",
+    ]);
+
+    let loaded = Configuration::from_toml(&text);
+
+    assert!(
+        matches!(
+            loaded.problems.as_slice(),
+            [ConfigurationProblem::Syntax { line: 4, .. }]
+        ),
+        "problems were {:?}",
+        loaded.problems
+    );
+    let configuration = loaded.configuration;
+    assert_eq!(configuration.keyboard.layout, "de");
+    assert!(!configuration.dock.auto_hide);
+    assert_eq!(configuration.appearance.theme, ThemeChoice::Light);
+}
