@@ -2938,7 +2938,9 @@
       "files": [
         "crates/theme/Cargo.toml",
         "crates/theme/src/",
-        "docs/architecture/crates/theme.md"
+        "docs/architecture/crates/theme.md",
+        "crates/theme/tests/",
+        "Cargo.lock"
       ],
       "manual_check": null,
       "status": "todo",
