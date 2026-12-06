@@ -670,3 +670,24 @@ guess you can chouse your option. 3. Also you can pick your choise". The lead ch
 watchdog becomes a queue of role runs (`scripts/lead_watchdog add|list|serve`) started when
 their vendor is free, with no nested lead; 3, the bar in `.agents/roles/reviewer.md`, with
 client input that harms the compositor always blocking and a non-blocking `follow-up:` list.
+
+## Q-0028 (2026-12-06) No second vendor for reviews until 2026-12-10
+
+For the human. Codex reached its weekly limit (paused until 2026-12-11 20:17 UTC); Gemini
+answers HTTP 429 until about 2026-12-10. Every implementer now is Claude, and the reviewer
+must come from another vendor, so nothing can be approved or merged for four to five days.
+T-1021 (decorations) waits for its round 3 review in the role queue; T-1034 (popups) is
+being written.
+
+- A: keep the rule. Claude keeps writing tests and implementations in separate worktrees;
+  reviews queue for Gemini and Codex and run when they return. Merges stop until then, and
+  compositor branches will need conflict merges later.
+- B (recommended): a temporary exception until Gemini or Codex returns: Claude Opus reviews
+  Claude Sonnet's work with the same reviewer bar, and each task merged this way gets a
+  Codex review after 2026-12-11; anything that review finds becomes a follow-up task.
+- C: pause all work until a second vendor returns.
+
+Recommendation: B. Opus has been a careful reviewer (T-1011 round 3 used a mutation to check
+a test), and the later Codex audit keeps the two-vendor check.
+
+Answer:
