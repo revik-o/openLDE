@@ -3242,7 +3242,7 @@
         "test_author": {
           "vendor": "anthropic",
           "model": "claude-sonnet-5-5",
-          "attempts": 1
+          "attempts": 2
         },
         "implementer": {
           "vendor": "anthropic",
