@@ -2100,12 +2100,19 @@
         "T-1042"
       ],
       "acceptance_tests": [
+        "crates/input/tests/session_shortcuts.rs::virtual_terminal_keysyms_switch_terminals",
         "crates/compositor/tests/session_pause.rs::paused_session_stops_rendering_and_resumes_on_activation"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/input/src/",
+        "crates/input/tests/",
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/input.md",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "Ctrl+Alt+F3 and back restores the desktop with all windows",
       "status": "todo",
