@@ -10,9 +10,11 @@ use smithay::input::{Seat, SeatState};
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientData;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::{Clock, ClockSource, Monotonic};
 use smithay::utils::{Logical, Point};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
+use smithay::wayland::presentation::PresentationState;
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shm::ShmState;
 
@@ -53,6 +55,7 @@ pub(crate) struct HeadlessState {
     #[builder(default)]
     pub(crate) outputs: OutputRegistry,
     pub(crate) windows: WindowRegistry,
+    pub(crate) clock: Clock<Monotonic>,
 }
 
 impl HeadlessState {
@@ -61,6 +64,7 @@ impl HeadlessState {
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(display, SEAT_NAME);
         seat.add_pointer();
+        PresentationState::new::<Self>(display, Monotonic::ID as u32);
         Self::builder()
             .display(display.clone())
             .seat_state(seat_state)
@@ -72,6 +76,7 @@ impl HeadlessState {
             .next_identifier(0)
             .windows(WindowRegistry::builder().build())
             .offscreen(offscreen)
+            .clock(Clock::new())
             .build()
     }
 
@@ -107,7 +112,12 @@ impl HeadlessState {
             }
             CompositorRequest::RenderFrame(reply) => {
                 let advertised = self.outputs.primary_area(OutputLayout::logical_geometry);
-                let _ = reply.send(self.offscreen.render(&self.windows, advertised));
+                let rendered = self.offscreen.render(&self.windows, advertised);
+                let captured = rendered.map(|(frame, states)| {
+                    self.send_frame_feedback(&states);
+                    frame
+                });
+                let _ = reply.send(captured);
             }
             CompositorRequest::WindowListSnapshot(reply) => {
                 let _ = reply.send(self.windows.snapshot());

@@ -1,13 +1,17 @@
+use std::mem::take;
 use std::sync::OnceLock;
 
 use smithay::backend::renderer::utils::{RendererSurfaceStateUserData, on_commit_buffer_handler};
-use smithay::reexports::wayland_server::Client;
 use smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::reexports::wayland_server::{Client, DisplayHandle};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
-    CompositorClientState, CompositorHandler, CompositorState, SubsurfaceCachedState, get_parent,
-    with_states,
+    CompositorClientState, CompositorHandler, CompositorState, SubsurfaceCachedState,
+    add_pre_commit_hook, get_parent, is_sync_subsurface, with_states,
+};
+use smithay::wayland::presentation::{
+    PresentationFeedbackCachedState, PresentationFeedbackCallback,
 };
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
@@ -35,6 +39,7 @@ impl CompositorHandler for HeadlessState {
         let identifier = SurfaceIdentifier(self.next_identifier);
         self.next_identifier += 1;
         self.surfaces.insert(surface.clone(), identifier);
+        add_pre_commit_hook::<Self, _>(surface, discard_superseded_feedback);
     }
 
     fn commit(&mut self, surface: &WlSurface) {
@@ -96,4 +101,20 @@ fn surface_buffer_size(surface: &WlSurface) -> Option<(i32, i32)> {
             .and_then(|state| state.buffer_size())
             .map(|size| (size.w, size.h))
     })
+}
+
+fn discard_superseded_feedback(_state: &mut HeadlessState, _: &DisplayHandle, surface: &WlSurface) {
+    if !is_sync_subsurface(surface) {
+        with_states(surface, |states| {
+            take(
+                &mut states
+                    .cached_state
+                    .get::<PresentationFeedbackCachedState>()
+                    .current()
+                    .callbacks,
+            )
+            .into_iter()
+            .for_each(PresentationFeedbackCallback::discarded);
+        });
+    }
 }

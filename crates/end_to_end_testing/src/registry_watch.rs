@@ -1,20 +1,17 @@
 use std::any::Any;
 use std::ops::RangeInclusive;
-use std::os::fd::OwnedFd;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use wayland_client::backend::protocol::Message;
-use wayland_client::backend::{Backend, ObjectData, ObjectId};
 use wayland_client::globals::{BindError, Global, GlobalError};
 use wayland_client::protocol::wl_display::Request as DisplayRequest;
 use wayland_client::protocol::wl_registry::{Event, WlRegistry};
-use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
+use wayland_client::{Dispatch, Proxy, QueueHandle};
 
 use crate::connection_wait::{ClientConnection, synchronize};
 use crate::test_client_error::TestClientError;
 
 #[derive(Debug, Default)]
-struct RegistryState {
+pub(crate) struct RegistryState {
     globals: Mutex<Vec<Global>>,
 }
 
@@ -23,37 +20,21 @@ impl RegistryState {
         self.globals.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn apply(&self, event: Event) {
-        match event {
+    pub(crate) fn apply(&self, event: &Event) {
+        match *event {
             Event::Global {
                 name,
-                interface,
+                ref interface,
                 version,
             } => self.lock().push(Global {
                 name,
-                interface,
+                interface: interface.clone(),
                 version,
             }),
             Event::GlobalRemove { name } => self.lock().retain(|global| global.name != name),
             _ => {}
         }
     }
-}
-
-impl ObjectData for RegistryState {
-    fn event(
-        self: Arc<Self>,
-        backend: &Backend,
-        message: Message<ObjectId, OwnedFd>,
-    ) -> Option<Arc<dyn ObjectData>> {
-        let connection = Connection::from_backend(backend.clone());
-        if let Ok((_registry, event)) = WlRegistry::parse_event(&connection, message) {
-            self.apply(event);
-        }
-        None
-    }
-
-    fn destroyed(&self, _object_id: ObjectId) {}
 }
 
 #[derive(Clone, Debug)]

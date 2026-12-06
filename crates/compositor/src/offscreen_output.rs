@@ -2,6 +2,7 @@ use bon::Builder;
 use openlde_window_management::{OutputRecord, Rectangle};
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::damage::OutputDamageTracker;
+use smithay::backend::renderer::element::RenderElementStates;
 use smithay::backend::renderer::pixman::{PixmanMapping, PixmanRenderer};
 use smithay::backend::renderer::{Bind, Color32F, ExportMem, Offscreen};
 use smithay::reexports::pixman::Image;
@@ -14,7 +15,8 @@ use crate::{CapturedFrame, CompositorError, HeadlessOutput};
 const RGBA_BYTE_ORDER: Fourcc = Fourcc::Abgr8888;
 const MAXIMUM_EDGE: i32 = 16_384;
 
-type DrawnFrame = (PixmanMapping, Vec<Rectangle>);
+type DrawnFrame = (PixmanMapping, Vec<Rectangle>, RenderElementStates);
+pub(crate) type RenderedFrame = (CapturedFrame, RenderElementStates);
 
 #[derive(Builder)]
 pub(crate) struct OffscreenOutput {
@@ -48,7 +50,7 @@ impl OffscreenOutput {
         &mut self,
         windows: &WindowRegistry,
         advertised: Option<Rectangle>,
-    ) -> Result<CapturedFrame, CompositorError> {
+    ) -> Result<RenderedFrame, CompositorError> {
         let output = self
             .output
             .or_else(|| advertised.map(covering))
@@ -58,15 +60,16 @@ impl OffscreenOutput {
             Some(canvas) => canvas,
             None => Canvas::new(size, output.scale, self.background())?,
         };
-        let (mapping, damage) = canvas.draw(windows)?;
+        let (mapping, damage, states) = canvas.draw(windows)?;
         let pixels = canvas.pixels(&mapping)?;
         self.canvas = Some(canvas);
-        Ok(CapturedFrame::builder()
+        let frame = CapturedFrame::builder()
             .width(output.width)
             .height(output.height)
             .pixels(pixels)
             .damage(damage)
-            .build())
+            .build();
+        Ok((frame, states))
     }
 
     pub(crate) fn background(&self) -> Color32F {
@@ -117,6 +120,7 @@ impl Canvas {
             .sync
             .wait()
             .map_err(|_| CompositorError::Unavailable)?;
+        let states = drawn.states;
         let damage = drawn.damage.into_iter().flatten().map(region).collect();
         self.age = 1;
         let whole = SmithayRectangle::from_size((self.size.w, self.size.h).into());
@@ -124,7 +128,7 @@ impl Canvas {
             .renderer
             .copy_framebuffer(&target, whole, RGBA_BYTE_ORDER)
             .map_err(|_| CompositorError::Unavailable)?;
-        Ok((mapping, damage))
+        Ok((mapping, damage, states))
     }
 
     fn pixels(&mut self, mapping: &PixmanMapping) -> Result<Vec<u8>, CompositorError> {

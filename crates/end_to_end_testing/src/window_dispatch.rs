@@ -5,6 +5,7 @@ use bon::Builder;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::{Connection, Dispatch, QueueHandle};
+use wayland_protocols::wp::presentation_time::client::wp_presentation::WpPresentation;
 use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEvent, XdgSurface};
 use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent, XdgToplevel};
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
@@ -22,6 +23,7 @@ pub(crate) struct WindowDispatch {
     compositor: Option<WlCompositor>,
     shell: Option<XdgWmBase>,
     shared_memory: Option<WlShm>,
+    presentation: Option<WpPresentation>,
     error: Option<TestClientError>,
     #[builder(default)]
     keyboard: KeyboardEvents,
@@ -38,6 +40,7 @@ impl WindowDispatch {
         self.compositor = registry_watch.bind(handle, 1..=1).ok();
         self.shared_memory = registry_watch.bind(handle, 1..=1).ok();
         self.shell = registry_watch.bind(handle, 1..=1).ok();
+        self.presentation = registry_watch.bind(handle, 1..=1).ok();
         self.keyboard = KeyboardEvents::bound_to(registry_watch.bind(handle, 5..=7).ok());
     }
 
@@ -59,6 +62,10 @@ impl WindowDispatch {
 
     pub(crate) fn take_error(&mut self) -> Result<(), TestClientError> {
         self.error.take().map_or(Ok(()), Err)
+    }
+
+    pub(crate) fn presentation(&self) -> Option<&WpPresentation> {
+        self.presentation.as_ref()
     }
 
     pub(crate) fn shell(&self) -> Option<&XdgWmBase> {

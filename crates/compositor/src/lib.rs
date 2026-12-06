@@ -2,6 +2,7 @@ mod captured_frame;
 mod compositor;
 mod compositor_error;
 mod compositor_state;
+mod frame_feedback;
 mod headless_output;
 mod host_view;
 mod input_action;

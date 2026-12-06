@@ -16,6 +16,7 @@ type BufferLayout = (i32, i32, i32, i32);
 pub(crate) struct WindowConfiguration {
     surface: WlSurface,
     colour: Colour,
+    opaque_buffer: bool,
     requested_size: (u32, u32),
     buffer_size: Option<(u32, u32)>,
     pending_size: Option<(i32, i32)>,
@@ -69,7 +70,7 @@ impl WindowConfiguration {
             .colour(self.colour)
             .build()?;
         let pool = shared_memory.create_pool(backing.descriptor(), size, queue, ());
-        let format = Format::Argb8888;
+        let format = self.buffer_format();
         let buffer = pool.create_buffer(0, wire_width, wire_height, stride, format, queue, ());
         pool.destroy();
         self.surface.attach(Some(&buffer), 0, 0);
@@ -78,6 +79,14 @@ impl WindowConfiguration {
         buffer.destroy();
         self.buffer_size = Some((width, height));
         Ok(())
+    }
+
+    fn buffer_format(&self) -> Format {
+        if self.opaque_buffer {
+            Format::Xrgb8888
+        } else {
+            Format::Argb8888
+        }
     }
 
     fn effective_size(&self) -> (u32, u32) {

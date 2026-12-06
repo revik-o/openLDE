@@ -1864,8 +1864,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "scripts/run_nested with weston-simple-shm: the pattern animates",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 4
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 7
+        }
+      }
     },
     {
       "id": "T-1040",

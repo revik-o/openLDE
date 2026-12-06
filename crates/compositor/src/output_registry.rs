@@ -53,6 +53,14 @@ impl OutputRegistry {
             .and_then(|identifier| area_of(&self.layout, identifier))
     }
 
+    pub(crate) fn primary_output(&self) -> Option<&Output> {
+        let identifier = self.layout.output_at(0.0, 0.0)?;
+        self.outputs
+            .iter()
+            .find(|(_, candidate)| **candidate == identifier)
+            .map(|(output, _)| output)
+    }
+
     pub(crate) fn covers(&self, x: f64, y: f64) -> bool {
         self.layout.output_at(x, y).is_some()
     }

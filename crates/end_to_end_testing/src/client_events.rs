@@ -6,6 +6,7 @@ use wayland_client::protocol::wl_shm_pool::WlShmPool;
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
 use wayland_client::protocol::wl_subsurface::WlSubsurface;
 use wayland_client::protocol::wl_surface::WlSurface;
+use wayland_protocols::wp::presentation_time::client::wp_presentation::WpPresentation;
 
 use crate::window_dispatch::WindowDispatch;
 
@@ -25,3 +26,4 @@ delegate_noop!(ClientEvents: ignore WlSubcompositor);
 delegate_noop!(ClientEvents: ignore WlSubsurface);
 delegate_noop!(WindowDispatch: ignore WlBuffer);
 delegate_noop!(WindowDispatch: ignore WlSurface);
+delegate_noop!(WindowDispatch: ignore WpPresentation);

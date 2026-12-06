@@ -34,6 +34,16 @@ pressed for every key event received while that window had keyboard focus. Both 
 dispatched, by `open_window` or `dispatch_pending`. Dropping the client releases the keyboard and the seat
 before it destroys its windows.
 
+`TestWindow::request_frame_callback` asks for `wl_surface.frame`, and
+`request_presentation_feedback` asks `wp_presentation` (version 1) for feedback; each then
+commits the surface without a new buffer and flushes. `frame_callback_done` and
+`presentation_feedback` answer for the latest request of their kind. Each new request replaces
+the earlier state. Both callback objects carry their own object data, so the answers are recorded
+as soon as any roundtrip or `dispatch_pending` reads them from the socket.
+`presentation_feedback` is `None` until the compositor sends `presented`, reported as
+`PresentationFeedback::Presented` with the refresh in nanoseconds, or `discarded`. It stays
+`None` for ever when the compositor does not advertise `wp_presentation`. The presentation
+timestamp, sequence and flags are not kept.
 The window queue likewise takes a `wl_pointer` once the seat announces the pointer capability. `TestWindow::pointer_events` lists, in order, the `PointerEvent` values received while that window had pointer focus: `Enter` and `Motion` with surface-local coordinates, `Leave`, `Button` with the evdev button code and whether it was pressed, and one `Axis` per pointer frame that carried a scroll value, with the horizontal and vertical values of that frame summed. Like the keys, the list changes only when events are dispatched, and the pointer is released with the keyboard.
 
 `SharedMemoryBuffer` uses a memfd created through `rustix` and fills it with ARGB8888
@@ -165,6 +175,7 @@ lib.rs: use image_buffer::ImageBuffer
 lib.rs: use image_comparison::ImageComparison
 lib.rs: use image_comparison_error::ImageComparisonError
 lib.rs: use output_description::OutputDescription
+lib.rs: use presentation_feedback::PresentationFeedback
 lib.rs: use pointer_event::PointerEvent
 lib.rs: use rectangle::Rectangle
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
@@ -181,6 +192,7 @@ output_description.rs: impl OutputDescription: fn mode(&self) ->(i32, i32, i32)
 output_description.rs: impl OutputDescription: fn name(&self) -> &str
 output_description.rs: impl OutputDescription: fn scale(&self) -> i32
 output_description.rs: struct OutputDescription
+presentation_feedback.rs: enum PresentationFeedback { Presented{ refresh_nanoseconds: u32 }, Discarded }
 pointer_event.rs: enum PointerEvent { Enter{ x: f64, y: f64 }, Leave, Motion{ x: f64, y: f64 }, Button{ button: u32, pressed: bool }, Axis{ horizontal: f64, vertical: f64 } }
 rectangle.rs: struct Rectangle
 rectangle.rs: struct Rectangle.height: u32
@@ -211,13 +223,18 @@ test_subsurface.rs: struct TestSubsurface
 test_surface.rs: impl TestSurface: fn commit(&self)
 test_surface.rs: struct TestSurface
 test_window.rs: impl TestWindow: fn close_requested(&self) -> bool
+test_window.rs: impl TestWindow: fn frame_callback_done(&self) -> bool
 test_window.rs: impl TestWindow: fn latest_configure_size(&self) -> Option<(i32, i32)>
+test_window.rs: impl TestWindow: fn presentation_feedback(&self) -> Option<PresentationFeedback>
 test_window.rs: impl TestWindow: fn pointer_events(&self) -> Vec<PointerEvent>
 test_window.rs: impl TestWindow: fn received_keys(&self) -> Vec<(u32, bool)>
+test_window.rs: impl TestWindow: fn request_frame_callback(&self)
+test_window.rs: impl TestWindow: fn request_presentation_feedback(&self)
 test_window.rs: struct TestWindow
 window_request.rs: impl WindowRequest: fn application_identifier(&self) -> &str
 window_request.rs: impl WindowRequest: fn colour(&self) -> Colour
 window_request.rs: impl WindowRequest: fn height(&self) -> u32
+window_request.rs: impl WindowRequest: fn opaque_buffer(&self) -> bool
 window_request.rs: impl WindowRequest: fn title(&self) -> &str
 window_request.rs: impl WindowRequest: fn width(&self) -> u32
 window_request.rs: struct WindowRequest

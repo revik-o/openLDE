@@ -19,6 +19,8 @@ pub struct WindowRequest {
     width: u32,
     height: u32,
     colour: Colour,
+    #[builder(default)]
+    opaque_buffer: bool,
 }
 
 impl WindowRequest {
@@ -40,6 +42,10 @@ impl WindowRequest {
 
     pub fn colour(&self) -> Colour {
         self.colour
+    }
+
+    pub fn opaque_buffer(&self) -> bool {
+        self.opaque_buffer
     }
 
     pub(crate) fn validate(&self) -> Result<(), TestClientError> {

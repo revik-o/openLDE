@@ -6,6 +6,7 @@ use openlde_configuration::KeyboardLayout;
 use openlde_window_management::{OutputIdentifier, OutputRecord};
 use smithay::backend::renderer::Color32F;
 use smithay::backend::renderer::damage::OutputDamageTracker;
+use smithay::backend::renderer::element::RenderElementStates;
 use smithay::backend::renderer::element::utils::CropRenderElement;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::winit::{
@@ -34,6 +35,7 @@ const WINDOW_HEIGHT: f64 = 800.0;
 type HostBackend = WinitGraphicsBackend<GlesRenderer>;
 type Tracked = (OutputDamageTracker, Size<i32, Physical>);
 type Damage = Option<Vec<Rectangle<i32, Physical>>>;
+type Painted = (Damage, RenderElementStates);
 type HostSource = (WinitEventLoop, HostView);
 
 thread_local! {
@@ -132,7 +134,7 @@ impl NestedBackend {
             .run(None, &mut state, |state| {
                 let handled = messages
                     .try_iter()
-                    .try_for_each(|message| window.handle(message, &state.windows));
+                    .try_for_each(|message| window.handle(message, state));
                 if handled.is_err() {
                     drawn = handled;
                     signal.stop();
@@ -166,18 +168,18 @@ impl HostWindow {
     fn handle(
         &mut self,
         message: HostMessage,
-        windows: &WindowRegistry,
+        state: &mut HeadlessState,
     ) -> Result<(), CompositorError> {
         match message {
             HostMessage::ContentChanged => {
                 self.backend.window().request_redraw();
                 Ok(())
             }
-            HostMessage::RedrawDue => self.draw(windows),
+            HostMessage::RedrawDue => self.draw(state),
         }
     }
 
-    fn draw(&mut self, windows: &WindowRegistry) -> Result<(), CompositorError> {
+    fn draw(&mut self, state: &mut HeadlessState) -> Result<(), CompositorError> {
         let size = self.backend.window_size();
         let scale = self.view().render_scale();
         let (mut tracker, age) = self
@@ -191,18 +193,20 @@ impl HostWindow {
                 },
                 |(tracker, _)| (tracker, self.backend.buffer_age().unwrap_or(0)),
             );
-        let damage = self.paint((&mut tracker, age), windows)?;
+        let (damage, states) = self.paint((&mut tracker, age), &state.windows)?;
         self.tracked = Some((tracker, size));
         self.backend
             .submit(damage.as_deref())
-            .map_err(|_| CompositorError::Unavailable)
+            .map_err(|_| CompositorError::Unavailable)?;
+        state.send_frame_feedback(&states);
+        Ok(())
     }
 
     fn paint(
         &mut self,
         (tracker, age): (&mut OutputDamageTracker, usize),
         windows: &WindowRegistry,
-    ) -> Result<Damage, CompositorError> {
+    ) -> Result<Painted, CompositorError> {
         let view = self.view();
         let (bounds, scale) = (view.output_bounds(), view.render_scale());
         let (renderer, mut target) = self
@@ -216,7 +220,7 @@ impl HostWindow {
         let drawn = tracker
             .render_output(renderer, &mut target, age, &elements, self.background)
             .map_err(|_| CompositorError::Unavailable)?;
-        Ok(drawn.damage.cloned())
+        Ok((drawn.damage.cloned(), drawn.states))
     }
 }
 
