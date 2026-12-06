@@ -4879,7 +4879,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "From T-2015 review round 1: %c should be the translated name (command_line may need a Locale), and %f/%u with several files launch once per file (the interface returns one command line today)."
     },
     {
       "id": "T-4003",
