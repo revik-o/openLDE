@@ -3225,7 +3225,7 @@
       ],
       "acceptance_tests": [
         "crates/application_launch/tests/desktop_entries.rs::localized_name_follows_locale",
-        "crates/application_launch/tests/desktop_entries.rs::exec_field_codes_are_expanded",
+        "crates/application_launch/tests/desktop_entries.rs::execute_field_codes_are_expanded",
         "crates/application_launch/tests/desktop_entries.rs::hidden_entries_are_skipped",
         "crates/application_launch/tests/desktop_entries.rs::parser_never_panics_on_arbitrary_input"
       ],
@@ -4866,7 +4866,7 @@
         "T-1050"
       ],
       "acceptance_tests": [
-        "crates/application_launch/tests/process_spawning.rs::exec_line_is_split_like_a_shell",
+        "crates/application_launch/tests/process_spawning.rs::execute_line_is_split_like_a_shell",
         "crates/application_launch/tests/process_spawning.rs::working_directory_follows_path_key"
       ],
       "files": [
