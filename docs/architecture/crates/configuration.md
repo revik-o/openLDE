@@ -24,7 +24,7 @@ The command line is user-visible, but the binaries currently print “nothing to
 
 `Configuration::default_path` is `$XDG_CONFIG_HOME/openlde/config.toml` when `XDG_CONFIG_HOME` is an absolute path, otherwise `$HOME/.config/openlde/config.toml`, and `None` when neither is usable. `load` treats a missing file as the defaults and any other read failure as an `Unreadable` problem.
 
-Parsing uses `toml::de::DeTable`, which keeps the span of every key; the span start becomes the line of a problem. `ConfigurationParser` walks the top-level sections, and `SettingEntry` wraps one key with its dotted path (`appearance.theme`), its line and its value, so a wrong type or unknown theme becomes `InvalidValue`, a key outside the known list becomes `UnknownKey`, and a document that does not parse becomes one `Syntax` problem with all defaults. Live reload is T-2005.
+Parsing uses `toml::de::DeTable::parse_recoverable`, which keeps the span of every key and returns the table it could recover together with every syntax error; the span start becomes the line of a problem. `ConfigurationParser` walks the top-level tables, and `SettingEntry` wraps one key with its dotted path (`appearance.theme`), its line and its value, so a wrong type or unknown theme becomes `InvalidValue` and a key outside the known list, including every key of an unknown section, becomes `UnknownKey`. The setting paths are spelled out once, in `ConfigurationParser::apply`. Each syntax error becomes one `Syntax` problem with its line, and the recovered table still loads, except the keys on a line that has a syntax error, which keep their default because the parser guesses a value for them. Live reload is T-2005.
 
 ## Boundaries
 

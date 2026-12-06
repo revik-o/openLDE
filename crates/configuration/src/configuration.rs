@@ -28,21 +28,19 @@ impl Configuration {
     pub fn load(path: &Path) -> LoadedConfiguration {
         match read_to_string(path) {
             Ok(text) => Self::from_toml(&text),
-            Err(error) if error.kind() == ErrorKind::NotFound => with_problems(Vec::new()),
-            Err(error) => with_problems(vec![ConfigurationProblem::Unreadable {
-                message: error.to_string(),
-            }]),
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                LoadedConfiguration::new(Self::default(), Vec::new())
+            }
+            Err(error) => LoadedConfiguration::new(
+                Self::default(),
+                vec![ConfigurationProblem::Unreadable {
+                    message: error.to_string(),
+                }],
+            ),
         }
     }
 
     pub fn default_path() -> Option<PathBuf> {
         default_configuration_path()
     }
-}
-
-fn with_problems(problems: Vec<ConfigurationProblem>) -> LoadedConfiguration {
-    LoadedConfiguration::builder()
-        .configuration(Configuration::default())
-        .problems(problems)
-        .build()
 }

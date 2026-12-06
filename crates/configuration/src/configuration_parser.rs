@@ -13,8 +13,6 @@ type TableItem<'table> = (
     &'table Spanned<DeValue<'table>>,
 );
 
-const SECTIONS: [&str; 3] = ["keyboard", "appearance", "dock"];
-
 #[derive(Builder)]
 pub(crate) struct ConfigurationParser<'text> {
     text: &'text str,
@@ -26,29 +24,22 @@ pub(crate) struct ConfigurationParser<'text> {
 
 impl<'text> ConfigurationParser<'text> {
     pub(crate) fn parse(text: &'text str) -> LoadedConfiguration {
-        match DeTable::parse(text) {
-            Ok(document) => Self::builder()
-                .text(text)
-                .build()
-                .read_root(document.get_ref()),
-            Err(error) => Self::builder()
-                .text(text)
-                .problems(vec![syntax_problem(text, &error)])
-                .build()
-                .finish(),
-        }
+        let (document, errors) = DeTable::parse_recoverable(text);
+        Self::builder()
+            .text(text)
+            .problems(
+                errors
+                    .iter()
+                    .map(|error| syntax_problem(text, error))
+                    .collect(),
+            )
+            .build()
+            .read_root(document.get_ref())
     }
 
     fn read_root(mut self, root: &DeTable<'_>) -> LoadedConfiguration {
         root.iter().for_each(|item| self.read_root_item(item));
-        self.finish()
-    }
-
-    fn finish(self) -> LoadedConfiguration {
-        LoadedConfiguration::builder()
-            .configuration(self.configuration)
-            .problems(self.problems)
-            .build()
+        LoadedConfiguration::new(self.configuration, self.problems)
     }
 
     fn entry<'item>(&self, section: &str, item: TableItem<'item>) -> SettingEntry<'item> {
@@ -66,8 +57,8 @@ impl<'text> ConfigurationParser<'text> {
 
     fn read_root_item(&mut self, item: TableItem<'_>) {
         let entry = self.entry("", item);
-        if !SECTIONS.contains(&entry.path()) {
-            return self.problems.push(entry.unknown());
+        if self.has_syntax_problem(entry.line()) {
+            return;
         }
         match entry.table() {
             Some(table) => table
@@ -79,9 +70,18 @@ impl<'text> ConfigurationParser<'text> {
 
     fn read_setting(&mut self, section: &str, item: TableItem<'_>) {
         let entry = self.entry(section, item);
+        if self.has_syntax_problem(entry.line()) {
+            return;
+        }
         if let Err(problem) = self.apply(&entry) {
             self.problems.push(problem);
         }
+    }
+
+    fn has_syntax_problem(&self, line: usize) -> bool {
+        self.problems.iter().any(|problem| {
+            matches!(problem, ConfigurationProblem::Syntax { line: found, .. } if *found == line)
+        })
     }
 
     fn apply(&mut self, entry: &SettingEntry<'_>) -> Result<(), ConfigurationProblem> {

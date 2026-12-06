@@ -19,6 +19,10 @@ impl<'value> SettingEntry<'value> {
         }
     }
 
+    pub(crate) fn line(&self) -> usize {
+        self.line
+    }
+
     pub(crate) fn path(&self) -> &str {
         &self.path
     }
