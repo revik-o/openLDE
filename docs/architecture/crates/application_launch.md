@@ -8,6 +8,24 @@ Desktop entries, launching applications and matching their first window to a spl
 - Launch through systemd transient scopes with xdg-activation tokens.
 - Match the first mapped window to its launch (token, app id, process id) to end the splash; time out cleanly.
 
+## Icon lookup
+
+`IconThemes::lookup` follows the freedesktop icon theme specification. The theme chain is the
+named theme, its `Inherits=` parents depth first (a theme seen twice is skipped), then
+`hicolor`; a theme without an `index.theme` in any base directory is skipped together with its
+parents. Within a theme the `Directories=` and `ScaledDirectories=` lists are walked in order:
+the first directory that matches the requested size and scale wins (`Fixed` equals the size,
+`Scalable` lies within `MinSize..=MaxSize`, `Threshold` within `Size ± Threshold`); when none
+matches, the file in the directory with the smallest size distance wins, the earlier directory
+on a tie. `png` is tried before `svg`; `xpm` is ignored. Each theme is looked up in every base
+directory, in order. Unthemed files directly inside a base directory (such as
+`/usr/share/pixmaps`) come last. An absolute path as the name is returned as is when it is an
+existing `png` or `svg` file.
+
+Results, including misses, are cached per `IconRequest` until `clear_cache`. The lookup reads
+the disk and runs off the compositor thread. `index.theme` is read by a small parser in
+`ini_document.rs`, to be replaced by the desktop entry reader once T-2015 has merged.
+
 ## Boundaries
 
 - May depend on: `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
@@ -24,6 +42,7 @@ icon_file.rs: struct IconFile.path: PathBuf
 icon_format.rs: enum IconFormat { Svg, Png }
 icon_request.rs: struct IconRequest
 icon_themes.rs: impl IconThemes: fn clear_cache(&self)
+icon_themes.rs: impl IconThemes: fn from_environment(theme_name: impl Into<String>) -> Self
 icon_themes.rs: impl IconThemes: fn lookup(&self, request: &IconRequest) -> Option<IconFile>
 icon_themes.rs: struct IconThemes
 lib.rs: use icon_file::IconFile
