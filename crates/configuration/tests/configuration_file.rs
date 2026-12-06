@@ -95,7 +95,6 @@ fn syntax_error_loses_only_its_line() {
 }
 
 #[test]
-#[ignore = "T-2004: failing until implemented"]
 fn duplicated_section_keeps_the_keys_of_both_copies() {
     let text = lines(&[
         "[keyboard]",
