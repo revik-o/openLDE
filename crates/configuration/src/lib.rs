@@ -3,11 +3,15 @@ mod backend_choice;
 mod command_line;
 mod command_line_error;
 mod configuration;
+mod configuration_location;
+mod configuration_parser;
 mod configuration_problem;
 mod dock_settings;
 mod keyboard_layout;
+mod line_number;
 mod loaded_configuration;
 mod session_options;
+mod setting_entry;
 mod theme_choice;
 
 pub use appearance_settings::AppearanceSettings;

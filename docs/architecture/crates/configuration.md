@@ -22,7 +22,9 @@ The command line is user-visible, but the binaries currently print “nothing to
 
 `Configuration` is the typed content of `$XDG_CONFIG_HOME/openlde/config.toml`, with the sections `keyboard` (`KeyboardLayout`), `appearance` (`AppearanceSettings`, with `theme` as a `ThemeChoice`) and `dock` (`DockSettings`, with `auto_hide`, true by default per ADR-0022). `Configuration::from_toml` and `Configuration::load` return a `LoadedConfiguration`: the configuration plus a list of `ConfigurationProblem` values. A problem never stops loading; the offending key keeps its default. A missing file gives the defaults without a problem. Reading the file is disk work, so callers load it off the compositor thread (ADR-0003).
 
-Status: T-2004 has only the signatures and failing acceptance tests so far; the parsing is not written yet.
+`Configuration::default_path` is `$XDG_CONFIG_HOME/openlde/config.toml` when `XDG_CONFIG_HOME` is an absolute path, otherwise `$HOME/.config/openlde/config.toml`, and `None` when neither is usable. `load` treats a missing file as the defaults and any other read failure as an `Unreadable` problem.
+
+Parsing uses `toml::de::DeTable`, which keeps the span of every key; the span start becomes the line of a problem. `ConfigurationParser` walks the top-level sections, and `SettingEntry` wraps one key with its dotted path (`appearance.theme`), its line and its value, so a wrong type or unknown theme becomes `InvalidValue`, a key outside the known list becomes `UnknownKey`, and a document that does not parse becomes one `Syntax` problem with all defaults. Live reload is T-2005.
 
 ## Boundaries
 
@@ -48,8 +50,8 @@ command_line.rs: struct CommandLine
 command_line_error.rs: enum CommandLineError { UnknownOption(String), MissingSocketName }
 command_line_error.rs: impl CommandLineError: fn usage_text(&self) -> String
 configuration.rs: impl Configuration: fn default_path() -> Option<PathBuf>
-configuration.rs: impl Configuration: fn from_toml(_text: &str) -> LoadedConfiguration
-configuration.rs: impl Configuration: fn load(_path: &Path) -> LoadedConfiguration
+configuration.rs: impl Configuration: fn from_toml(text: &str) -> LoadedConfiguration
+configuration.rs: impl Configuration: fn load(path: &Path) -> LoadedConfiguration
 configuration.rs: struct Configuration
 configuration.rs: struct Configuration.appearance: AppearanceSettings
 configuration.rs: struct Configuration.dock: DockSettings
