@@ -4,18 +4,24 @@ use std::thread::JoinHandle;
 
 use bon::Builder;
 use openlde_window_management::{OutputRecord, Rectangle, WindowIdentifier, WindowRecord};
+use smithay::reexports::calloop::EventSource;
 use smithay::reexports::calloop::channel::Sender;
 
 use crate::compositor_state::CompositorRequest;
+use crate::nested_backend::{NestedBackend, ParkedBackend};
 use crate::{CapturedFrame, CompositorError, SurfaceSnapshot, ToplevelSnapshot};
+
+pub(crate) enum CompositorLoop {
+    Thread(Sender<()>, JoinHandle<Result<(), CompositorError>>),
+    Nested(ParkedBackend),
+}
 
 #[derive(Builder)]
 #[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
 pub struct RunningCompositor {
     socket_path: PathBuf,
-    signal: Sender<()>,
     requests: Sender<CompositorRequest>,
-    thread: JoinHandle<Result<(), CompositorError>>,
+    compositor_loop: CompositorLoop,
 }
 
 impl RunningCompositor {
@@ -50,13 +56,24 @@ impl RunningCompositor {
         self.request(|reply| CompositorRequest::WindowGeometry(identifier, reply))
     }
 
+    pub fn run_until<Shutdown>(self, shutdown: Shutdown) -> Result<(), CompositorError>
+    where
+        Shutdown: EventSource<Ret = ()> + 'static,
+    {
+        match self.compositor_loop {
+            CompositorLoop::Nested(_) => NestedBackend::unpark()?.run_until(shutdown),
+            CompositorLoop::Thread(..) => Err(CompositorError::Unavailable),
+        }
+    }
+
     pub fn stop(self) -> Result<(), CompositorError> {
-        self.signal
-            .send(())
-            .map_err(|_| CompositorError::Unavailable)?;
-        self.thread
-            .join()
-            .map_err(|_| CompositorError::Unavailable)?
+        match self.compositor_loop {
+            CompositorLoop::Nested(_) => NestedBackend::unpark().map(drop),
+            CompositorLoop::Thread(signal, thread) => {
+                signal.send(()).map_err(|_| CompositorError::Unavailable)?;
+                thread.join().map_err(|_| CompositorError::Unavailable)?
+            }
+        }
     }
 
     fn request<Reply>(

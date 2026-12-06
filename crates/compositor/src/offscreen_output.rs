@@ -69,7 +69,7 @@ impl OffscreenOutput {
             .build())
     }
 
-    fn background(&self) -> Color32F {
+    pub(crate) fn background(&self) -> Color32F {
         Color32F::from(
             self.background_colour
                 .map(|channel| f32::from(channel) / f32::from(u8::MAX)),

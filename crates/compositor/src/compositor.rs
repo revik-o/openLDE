@@ -14,11 +14,14 @@ use smithay::reexports::calloop::{EventLoop, Interest, LoopHandle, LoopSignal, M
 use smithay::reexports::wayland_server::{Display, DisplayHandle, ListeningSocket};
 
 use crate::compositor_state::{CompositorRequest, HeadlessClient, HeadlessState};
+use crate::nested_backend::NestedBackend;
 use crate::offscreen_output::OffscreenOutput;
+use crate::running_compositor::CompositorLoop;
 use crate::{CompositorError, HeadlessOutput, RunningCompositor};
 
 type ThreadChannels = (Sender<LoopSender<()>>, Channel<CompositorRequest>);
 type Screens = (OffscreenOutput, Vec<OutputRecord>);
+type Served = (EventLoop<'static, HeadlessState>, HeadlessState);
 
 #[derive(Builder)]
 pub struct Compositor {
@@ -40,9 +43,7 @@ impl Compositor {
             .maybe_output(self.headless_output)
             .background_colour(self.background_colour)
             .build();
-        let socket_path = self.runtime_directory.join(self.socket_name);
-        let socket = ListeningSocket::bind_absolute(socket_path.clone())
-            .map_err(|_| CompositorError::Unavailable)?;
+        let (socket_path, socket) = bind_socket(self.runtime_directory.join(self.socket_name))?;
         let (sender, receiver) = channel();
         let (request_sender, request_receiver) = loop_channel();
         let thread = ThreadBuilder::new()
@@ -52,11 +53,30 @@ impl Compositor {
         let signal = receiver.recv().map_err(|_| CompositorError::Unavailable)?;
         Ok(RunningCompositor::builder()
             .socket_path(socket_path)
-            .signal(signal)
             .requests(request_sender)
-            .thread(thread)
+            .compositor_loop(CompositorLoop::Thread(signal, thread))
             .build())
     }
+
+    pub fn start_nested(self) -> Result<RunningCompositor, CompositorError> {
+        let offscreen = OffscreenOutput::builder()
+            .background_colour(self.background_colour)
+            .build();
+        let (socket_path, socket) = bind_socket(self.runtime_directory.join(self.socket_name))?;
+        let parked = NestedBackend::start(socket, offscreen)?.park();
+        let (request_sender, _) = loop_channel();
+        Ok(RunningCompositor::builder()
+            .socket_path(socket_path)
+            .requests(request_sender)
+            .compositor_loop(CompositorLoop::Nested(parked))
+            .build())
+    }
+}
+
+fn bind_socket(socket_path: PathBuf) -> Result<(PathBuf, ListeningSocket), CompositorError> {
+    let socket = ListeningSocket::bind_absolute(socket_path.clone())
+        .map_err(|_| CompositorError::Unavailable)?;
+    Ok((socket_path, socket))
 }
 
 fn default_output(headless_output: Option<HeadlessOutput>) -> OutputRecord {
@@ -81,14 +101,29 @@ fn run(
     (offscreen, outputs): Screens,
     (ready, requests): ThreadChannels,
 ) -> Result<(), CompositorError> {
-    let mut display = Display::<HeadlessState>::new().map_err(|_| CompositorError::Unavailable)?;
-    let mut state = HeadlessState::new(&display.handle(), offscreen);
+    let (mut event_loop, mut state) = serve_clients(socket, offscreen, || {})?;
     outputs
         .into_iter()
         .try_for_each(|record| state.connect_output(record))?;
-    let mut event_loop = EventLoop::try_new().map_err(|_| CompositorError::Unavailable)?;
     let loop_handle = event_loop.handle();
     request_channel(&loop_handle, requests)?;
+    ready
+        .send(stop_channel(&loop_handle, event_loop.get_signal())?)
+        .map_err(|_| CompositorError::Unavailable)?;
+    event_loop
+        .run(None, &mut state, |_| {})
+        .map_err(|_| CompositorError::Unavailable)
+}
+
+pub(crate) fn serve_clients(
+    socket: ListeningSocket,
+    offscreen: OffscreenOutput,
+    mut after_dispatch: impl FnMut() + 'static,
+) -> Result<Served, CompositorError> {
+    let mut display = Display::<HeadlessState>::new().map_err(|_| CompositorError::Unavailable)?;
+    let state = HeadlessState::new(&display.handle(), offscreen);
+    let event_loop = EventLoop::try_new().map_err(|_| CompositorError::Unavailable)?;
+    let loop_handle = event_loop.handle();
     client_listener(&loop_handle, socket, display.handle())?;
     let descriptor = display
         .as_fd()
@@ -100,16 +135,12 @@ fn run(
             move |_, _, state| {
                 display.dispatch_clients(state)?;
                 display.flush_clients()?;
+                after_dispatch();
                 Ok(PostAction::Continue)
             },
         )
         .map_err(|_| CompositorError::Unavailable)?;
-    ready
-        .send(stop_channel(&loop_handle, event_loop.get_signal())?)
-        .map_err(|_| CompositorError::Unavailable)?;
-    event_loop
-        .run(None, &mut state, |_| {})
-        .map_err(|_| CompositorError::Unavailable)
+    Ok((event_loop, state))
 }
 
 fn client_listener(

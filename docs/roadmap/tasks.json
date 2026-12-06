@@ -752,8 +752,24 @@
         "crates/compositor/tests/"
       ],
       "manual_check": "scripts/run_nested shows the background; weston-simple-shm shows its pattern inside",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 5
+        }
+      }
     },
     {
       "id": "T-1015",

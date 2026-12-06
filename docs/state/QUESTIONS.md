@@ -6,6 +6,88 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-T1014-3 (2026-12-06) T-1014: round 2 fixes have no acceptance test; resize scales the output
+
+For the lead.
+
+1. Review item 1 is fixed by drawing the whole startup-sized output scaled to fit the host
+   window. `NESTED-1` keeps its mode, so output, mode, render target and placement agree.
+   Options: A (recommended) keep this for T-1014; B a follow-up task where the output follows
+   the host size, which announces a new mode and moves windows, and needs
+   `output_registry.rs`, `window_registry.rs` and `compositor_state.rs`, none in the brief.
+2. Neither fix has an automated test, and the existing helpers cannot express one:
+   - Resize: the headless host never configures a new size. Options: A (recommended) accept
+     review by probe; B give the host compositor a way to resize a toplevel, then assert that
+     a client placed in the nested output still shows in `host.render_frame()` at 400 by 240
+     (the nested client also needs no frame callback for this); C a unit test of
+     `HostWindow::fitted_scale`, which first has to become a free function.
+   - Drop: `start_nested` needs the main thread, which libtest does not give a test. Options:
+     A (recommended) a `harness = false` test target in `crates/compositor` or
+     `crates/session` that starts a headless host, calls `start_nested`, drops the handle and
+     asserts that connecting to the socket fails and the socket file is gone; B accept review
+     by probe.
+3. The drop fix was probed with a temporary patch to `main.rs`, since reverted: connecting
+   worked before the drop and failed after it, and the socket file was removed. The resize fix
+   was not run against a resizing host.
+4. A handle dropped on a thread other than the starting one still keeps the resources until
+   that thread ends: they are `!Send` and parked in its thread-local. The crate page says so.
+
+Answer: (lead, nothing needed from the human) 1: A, scaling stays; T-1083 makes the output follow the host size. 2: resize B is T-1083's; drop A, acceptance test 3 (`nested_drop.rs`, `harness = false`).
+
+## Q-T1014-2 (2026-12-05) T-1014: one public method beyond the brief, and what nested mode lacks
+
+For the lead.
+
+- `RunningCompositor::run_until(shutdown)` is not in the brief's public interface. winit only
+  runs on the main thread, so the nested loop cannot run on a spawned thread, and the caller
+  needs a way to run it that ends on SIGTERM. Options: A (recommended) accept the method;
+  B another shape, which still needs some public way to run or wait.
+- The brief's goal says the window "takes keyboard and pointer input". Host input events arrive
+  and are dropped: there is no seat before T-1016 and T-1017, and their dependencies do not
+  include T-1014. Recommendation: whichever of them lands after this task forwards the nested
+  events.
+- Clients get no frame callbacks (T-1039), so in nested mode a client that waits for them shows
+  only its first frame.
+- The manual check with `foot` was not run: `foot` is not installed here, and this session did
+  not open a window on a real desktop. `foot` may also need globals the compositor lacks.
+- Files outside the brief's list, inside the `tasks.json` list: `compositor/src/lib.rs`
+  (`mod nested_backend;`) and `offscreen_output.rs` (`background` is now `pub(crate)`).
+- New locked crate: `nix` 0.31.3 (MIT), through calloop's `signals` feature in `session`.
+
+Answer: (lead, nothing needed from the human) A: `run_until` accepted. Forwarding nested input goes to T-1016 and T-1017 (they now depend on T-1014); frame callbacks stay with T-1039.
+
+## Q-T1014-1 (2026-12-05) T-1014: what the acceptance test needs, and what it does not cover
+
+For the lead; no human input is needed unless CI turns red.
+
+To enable: delete the `#[ignore = "T-1014: failing until implemented"]` line in
+`crates/session/tests/nested_startup.rs`. `scripts/smoke_test` already runs that test file and
+needs no change. The test brings its own host (the headless compositor) and sets
+`LIBGL_ALWAYS_SOFTWARE=1`, so it needs no running desktop session.
+
+Findings from a throwaway probe (Smithay `winit::init::<GlesRenderer>` against the headless
+host, not committed), for the implementer:
+
+- `winit::init` panics off the main thread ("Initializing the event loop outside of the main
+  thread"). `start_nested()` cannot call it on a spawned thread the way `start_headless` works.
+- On the main thread it initialised a 1280 x 800 window and submitted one frame. A second
+  `submit` did not return within 15 s, because the headless host sends no frame callbacks. The
+  implementation must never submit while the host still owes a frame callback, or must not wait
+  for one at all. A hidden window on a real host is expected to behave the same way.
+
+Not verified: that the CI runner has the Mesa EGL runtime. `.github/workflows/ci.yml` installs
+`libegl-dev` without recommended packages and is protected. If the enabled test fails there in
+EGL initialisation, the human has to add `libegl-mesa0` and `libgl1-mesa-dri` to it.
+
+Gap: the brief's test does not check that a window appears on the host, so an `openlde --nested`
+that only started a headless compositor would pass it.
+
+- A (recommended): also assert that `host.toplevel_snapshots()` has a mapped toplevel after the
+  socket is printed. The probe's window was listed by the host (mapping state not checked).
+- B: leave it to the manual check with `scripts/run_nested`.
+
+Answer: (lead, nothing needed from the human) A: the test also asserts a mapped toplevel on the host (acceptance test 2). If CI lacks Mesa, the lead asks the human then.
+
 ## Q-T1013-3 (2026-12-05) T-1013: follow-up 1 needs a file outside the brief
 
 For the lead. Follow-up 1 of review round 2 is not fixed. After `WindowList::place_waiting`, the

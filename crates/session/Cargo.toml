@@ -13,7 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 bon.workspace = true
-calloop.workspace = true
+calloop = { workspace = true, features = ["signals"] }
 tokio.workspace = true
 tracing.workspace = true
 tracing-appender.workspace = true
@@ -28,6 +28,8 @@ openlde_theme.workspace = true
 openlde_configuration.workspace = true
 
 [dev-dependencies]
+openlde_end_to_end_testing.workspace = true
+rustix = { workspace = true, features = ["process"] }
 tempfile.workspace = true
 
 [lints]

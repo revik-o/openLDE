@@ -3,6 +3,7 @@ mod compositor;
 mod compositor_error;
 mod compositor_state;
 mod headless_output;
+mod nested_backend;
 mod offscreen_output;
 mod output_registry;
 mod render_list;

@@ -9,6 +9,12 @@ The `openlde` binary. Starts the process, builds the calloop event loop, the ser
 - Translate between `system_services` events and `shell_interface` view models, so neither crate depends on the other.
 - Install the panic hook that writes a crash report; after two crashes within a minute restart in safe mode without the shell UI.
 
+## Nested mode
+
+`openlde --nested [--socket <name>]` runs the compositor's nested backend on the main thread. The socket is `$XDG_RUNTIME_DIR/<name>`, by default `openlde-<process id>`; without `XDG_RUNTIME_DIR` it fails. Once the window is open and the socket bound it prints `WAYLAND_DISPLAY=<name>` on stdout and serves clients until SIGTERM or the host window closes, then exits with 0. A failure is logged and exits with 1. `--help` and `--version` are answered first, and every other backend choice still reports that there is nothing to run.
+
+SIGTERM arrives through calloop's `Signals` source, which blocks the signal and reads it from a signalfd. `main` therefore creates it before anything starts a thread, so every thread inherits the mask. Two consequences: a SIGTERM during startup waits until the loop runs, so a start that hangs on an unresponsive host needs SIGKILL; and child processes would inherit the blocked signal, so whatever launches applications must restore the mask in the child. SIGINT keeps its default action.
+
 The session logger sends events to stderr and a file using background writers.
 The file is named `session-<UTC time>.log`, where the time is seconds since the
 UTC epoch with nine fractional digits; an existing file is reported as an error.
