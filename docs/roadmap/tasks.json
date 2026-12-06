@@ -936,14 +936,15 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/focus.rs::new_window_receives_keyboard_focus",
-        "crates/compositor/tests/focus.rs::click_moves_keyboard_focus"
+        "crates/compositor/tests/focus.rs::click_moves_keyboard_focus",
+        "crates/compositor/tests/focus.rs::closing_the_focused_window_focuses_the_next"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
         "docs/architecture/crates/compositor.md"
       ],
-      "manual_check": null,
+      "manual_check": "scripts/run_nested with two clients: clicking the lower window raises it and typing goes to it",
       "status": "todo",
       "routing": {}
     },
