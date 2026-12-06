@@ -1974,7 +1974,7 @@
         "tests/scenarios/boot_to_background.toml",
         "docs/architecture/crates/session.md"
       ],
-      "manual_check": "From a text console run openlde: the background fills the laptop panel; the quit shortcut returns to the console",
+      "manual_check": "From a text console run openlde: the background fills the laptop panel; pkill -TERM openlde from another console returns to the first",
       "status": "todo",
       "routing": {}
     },
