@@ -773,7 +773,8 @@ maps `exec` to `execute`, so the brief's `ExecError` and the acceptance test
 
 Recommendation: A, since the key name stays a string literal (`Exec=`) and only identifiers change.
 
-Answer:
+Answer: (lead, nothing needed from the human) A: identifiers say `execute`; the brief, tasks.json
+and T-4002's test id are renamed.
 ## Q-T1041-1 (2026-12-06) Step vocabulary for boot_to_background.toml
 
 For the lead. `tests/scenarios/boot_to_background.toml` needs steps the documented vocabulary
