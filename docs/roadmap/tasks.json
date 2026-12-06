@@ -738,7 +738,8 @@
       ],
       "acceptance_tests": [
         "scripts/smoke_test: openlde --nested starts, accepts a test client and exits within 2 s of SIGTERM",
-        "crates/session/tests/nested_startup.rs::nested_window_is_mapped_on_the_host"
+        "crates/session/tests/nested_startup.rs::nested_window_is_mapped_on_the_host",
+        "crates/compositor/tests/nested_drop.rs::dropped_nested_handle_releases_the_socket"
       ],
       "files": [
         "crates/compositor/src/",
@@ -747,7 +748,8 @@
         "crates/session/src/",
         "crates/session/Cargo.toml",
         "docs/architecture/crates/session.md",
-        "scripts/run_nested"
+        "scripts/run_nested",
+        "crates/compositor/tests/"
       ],
       "manual_check": "Run scripts/run_nested: a window opens with the background colour",
       "status": "todo",
@@ -8020,6 +8022,29 @@
         "docs/roadmap/tasks.json"
       ],
       "manual_check": "Go or no-go for 1.0",
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1083",
+      "title": "Nested output follows the host window's size",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [
+        "T-1014"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/nested_resize.rs::resized_host_window_announces_the_new_mode",
+        "crates/compositor/tests/nested_resize.rs::window_stays_visible_after_the_host_window_shrinks"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "scripts/run_nested, resize the window: not stretched, windows stay inside",
       "status": "todo",
       "routing": {}
     }
