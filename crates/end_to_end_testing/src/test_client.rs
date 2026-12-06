@@ -89,6 +89,12 @@ impl TestClient {
         queue.keymap_text().map(str::to_owned)
     }
 
+    pub fn keyboard_leave_count(&self) -> usize {
+        self.window_queue
+            .as_ref()
+            .map_or(0, WindowQueue::keyboard_leave_count)
+    }
+
     fn with_observed_registry<Answer>(
         &self,
         query: ObservedQuery<Answer>,

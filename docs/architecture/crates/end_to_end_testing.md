@@ -34,6 +34,8 @@ pressed for every key event received while that window had keyboard focus. Both 
 dispatched, by `open_window` or `dispatch_pending`. Dropping the client releases the keyboard and the seat
 before it destroys its windows.
 
+`TestClient::keyboard_leave_count` counts the `wl_keyboard.leave` events the client received, which `received_keys` does not show (T-1043).
+
 `TestWindow::set_selection` and `set_primary_selection` offer one mime type with its bytes as the
 clipboard or the primary selection of the window's client. `offered_mime_types` and
 `offered_primary_mime_types` list the types the compositor offered to that client while it had keyboard
@@ -282,6 +284,7 @@ surface_session.rs: struct SurfaceSession
 test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
 test_client.rs: impl TestClient: fn dispatch_pending(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn global_interfaces(&self) -> Result<Vec<String>, TestClientError>
+test_client.rs: impl TestClient: fn keyboard_leave_count(&self) -> usize
 test_client.rs: impl TestClient: fn keymap_text(&self) -> Option<String>
 test_client.rs: impl TestClient: fn open_window(&mut self, request: &WindowRequest) -> Result<TestWindow, TestClientError>
 test_client.rs: impl TestClient: fn outputs(&self) -> Result<Vec<OutputDescription>, TestClientError>

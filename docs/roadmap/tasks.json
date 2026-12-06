@@ -2115,8 +2115,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "Ctrl+Alt+F3 and back restores the desktop with all windows",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-1044",
@@ -8407,6 +8423,28 @@
       "acceptance_tests": [
         "crates/compositor/tests/drm_modes.rs::failed_frame_is_retried_before_giving_up",
         "crates/compositor/tests/frame_feedback.rs::callbacks_follow_the_output_a_window_is_on"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1089",
+      "title": "Session shortcuts never reach clients; typed shortcut result",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1043"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/session_pause.rs::virtual_terminal_shortcut_is_not_sent_to_clients"
       ],
       "files": [
         "crates/compositor/src/",

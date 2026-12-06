@@ -19,6 +19,8 @@ pub(crate) struct KeyboardEvents {
     keymap_text: Option<String>,
     #[builder(default)]
     serials: LatestSerial,
+    #[builder(default)]
+    leave_count: usize,
 }
 
 impl KeyboardEvents {
@@ -32,6 +34,10 @@ impl KeyboardEvents {
 
     pub(crate) fn keymap_text(&self) -> Option<&str> {
         self.keymap_text.as_deref()
+    }
+
+    pub(crate) fn leave_count(&self) -> usize {
+        self.leave_count
     }
 
     pub(crate) fn logs_mutable(&mut self) -> &mut SurfaceLogs<(u32, bool)> {
@@ -64,7 +70,10 @@ impl KeyboardEvents {
                 self.serials.record(serial);
                 self.logs.enter(&surface);
             }
-            KeyboardEvent::Leave { .. } => self.logs.leave(),
+            KeyboardEvent::Leave { .. } => {
+                self.leave_count += 1;
+                self.logs.leave();
+            }
             KeyboardEvent::Key {
                 serial, key, state, ..
             } => {

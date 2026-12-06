@@ -1,6 +1,6 @@
 use std::sync::mpsc::Sender;
 
-use openlde_input::{DeviceCapabilities, DeviceKind, DeviceSettings};
+use openlde_input::{DeviceCapabilities, DeviceKind, DeviceSettings, SessionShortcut};
 use openlde_window_management::OutputLayout;
 use smithay::backend::input::{AbsolutePositionEvent, Event, InputEvent, PointerMotionEvent};
 use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
@@ -32,6 +32,7 @@ pub(crate) fn listen_to_devices(
     devices
         .udev_assign_seat(&session.seat())
         .map_err(unavailable)?;
+    let mut session = session.clone();
     loop_handle
         .insert_source(
             LibinputInputBackend::new(devices.clone()),
@@ -40,6 +41,7 @@ pub(crate) fn listen_to_devices(
                 if let Some(action) = translate(event, state) {
                     let _ = state.apply_input(action);
                 }
+                switch_terminal(&mut session, state);
                 if state.windows.arrangement() != arrangement {
                     let _ = messages.send(DrmMessage::ContentChanged);
                 }
@@ -47,6 +49,14 @@ pub(crate) fn listen_to_devices(
         )
         .map_err(unavailable)?;
     Ok(devices)
+}
+
+fn switch_terminal(session: &mut LibSeatSession, state: &mut HeadlessState) {
+    if let Some(SessionShortcut::SwitchToVirtualTerminal(terminal)) =
+        state.requested_shortcut.take()
+    {
+        let _ = session.change_vt(i32::from(terminal));
+    }
 }
 
 fn translate(event: DeviceEvent, state: &HeadlessState) -> Option<InputAction> {

@@ -1,3 +1,4 @@
+use openlde_input::SessionShortcut;
 use smithay::backend::input::{
     AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, InputBackend, InputEvent,
     InputTime, KeyState, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
@@ -141,8 +142,18 @@ impl HeadlessState {
         (keycode, state, time): (Keycode, KeyState, InputTime),
     ) {
         let serial = SERIAL_COUNTER.next_serial();
-        keyboard.input::<(), _>(self, keycode, state, serial, time, |_, _, _| {
-            FilterResult::Forward
+        keyboard.input::<(), _>(self, keycode, state, serial, time, |headless, _, keysym| {
+            headless.intercept_shortcut(state, keysym.modified_sym().raw())
         });
+    }
+
+    fn intercept_shortcut(&mut self, state: KeyState, keysym: u32) -> FilterResult<()> {
+        let Some(shortcut) = SessionShortcut::from_keysym(keysym) else {
+            return FilterResult::Forward;
+        };
+        if state == KeyState::Pressed {
+            self.requested_shortcut = Some(shortcut);
+        }
+        FilterResult::Intercept(())
     }
 }

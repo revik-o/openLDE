@@ -83,6 +83,10 @@ impl WindowQueue {
         self.objects.state().keyboard().keymap_text()
     }
 
+    pub(crate) fn keyboard_leave_count(&self) -> usize {
+        self.objects.state().keyboard().leave_count()
+    }
+
     pub(crate) fn dispatch_pending(&mut self) -> Result<(), TestClientError> {
         self.objects
             .dispatch_pending()

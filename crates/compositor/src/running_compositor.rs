@@ -62,6 +62,14 @@ impl RunningCompositor {
         self.send_input(InputAction::scroll(horizontal, vertical))
     }
 
+    pub fn pause_session(&self) -> Result<(), CompositorError> {
+        self.request(CompositorRequest::PauseSession)?
+    }
+
+    pub fn activate_session(&self) -> Result<(), CompositorError> {
+        self.request(CompositorRequest::ActivateSession)?
+    }
+
     fn send_input(&self, action: InputAction) -> Result<(), CompositorError> {
         self.request(|reply| CompositorRequest::Input(action, reply))?
     }
