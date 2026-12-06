@@ -1444,14 +1444,17 @@
       "acceptance_tests": [
         "crates/compositor/tests/popups.rs::popup_is_positioned_by_positioner",
         "crates/compositor/tests/popups.rs::popup_flips_when_it_would_leave_the_output",
-        "crates/compositor/tests/popups.rs::click_outside_dismisses_grabbing_popup"
+        "crates/compositor/tests/popups.rs::click_outside_dismisses_grabbing_popup",
+        "crates/compositor/tests/popups.rs::popup_is_drawn_above_its_parent_and_receives_pointer"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "scripts/run_nested with gnome-text-editor: menus open in place, highlight, close on outside click",
       "status": "todo",
       "routing": {}
     },
