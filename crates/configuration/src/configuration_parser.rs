@@ -57,14 +57,12 @@ impl<'text> ConfigurationParser<'text> {
 
     fn read_root_item(&mut self, item: TableItem<'_>) {
         let entry = self.entry("", item);
-        if self.has_syntax_problem(entry.line()) {
-            return;
-        }
         match entry.table() {
             Some(table) => table
                 .iter()
                 .for_each(|child| self.read_setting(entry.path(), child)),
-            None => self.problems.push(entry.invalid("expected a table")),
+            None if self.has_syntax_problem(entry.line()) => {}
+            None => self.problems.push(entry.unknown()),
         }
     }
 
