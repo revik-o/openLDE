@@ -691,3 +691,17 @@ Recommendation: B. Opus has been a careful reviewer (T-1011 round 3 used a mutat
 a test), and the later Codex audit keeps the two-vendor check.
 
 Answer:
+
+## Q-0030 (2026-12-06) Start M2 tasks that do not touch the compositor before the M1 gate?
+
+For the human. While reviews wait for a second vendor (Q-0028), the ready work is all in the
+compositor, where unreviewed branches pile up conflicts. Several M2 tasks only need the
+crates that exist and touch no compositor code: colour, spacing and text tokens (T-2001 to
+T-2003), the configuration file (T-2004), icon theme lookup and desktop entries
+(T-2014, T-2015). The plan gates every M2 task on the M1 gate (T-1070).
+
+- A (recommended): start those six early; they merge only after the M1 gate, so the gate
+  still means what it says.
+- B: keep the plan's order.
+
+Answer:
