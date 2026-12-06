@@ -779,16 +779,21 @@
       "type": "test_infrastructure",
       "tier": "mid",
       "dependencies": [
-        "T-1014"
+        "T-1014",
+        "T-1039"
       ],
       "acceptance_tests": [
-        "scripts/smoke_test: nested session shows a test window, captured pixels match its colour, exit code 0"
+        "crates/end_to_end_testing/tests/nested_session.rs::test_window_colour_reaches_the_host_frame",
+        "crates/end_to_end_testing/tests/nested_session.rs::nested_session_quits_cleanly_with_a_window_open",
+        "scripts/smoke_test: runs nested_session.rs after the version checks"
       ],
       "files": [
         "crates/end_to_end_testing/src/",
         "crates/end_to_end_testing/Cargo.toml",
         "docs/architecture/crates/end_to_end_testing.md",
-        "scripts/smoke_test"
+        "scripts/smoke_test",
+        "crates/end_to_end_testing/tests/",
+        "crates/session/tests/nested_startup.rs"
       ],
       "manual_check": null,
       "status": "todo",
