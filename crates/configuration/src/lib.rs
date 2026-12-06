@@ -1,11 +1,23 @@
+mod appearance_settings;
 mod backend_choice;
 mod command_line;
 mod command_line_error;
+mod configuration;
+mod configuration_problem;
+mod dock_settings;
 mod keyboard_layout;
+mod loaded_configuration;
 mod session_options;
+mod theme_choice;
 
+pub use appearance_settings::AppearanceSettings;
 pub use backend_choice::BackendChoice;
 pub use command_line::CommandLine;
 pub use command_line_error::CommandLineError;
+pub use configuration::Configuration;
+pub use configuration_problem::ConfigurationProblem;
+pub use dock_settings::DockSettings;
 pub use keyboard_layout::KeyboardLayout;
+pub use loaded_configuration::LoadedConfiguration;
 pub use session_options::SessionOptions;
+pub use theme_choice::ThemeChoice;
