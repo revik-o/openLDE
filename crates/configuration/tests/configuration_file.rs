@@ -6,7 +6,6 @@ fn lines(entries: &[&str]) -> String {
 }
 
 #[test]
-#[ignore = "T-2004: failing until implemented"]
 fn missing_file_gives_defaults() {
     let directory = tempdir().expect("temporary directory");
     let loaded = Configuration::load(&directory.path().join("openlde").join("config.toml"));
@@ -18,7 +17,6 @@ fn missing_file_gives_defaults() {
 }
 
 #[test]
-#[ignore = "T-2004: failing until implemented"]
 fn invalid_value_reports_line_and_key() {
     let text = lines(&[
         "[appearance]",
@@ -46,7 +44,6 @@ fn invalid_value_reports_line_and_key() {
 }
 
 #[test]
-#[ignore = "T-2004: failing until implemented"]
 fn unknown_key_is_reported_but_not_fatal() {
     let text = lines(&[
         "[dock]",
