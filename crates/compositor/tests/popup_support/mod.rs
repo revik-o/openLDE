@@ -1,0 +1,177 @@
+use std::fs::create_dir_all;
+use std::path::Path;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use openlde_compositor::{
+    CapturedFrame, Compositor, CompositorError, HeadlessOutput, RunningCompositor,
+};
+use openlde_end_to_end_testing::{
+    Colour, PointerEvent, Rectangle as RelativeRectangle, TestClient, TestClientError, TestWindow,
+    WindowRequest,
+};
+use openlde_window_management::Rectangle as OutputRectangle;
+
+mod shadowed;
+
+pub use shadowed::{
+    flipping_menu, hover_popup, menu_request, open_shadowed_parent, shadowed_inset,
+};
+
+pub const OUTPUT_HEIGHT: i32 = 480;
+pub const LEFT_BUTTON: u32 = 0x110;
+pub const PARENT_COLOUR: [u8; 4] = [200, 40, 60, 255];
+pub const POPUP_COLOUR: [u8; 4] = [240, 200, 20, 255];
+const OUTPUT_WIDTH: u32 = 640;
+const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
+const POLL_INTERVAL: Duration = Duration::from_millis(5);
+
+pub fn start_popup_compositor(name: &str) -> Result<RunningCompositor, CompositorError> {
+    let runtime_directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    create_dir_all(&runtime_directory).map_err(|_| CompositorError::Unavailable)?;
+    let height = u32::try_from(OUTPUT_HEIGHT).map_err(|_| CompositorError::Unavailable)?;
+    let output = HeadlessOutput::builder()
+        .width(OUTPUT_WIDTH)
+        .height(height)
+        .scale(1.0)
+        .build();
+    Compositor::builder()
+        .headless_output(output)
+        .runtime_directory(runtime_directory)
+        .socket_name("wl")
+        .build()
+        .start_headless()
+}
+
+pub fn open_parent(
+    client: &mut TestClient,
+    size: (u32, u32),
+) -> Result<TestWindow, TestClientError> {
+    open_parent_with_geometry(client, size, None)
+}
+
+fn open_parent_with_geometry(
+    client: &mut TestClient,
+    (width, height): (u32, u32),
+    geometry: Option<RelativeRectangle>,
+) -> Result<TestWindow, TestClientError> {
+    let request = WindowRequest::builder()
+        .title("Popup parent")
+        .application_identifier("org.openlde.PopupParent")
+        .width(width)
+        .height(height)
+        .colour(Colour::opaque(200, 40, 60))
+        .maybe_window_geometry(geometry)
+        .build();
+    client.open_window(&request)
+}
+
+pub fn newest_geometry(running: &RunningCompositor) -> Option<OutputRectangle> {
+    let record = running.window_list_snapshot().ok()?.pop()?;
+    running.window_geometry(record.identifier).ok()?
+}
+
+pub fn relative((x, y): (u32, u32), (width, height): (u32, u32)) -> RelativeRectangle {
+    RelativeRectangle {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+pub fn on_output(parent: OutputRectangle, area: RelativeRectangle) -> Option<OutputRectangle> {
+    Some(
+        OutputRectangle::builder()
+            .x(parent.x.checked_add(i32::try_from(area.x).ok()?)?)
+            .y(parent.y.checked_add(i32::try_from(area.y).ok()?)?)
+            .width(i32::try_from(area.width).ok()?)
+            .height(i32::try_from(area.height).ok()?)
+            .build(),
+    )
+}
+
+pub fn centre_of(area: OutputRectangle) -> (f64, f64) {
+    (
+        f64::from(area.x) + f64::from(area.width) / 2.0,
+        f64::from(area.y) + f64::from(area.height) / 2.0,
+    )
+}
+
+pub fn first_wrong_pixel(
+    frame: &CapturedFrame,
+    area: OutputRectangle,
+    colour: [u8; 4],
+) -> Option<(i32, i32)> {
+    (area.y..area.y + area.height)
+        .flat_map(|y| (area.x..area.x + area.width).map(move |x| (x, y)))
+        .find(|&position| !pixel_is(frame, position, colour))
+}
+
+pub fn pixel_is(frame: &CapturedFrame, (x, y): (i32, i32), colour: [u8; 4]) -> bool {
+    match (u32::try_from(x), u32::try_from(y)) {
+        (Ok(horizontal), Ok(vertical)) => frame.pixel_at(horizontal, vertical) == Some(colour),
+        _ => false,
+    }
+}
+
+pub fn click_at(running: &RunningCompositor, (x, y): (f64, f64)) -> Result<(), CompositorError> {
+    running.move_pointer_to(x, y)?;
+    running.press_pointer_button(LEFT_BUTTON)?;
+    running.release_pointer_button(LEFT_BUTTON)
+}
+
+fn poll(
+    mut step: impl FnMut() -> Result<bool, TestClientError>,
+    limit: Duration,
+) -> Result<(), TestClientError> {
+    let started = Instant::now();
+    while started.elapsed() < limit && step()? {
+        sleep(POLL_INTERVAL);
+    }
+    Ok(())
+}
+
+pub fn dispatch_while(
+    client: &mut TestClient,
+    waiting: impl Fn() -> bool,
+) -> Result<(), TestClientError> {
+    poll(
+        || {
+            let keep_going = waiting();
+            if keep_going {
+                client.dispatch_pending()?;
+            }
+            Ok(keep_going)
+        },
+        EVENT_TIMEOUT,
+    )
+}
+
+pub fn dispatch_both_for(
+    first: &mut TestClient,
+    second: &mut TestClient,
+    duration: Duration,
+) -> Result<(), TestClientError> {
+    poll(
+        || {
+            first.dispatch_pending()?;
+            second.dispatch_pending()?;
+            Ok(true)
+        },
+        duration,
+    )
+}
+
+pub fn pressed_buttons(events: &[PointerEvent]) -> Vec<u32> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            PointerEvent::Button {
+                button,
+                pressed: true,
+            } => Some(*button),
+            _ => None,
+        })
+        .collect()
+}

@@ -7,6 +7,7 @@ use wayland_client::WEnum;
 use wayland_client::protocol::wl_keyboard::{Event as KeyboardEvent, KeyState, WlKeyboard};
 use wayland_client::protocol::wl_seat::WlSeat;
 
+use crate::latest_serial::LatestSerial;
 use crate::surface_logs::SurfaceLogs;
 
 #[derive(Builder, Debug, Default)]
@@ -16,11 +17,17 @@ pub(crate) struct KeyboardEvents {
     #[builder(default)]
     logs: SurfaceLogs<(u32, bool)>,
     keymap_text: Option<String>,
+    #[builder(default)]
+    serials: LatestSerial,
 }
 
 impl KeyboardEvents {
-    pub(crate) fn bound_to(seat: Option<WlSeat>) -> Self {
-        Self::builder().maybe_seat(seat).build()
+    pub(crate) fn bound_to(seat: Option<WlSeat>, serials: LatestSerial) -> Self {
+        Self::builder().maybe_seat(seat).serials(serials).build()
+    }
+
+    pub(crate) fn seat(&self) -> Option<&WlSeat> {
+        self.seat.as_ref()
     }
 
     pub(crate) fn keymap_text(&self) -> Option<&str> {
@@ -51,9 +58,19 @@ impl KeyboardEvents {
                 size,
                 ..
             } => self.keymap_text = read_keymap(descriptor, size),
-            KeyboardEvent::Enter { surface, .. } => self.logs.enter(&surface),
+            KeyboardEvent::Enter {
+                serial, surface, ..
+            } => {
+                self.serials.record(serial);
+                self.logs.enter(&surface);
+            }
             KeyboardEvent::Leave { .. } => self.logs.leave(),
-            KeyboardEvent::Key { key, state, .. } => self.record(key, state),
+            KeyboardEvent::Key {
+                serial, key, state, ..
+            } => {
+                self.serials.record(serial);
+                self.record(key, state);
+            }
             _ => {}
         }
     }

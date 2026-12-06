@@ -168,6 +168,7 @@ fn serve_pending_clients(
     state: &mut HeadlessState,
 ) -> InputOutputResult<()> {
     with_display(display, |display| display.dispatch_clients(state))?;
+    state.popups.cleanup();
     state.send_due_initial_configures();
     state.refresh_pointer_focus();
     state.refresh_selection_offers();

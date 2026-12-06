@@ -23,7 +23,12 @@ impl WindowQueue {
         deadline: Instant,
     ) -> Result<Self, TestClientError> {
         synchronize(connection, Some(deadline)).map_err(TestClientError::for_window_queue)?;
-        let mut objects = ObjectQueue::new(connection, WindowDispatch::builder().build());
+        let mut objects = ObjectQueue::new(
+            connection,
+            WindowDispatch::builder()
+                .connection(connection.clone())
+                .build(),
+        );
         let handle = objects.handle();
         objects
             .mutable_state()

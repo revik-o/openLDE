@@ -12,6 +12,7 @@ use crate::test_client_error::TestClientError;
 use crate::window_dispatch::WindowDispatch;
 
 type BufferLayout = (i32, i32, i32, i32);
+pub(crate) type PopupPlacement = ((i32, i32), (i32, i32));
 
 #[derive(Debug, Builder)]
 pub(crate) struct WindowConfiguration {
@@ -22,6 +23,8 @@ pub(crate) struct WindowConfiguration {
     buffer_size: Option<(u32, u32)>,
     pending_size: Option<(i32, i32)>,
     latest_size: Option<(i32, i32)>,
+    pending_origin: Option<(i32, i32)>,
+    latest_origin: Option<(i32, i32)>,
     #[builder(default)]
     close_requested: bool,
     configured_decoration_mode: Option<DecorationMode>,
@@ -38,6 +41,15 @@ impl WindowConfiguration {
 
     pub(crate) fn latest_size(&self) -> Option<(i32, i32)> {
         self.latest_size
+    }
+
+    pub(crate) fn latest_placement(&self) -> Option<PopupPlacement> {
+        self.latest_origin.zip(self.latest_size)
+    }
+
+    pub(crate) fn stage_placement(&mut self, origin: (i32, i32), size: (i32, i32)) {
+        self.pending_origin = Some(origin);
+        self.stage_size(size);
     }
 
     pub(crate) fn close_requested(&self) -> bool {
@@ -67,6 +79,9 @@ impl WindowConfiguration {
     ) -> Result<(), TestClientError> {
         if let Some(size) = self.pending_size.take() {
             self.latest_size = Some(size);
+        }
+        if let Some(origin) = self.pending_origin.take() {
+            self.latest_origin = Some(origin);
         }
         let (width, height) = self.effective_size();
         if self.buffer_size == Some((width, height)) {

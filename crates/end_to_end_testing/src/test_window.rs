@@ -8,10 +8,13 @@ use crate::decoration_negotiation::DecorationNegotiation;
 use crate::event_log::EventLog;
 use crate::frame_requests::FrameRequests;
 use crate::pointer_event::PointerEvent;
+use crate::popup_request::PopupRequest;
+use crate::popup_site::PopupSite;
 use crate::presentation_feedback::PresentationFeedback;
 use crate::selection_endpoint::SelectionEndpoint;
 use crate::selections::Selections;
 use crate::test_client_error::TestClientError;
+use crate::test_popup::TestPopup;
 use crate::window_configuration::WindowConfiguration;
 use crate::window_dispatch::WindowDispatch;
 use crate::window_objects::WindowObjects;
@@ -26,6 +29,7 @@ pub struct TestWindow {
     received_pointer_events: EventLog<PointerEvent>,
     frame_requests: FrameRequests,
     selections: Selections,
+    popup_site: PopupSite,
 }
 
 impl TestWindow {
@@ -52,8 +56,7 @@ impl TestWindow {
             .preference(request.decoration())
             .build()
             .start(globals);
-        toplevel.set_title(request.title().to_owned());
-        toplevel.set_app_id(request.application_identifier().to_owned());
+        request.describe((&shell_surface, &toplevel));
         surface.commit();
         let objects = WindowObjects::builder()
             .surface(surface)
@@ -72,7 +75,13 @@ impl TestWindow {
                     .build(),
             )
             .selections(globals.selections().clone())
+            .popup_site(globals.popup_site()?)
             .build())
+    }
+
+    pub fn open_popup(&self, request: &PopupRequest) -> Result<TestPopup, TestClientError> {
+        self.popup_site
+            .open((self.objects.shell_surface(), request))
     }
 
     pub fn request_frame_callback(&self) {

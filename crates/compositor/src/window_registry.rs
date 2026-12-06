@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::iter::successors;
+use std::iter::{once, successors};
 
 use bon::Builder;
 use openlde_window_management::{
@@ -9,6 +9,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::wayland::compositor::get_parent;
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
+use crate::popup_placement::{PlacedSurface, popup_parent, popup_placements};
 use crate::xdg_shell_handler::names;
 
 const CASCADE_STEP: i32 = 32;
@@ -68,11 +69,26 @@ impl WindowRegistry {
         self.remember_origins();
     }
 
-    pub(crate) fn placed_top_to_bottom(&self) -> impl Iterator<Item = (&WlSurface, (i32, i32))> {
-        self.stacking().into_iter().rev().filter_map(|identifier| {
-            let listed = self.toplevels.get(&identifier)?;
-            Some((listed.toplevel.wl_surface(), listed.origin?))
+    pub(crate) fn placed_top_to_bottom(&self) -> impl Iterator<Item = (WlSurface, (i32, i32))> {
+        self.stacking().into_iter().rev().flat_map(|identifier| {
+            let placed = self.placed_window(identifier);
+            placed.into_iter().flat_map(|(surface, origin)| {
+                let mut popups = popup_placements(&surface, origin);
+                popups.reverse();
+                popups.into_iter().chain(once((surface, origin)))
+            })
         })
+    }
+
+    pub(crate) fn surface_origin(&self, surface: &WlSurface) -> Option<(i32, i32)> {
+        self.placed_top_to_bottom()
+            .find(|(placed, _)| placed == surface)
+            .map(|(_, origin)| origin)
+    }
+
+    fn placed_window(&self, identifier: WindowIdentifier) -> Option<PlacedSurface> {
+        let listed = self.toplevels.get(&identifier)?;
+        Some((listed.toplevel.wl_surface().clone(), listed.origin?))
     }
 
     pub(crate) fn focused_surface(&self) -> Option<&WlSurface> {
@@ -90,8 +106,10 @@ impl WindowRegistry {
     }
 
     pub(crate) fn identifier_of_tree(&self, surface: &WlSurface) -> Option<WindowIdentifier> {
-        successors(Some(surface.clone()), get_parent)
-            .find_map(|ancestor| self.identifier_of(&ancestor))
+        successors(Some(surface.clone()), |child| {
+            get_parent(child).or_else(|| popup_parent(child))
+        })
+        .find_map(|ancestor| self.identifier_of(&ancestor))
     }
 
     pub(crate) fn remove(&mut self, surface: &WlSurface) {

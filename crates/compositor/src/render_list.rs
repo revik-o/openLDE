@@ -25,7 +25,7 @@ where
                 .to_i32_round::<i32>();
             render_elements_from_surface_tree(
                 renderer,
-                surface,
+                &surface,
                 location,
                 scale,
                 1.0,

@@ -15,6 +15,8 @@ mod nested_backend;
 mod offscreen_output;
 mod output_registry;
 mod pointer_handling;
+mod popup_grab;
+mod popup_placement;
 mod render_list;
 mod running_compositor;
 mod seat_handler;

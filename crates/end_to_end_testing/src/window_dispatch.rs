@@ -12,8 +12,10 @@ use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEv
 use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent, XdgToplevel};
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
 
+use crate::connection_wait::ClientConnection;
 use crate::keyboard_events::KeyboardEvents;
 use crate::pointer_events::PointerEvents;
+use crate::popup_site::PopupSite;
 use crate::registry_watch::RegistryWatch;
 use crate::selections::Selections;
 use crate::test_client_error::TestClientError;
@@ -29,6 +31,7 @@ pub(crate) struct WindowDispatch {
     presentation: Option<WpPresentation>,
     decoration_manager: Option<ZxdgDecorationManagerV1>,
     error: Option<TestClientError>,
+    connection: Option<ClientConnection>,
     #[builder(default)]
     keyboard: KeyboardEvents,
     #[builder(default)]
@@ -53,7 +56,24 @@ impl WindowDispatch {
             .as_ref()
             .map(|seat| Selections::bind(registry_watch, seat, handle))
             .unwrap_or_default();
-        self.keyboard = KeyboardEvents::bound_to(seat);
+        self.keyboard = KeyboardEvents::bound_to(seat, self.pointer.serials().clone());
+    }
+
+    pub(crate) fn popup_site(&self) -> Result<PopupSite, TestClientError> {
+        let (compositor, shell) = self.surface_globals()?;
+        let connection = self
+            .connection
+            .clone()
+            .ok_or_else(|| missing_global("wl_display"))?;
+        Ok(PopupSite::builder()
+            .compositor(compositor.clone())
+            .shell(shell.clone())
+            .shared_memory(self.shared_memory()?.clone())
+            .maybe_seat(self.keyboard.seat().cloned())
+            .connection(connection)
+            .pointer_logs(self.pointer.logs().clone())
+            .serials(self.pointer.serials().clone())
+            .build())
     }
 
     pub(crate) fn selections(&self) -> &Selections {
@@ -166,7 +186,7 @@ impl Dispatch<XdgToplevel, Configuration> for WindowDispatch {
     }
 }
 
-fn missing_global(interface: &str) -> TestClientError {
+pub(crate) fn missing_global(interface: &str) -> TestClientError {
     TestClientError::InputOutput(InputOutputError::new(
         ErrorKind::NotFound,
         format!("missing required Wayland global: {interface}"),

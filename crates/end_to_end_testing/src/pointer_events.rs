@@ -2,6 +2,7 @@ use bon::Builder;
 use wayland_client::WEnum;
 use wayland_client::protocol::wl_pointer::{Axis, ButtonState, Event, WlPointer};
 
+use crate::latest_serial::LatestSerial;
 use crate::pointer_event::PointerEvent;
 use crate::surface_logs::SurfaceLogs;
 
@@ -11,9 +12,19 @@ pub(crate) struct PointerEvents {
     #[builder(default)]
     logs: SurfaceLogs<PointerEvent>,
     scrolled: Option<(f64, f64)>,
+    #[builder(default)]
+    serials: LatestSerial,
 }
 
 impl PointerEvents {
+    pub(crate) fn serials(&self) -> &LatestSerial {
+        &self.serials
+    }
+
+    pub(crate) fn logs(&self) -> &SurfaceLogs<PointerEvent> {
+        &self.logs
+    }
+
     pub(crate) fn logs_mutable(&mut self) -> &mut SurfaceLogs<PointerEvent> {
         &mut self.logs
     }
@@ -31,11 +42,12 @@ impl PointerEvents {
     pub(crate) fn apply(&mut self, event: Event) {
         match event {
             Event::Enter {
+                serial,
                 surface,
                 surface_x: x,
                 surface_y: y,
-                ..
             } => {
+                self.serials.record(serial);
                 self.logs.enter(&surface);
                 self.logs.record(PointerEvent::Enter { x, y });
             }
@@ -48,7 +60,13 @@ impl PointerEvents {
                 surface_y: y,
                 ..
             } => self.logs.record(PointerEvent::Motion { x, y }),
-            Event::Button { button, state, .. } => {
+            Event::Button {
+                serial,
+                button,
+                state,
+                ..
+            } => {
+                self.serials.record(serial);
                 let pressed = state == WEnum::Value(ButtonState::Pressed);
                 self.logs.record(PointerEvent::Button { button, pressed });
             }

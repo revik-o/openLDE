@@ -28,6 +28,10 @@ impl WindowObjects {
         self.surface.destroy();
     }
 
+    pub(crate) fn shell_surface(&self) -> &XdgSurface {
+        &self.shell_surface
+    }
+
     pub(crate) fn surface(&self) -> &WlSurface {
         &self.surface
     }

@@ -2,6 +2,7 @@ use std::mem::take;
 
 use openlde_window_management::{OutputLayout, Size};
 use smithay::backend::renderer::utils::with_renderer_surface_state;
+use smithay::desktop::PopupKind;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
@@ -57,16 +58,23 @@ impl XdgShellHandler for HeadlessState {
         answer_after_initial_configure(&surface);
     }
 
-    fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {}
+    fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {
+        self.constrain_popup(&surface, positioner);
+        let _ = self.popups.track_popup(PopupKind::Xdg(surface));
+    }
 
-    fn grab(&mut self, _surface: PopupSurface, _seat: WlSeat, _serial: Serial) {}
+    fn grab(&mut self, surface: PopupSurface, seat: WlSeat, serial: Serial) {
+        self.grab_popup((surface, &seat), serial);
+    }
 
     fn reposition_request(
         &mut self,
-        _surface: PopupSurface,
-        _positioner: PositionerState,
-        _token: u32,
+        surface: PopupSurface,
+        positioner: PositionerState,
+        token: u32,
     ) {
+        self.constrain_popup(&surface, positioner);
+        surface.send_repositioned(token);
     }
 }
 

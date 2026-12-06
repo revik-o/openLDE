@@ -23,7 +23,7 @@ impl HeadlessState {
             let mut feedback = OutputPresentationFeedback::new(&output);
             self.windows
                 .placed_top_to_bottom()
-                .for_each(|(surface, _)| deliver(surface, (&output, time, states), &mut feedback));
+                .for_each(|(surface, _)| deliver(&surface, (&output, time, states), &mut feedback));
             feedback.presented::<_, Monotonic>(
                 self.clock.now(),
                 refresh_of(&output),

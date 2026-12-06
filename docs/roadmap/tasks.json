@@ -1478,8 +1478,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "scripts/run_nested with gnome-text-editor: menus open in place, highlight, close on outside click",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1035",

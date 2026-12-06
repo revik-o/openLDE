@@ -1,10 +1,12 @@
 use std::io::{Error as InputOutputError, ErrorKind};
 
 use bon::Builder;
+use wayland_protocols::xdg::shell::client::xdg_surface::XdgSurface;
+use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
-use crate::Colour;
 use crate::decoration_preference::DecorationPreference;
 use crate::test_client_error::TestClientError;
+use crate::{Colour, Rectangle};
 
 const MESSAGE_HEADER_BYTES: usize = 8;
 const STRING_LENGTH_BYTES: usize = 4;
@@ -24,6 +26,7 @@ pub struct WindowRequest {
     opaque_buffer: bool,
     #[builder(default)]
     decoration: DecorationPreference,
+    window_geometry: Option<Rectangle>,
 }
 
 impl WindowRequest {
@@ -53,6 +56,19 @@ impl WindowRequest {
 
     pub fn decoration(&self) -> DecorationPreference {
         self.decoration
+    }
+
+    pub fn window_geometry(&self) -> Option<Rectangle> {
+        self.window_geometry
+    }
+
+    pub(crate) fn describe(&self, (shell_surface, toplevel): (&XdgSurface, &XdgToplevel)) {
+        toplevel.set_title(self.title.clone());
+        toplevel.set_app_id(self.application_identifier.clone());
+        self.window_geometry.into_iter().for_each(|geometry| {
+            let (x, y, width, height) = geometry.to_wire();
+            shell_surface.set_window_geometry(x, y, width, height);
+        });
     }
 
     pub(crate) fn validate(&self) -> Result<(), TestClientError> {

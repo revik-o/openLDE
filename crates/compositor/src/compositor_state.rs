@@ -6,6 +6,7 @@ use openlde_window_management::{
     OutputLayout, OutputRecord, Rectangle, WindowIdentifier, WindowRecord,
 };
 use smithay::delegate_dispatch2;
+use smithay::desktop::{PopupGrab, PopupManager};
 use smithay::input::{Seat, SeatState};
 use smithay::reexports::wayland_server::backend::{ClientData, ObjectId};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
@@ -45,6 +46,9 @@ pub(crate) enum CompositorRequest {
 pub(crate) struct HeadlessState {
     pub(crate) compositor: CompositorState,
     pub(crate) shell: XdgShellState,
+    #[builder(default)]
+    pub(crate) popups: PopupManager,
+    pub(crate) popup_grab: Option<PopupGrab<Self>>,
     pub(crate) shared_memory: ShmState,
     pub(crate) data_device: DataDeviceState,
     pub(crate) primary_selection: PrimarySelectionState,
