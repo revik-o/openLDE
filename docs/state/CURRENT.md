@@ -5,3 +5,5 @@ Last green commit: 607d565
 Next action: pick the next task
 Blockers: none
 Updated: 2026-12-06 18:11 UTC by lead (claude-opus-5-5)
+
+Meessage from human: I checked `./scripts/run_nested`. Team, this is actually really good progress. Thanks!!!
