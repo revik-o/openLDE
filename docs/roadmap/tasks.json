@@ -2913,7 +2913,7 @@
         "implementer": {
           "vendor": "anthropic",
           "model": "claude-sonnet-5-5",
-          "attempts": 2
+          "attempts": 3
         },
         "reviewer": {
           "vendor": "anthropic",
