@@ -1491,14 +1491,17 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/clipboard.rs::copied_text_is_offered_to_focused_client",
-        "crates/compositor/tests/clipboard.rs::primary_selection_is_shared"
+        "crates/compositor/tests/clipboard.rs::primary_selection_is_shared",
+        "crates/compositor/tests/clipboard.rs::unfocused_client_is_not_offered_the_selection"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "scripts/run_nested with two foot terminals: both open, copy and paste between them",
       "status": "todo",
       "routing": {}
     },
