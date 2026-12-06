@@ -19,6 +19,7 @@ use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::selection::primary_selection::PrimarySelectionState;
 use smithay::wayland::selection::{SelectionSource, SelectionTarget};
 use smithay::wayland::shell::xdg::XdgShellState;
+use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
 
 use crate::input_action::InputAction;
@@ -61,6 +62,8 @@ pub(crate) struct HeadlessState {
     #[builder(default)]
     pub(crate) published_selections: Vec<(SelectionTarget, SelectionSource)>,
     #[builder(default)]
+    pub(crate) due_initial_configures: Vec<WlSurface>,
+    #[builder(default)]
     pub(crate) pressed_buttons: BTreeSet<u32>,
     #[builder(default)]
     pub(crate) outputs: OutputRegistry,
@@ -75,6 +78,7 @@ impl HeadlessState {
         let mut seat = seat_state.new_wl_seat(display, SEAT_NAME);
         seat.add_pointer();
         PresentationState::new::<Self>(display, Monotonic::ID as u32);
+        XdgDecorationState::new::<Self>(display);
         Self::builder()
             .display(display.clone())
             .seat_state(seat_state)

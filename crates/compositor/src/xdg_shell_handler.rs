@@ -1,8 +1,11 @@
+use std::mem::take;
+
 use openlde_window_management::{OutputLayout, Size};
 use smithay::backend::renderer::utils::with_renderer_surface_state;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
 use smithay::utils::Serial;
 use smithay::wayland::compositor::{add_post_commit_hook, with_states};
 use smithay::wayland::shell::xdg::{
@@ -10,8 +13,9 @@ use smithay::wayland::shell::xdg::{
     XdgToplevelSurfaceData,
 };
 
-use crate::ToplevelSnapshot;
 use crate::compositor_state::HeadlessState;
+use crate::decoration_policy::restore;
+use crate::{DecorationMode, ToplevelSnapshot};
 
 struct InitialConfigureHook;
 
@@ -28,7 +32,7 @@ impl XdgShellHandler for HeadlessState {
         });
         if unhooked {
             add_post_commit_hook::<Self, _>(surface.wl_surface(), |state, _, committed| {
-                state.send_initial_configure(committed);
+                state.await_initial_configure(committed);
             });
         }
     }
@@ -111,6 +115,18 @@ impl HeadlessState {
         self.synchronize_keyboard_focus();
     }
 
+    fn await_initial_configure(&mut self, committed: &WlSurface) {
+        if !self.due_initial_configures.contains(committed) {
+            self.due_initial_configures.push(committed.clone());
+        }
+    }
+
+    pub(crate) fn send_due_initial_configures(&mut self) {
+        take(&mut self.due_initial_configures)
+            .iter()
+            .for_each(|committed| self.send_initial_configure(committed));
+    }
+
     fn send_initial_configure(&self, committed: &WlSurface) {
         self.shell
             .toplevel_surfaces()
@@ -118,6 +134,7 @@ impl HeadlessState {
             .filter(|toplevel| toplevel.wl_surface() == committed)
             .filter(|toplevel| !toplevel.is_initial_configure_sent())
             .for_each(|toplevel| {
+                restore(toplevel);
                 toplevel.send_configure();
             });
     }
@@ -138,7 +155,17 @@ fn describe(toplevel: &ToplevelSurface) -> ToplevelSnapshot {
         .application_identifier(application_identifier)
         .is_mapped(size.is_some())
         .size(size.map_or((0, 0), |size| (size.width, size.height)))
+        .decoration_mode(decoration_mode(toplevel))
         .build()
+}
+
+fn decoration_mode(toplevel: &ToplevelSurface) -> DecorationMode {
+    let committed =
+        toplevel.with_committed_state(|state| state.and_then(|state| state.decoration_mode));
+    match committed {
+        Some(Mode::ServerSide) => DecorationMode::ServerSide,
+        _ => DecorationMode::ClientSide,
+    }
 }
 
 fn committed_size(surface: &WlSurface) -> Option<Size> {

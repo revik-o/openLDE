@@ -11,11 +11,13 @@ Owns Smithay state, Wayland protocols, outputs and rendering. Everything that to
 
 ## Main types and data flow
 
-The headless compositor (`Compositor`, returning `RunningCompositor`) binds an absolute Wayland socket and runs Smithay core, shared memory, seat and xdg-shell globals on its own calloop thread. A calloop channel wakes the thread for shutdown; joining it releases the socket. Startup and loop failures currently map to `CompositorError::Unavailable`. Smithay-facing state stays inside this crate; the window management model uses `WindowIdentifier` and `WindowRecord` rather than Smithay types.
+The headless compositor (`Compositor`, returning `RunningCompositor`) binds an absolute Wayland socket and runs Smithay core, shared memory, seat and xdg-shell globals on its own calloop thread. A calloop channel wakes the thread for shutdown; joining it releases the socket. Startup and loop failures currently map to `CompositorError::Unavailable`. Every request from `RunningCompositor` (input, snapshots, frames) first runs `serve_pending_clients`, the same step the display descriptor triggers: dispatch what clients already sent, send due initial configures, refresh pointer focus and selection offers, flush. Without it the loop may answer a request before a client message written earlier, so a `set_selection` flushed before a pointer click arrived after the click had moved keyboard focus and Smithay dropped it, because a client without keyboard focus may not set the selection. Smithay-facing state stays inside this crate; the window management model uses `WindowIdentifier` and `WindowRecord` rather than Smithay types.
 
 `RunningCompositor::surface_snapshots` returns copies (`SurfaceSnapshot`) of the tracked surfaces: identifier, committed buffer size, parent identifier and offset from the parent. A root surface has no parent and the offset `(0, 0)`. Requests travel over a calloop channel; the compositor copies its committed surface state into the reply. Surface identifiers remain stable for the lifetime of each surface. Buffer sizes use Smithay’s logical coordinates, accounting for buffer scale and transform. Smithay retains committed buffers and releases them when replaced, removed or the surface is destroyed.
 
 `RunningCompositor::toplevel_snapshots` returns one `ToplevelSnapshot` for each live xdg toplevel, in creation order: title, application identifier, whether it is mapped and its size. A title or application identifier the client never set is the empty string. A toplevel is mapped while its surface holds a committed buffer, and its size is that buffer's logical size, `(0, 0)` while unmapped; window geometry set by the client is not applied yet. The list is Smithay's `XdgShellState::toplevel_surfaces`, so destroying the toplevel removes it. The initial configure answers the client's first commit: `new_toplevel` adds a post-commit hook to the surface, once per surface, which sends the configure if none was sent. A maximize or fullscreen request before that commit therefore sends nothing; afterwards each is answered with a configure that changes no state. `wm_capabilities` lists nothing, because no window menu, maximize, fullscreen or minimize is implemented; a task that implements one adds it to `XdgShellState::new_with_capabilities`. Popups are ignored. Remapping after a commit that removes the buffer has no test.
+
+`ToplevelSnapshot::decoration_mode` answers `DecorationMode::ServerSide` or `ClientSide`, the mode that decides who draws the title bar (ADR-0020). A window that never binds xdg-decoration is `ClientSide`. The compositor advertises xdg-decoration; `decoration_handler.rs` configures a new decoration, an unset mode and a `ServerSide` request as server-side, honours a `ClientSide` request, and sends a configure after the initial one whenever the mode changes. The snapshot reports the mode of the committed buffer, the state the client acknowledged before its last commit, so a mode change shows only on the commit after the client acknowledged its configure, and destroying the decoration object returns the window to `ClientSide` on the commit that applies it. A window without a committed buffer reads `ClientSide`. `decoration_policy.rs` records the mode chosen for a window in the surface data, because Smithay resets the pending mode when a window unmaps; the initial configure after a remap restores it, so a window that kept its decoration object stays server-side. The policy lives with the decoration object: `decoration_destroyed` clears it, so a window whose object is gone is client-side on remap. Smithay runs that callback after the surface's post-commit hook, so the hook only queues the surface in `due_initial_configures` and the serving loop sends those initial configures (restoring the policy first) right after `dispatch_clients`, when the destruction has been processed. The client still gets its initial configure in the same dispatch round. Other orderings of unmap, remap and destruction are not specified.
 
 The internal `WindowRegistry` holds the `WindowList` from `openlde_window_management` and maps each listed `WindowIdentifier` to its Smithay `ToplevelSurface`. `CompositorHandler::commit` updates it after Smithay has taken the buffer: the first commit that leaves a toplevel with a buffer adds it on top of the list, and a commit that removes the buffer, destroying the toplevel, or destroying its `wl_surface` while the toplevel object is still alive removes it together with its geometry. Identifiers are never reused, so a toplevel that maps again gets a new one and a new position. `Placement` chooses the position once, at mapping, from the buffer's logical size, the usable area of the output at `(0, 0)` and a cascade step of 32; later size changes do not update the geometry. Without an output the window is listed with no geometry; when the first output connects, the waiting windows are placed bottom to top, each from the size of the buffer it holds then.
 
@@ -100,6 +102,7 @@ compositor.rs: impl Compositor: fn start_headless(self) -> Result<RunningComposi
 compositor.rs: impl Compositor: fn start_nested(self) -> Result<RunningCompositor, CompositorError>
 compositor.rs: struct Compositor
 compositor_error.rs: enum CompositorError { Unavailable }
+decoration_mode.rs: enum DecorationMode { ServerSide, ClientSide }
 headless_output.rs: struct HeadlessOutput
 headless_output.rs: struct HeadlessOutput.height: u32
 headless_output.rs: struct HeadlessOutput.scale: f64
@@ -107,6 +110,7 @@ headless_output.rs: struct HeadlessOutput.width: u32
 lib.rs: use captured_frame::CapturedFrame
 lib.rs: use compositor::Compositor
 lib.rs: use compositor_error::CompositorError
+lib.rs: use decoration_mode::DecorationMode
 lib.rs: use headless_output::HeadlessOutput
 lib.rs: use running_compositor::RunningCompositor
 lib.rs: use surface_identifier::SurfaceIdentifier
@@ -135,6 +139,7 @@ surface_snapshot.rs: impl SurfaceSnapshot: fn offset(&self) ->(i32, i32)
 surface_snapshot.rs: impl SurfaceSnapshot: fn parent(&self) -> Option<SurfaceIdentifier>
 surface_snapshot.rs: struct SurfaceSnapshot
 toplevel_snapshot.rs: impl ToplevelSnapshot: fn application_identifier(&self) -> &str
+toplevel_snapshot.rs: impl ToplevelSnapshot: fn decoration_mode(&self) -> DecorationMode
 toplevel_snapshot.rs: impl ToplevelSnapshot: fn is_mapped(&self) -> bool
 toplevel_snapshot.rs: impl ToplevelSnapshot: fn size(&self) ->(i32, i32)
 toplevel_snapshot.rs: impl ToplevelSnapshot: fn title(&self) -> &str

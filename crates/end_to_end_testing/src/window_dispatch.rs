@@ -7,6 +7,7 @@ use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols::wp::presentation_time::client::wp_presentation::WpPresentation;
+use wayland_protocols::xdg::decoration::zv1::client::zxdg_decoration_manager_v1::ZxdgDecorationManagerV1;
 use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEvent, XdgSurface};
 use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent, XdgToplevel};
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
@@ -26,6 +27,7 @@ pub(crate) struct WindowDispatch {
     shell: Option<XdgWmBase>,
     shared_memory: Option<WlShm>,
     presentation: Option<WpPresentation>,
+    decoration_manager: Option<ZxdgDecorationManagerV1>,
     error: Option<TestClientError>,
     #[builder(default)]
     keyboard: KeyboardEvents,
@@ -45,6 +47,7 @@ impl WindowDispatch {
         self.shared_memory = registry_watch.bind(handle, 1..=1).ok();
         self.shell = registry_watch.bind(handle, 1..=1).ok();
         self.presentation = registry_watch.bind(handle, 1..=1).ok();
+        self.decoration_manager = registry_watch.bind(handle, 1..=1).ok();
         let seat: Option<WlSeat> = registry_watch.bind(handle, 5..=7).ok();
         self.selections = seat
             .as_ref()
@@ -79,6 +82,10 @@ impl WindowDispatch {
 
     pub(crate) fn presentation(&self) -> Option<&WpPresentation> {
         self.presentation.as_ref()
+    }
+
+    pub(crate) fn decoration_manager(&self) -> Option<&ZxdgDecorationManagerV1> {
+        self.decoration_manager.as_ref()
     }
 
     pub(crate) fn shell(&self) -> Option<&XdgWmBase> {

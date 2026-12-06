@@ -1,5 +1,7 @@
 use bon::Builder;
 
+use crate::DecorationMode;
+
 #[derive(Debug, Clone, Builder)]
 #[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
 pub struct ToplevelSnapshot {
@@ -7,6 +9,7 @@ pub struct ToplevelSnapshot {
     application_identifier: String,
     is_mapped: bool,
     size: (i32, i32),
+    decoration_mode: DecorationMode,
 }
 
 impl ToplevelSnapshot {
@@ -24,5 +27,9 @@ impl ToplevelSnapshot {
 
     pub fn size(&self) -> (i32, i32) {
         self.size
+    }
+
+    pub fn decoration_mode(&self) -> DecorationMode {
+        self.decoration_mode
     }
 }

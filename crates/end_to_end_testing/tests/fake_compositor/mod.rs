@@ -8,6 +8,7 @@ mod announce;
 mod buffer_data;
 mod committed_buffer;
 mod compositing;
+mod decoration;
 mod formats;
 mod ignored;
 mod late_events;
@@ -25,6 +26,7 @@ use std::thread::spawn;
 use std::time::Duration;
 
 use bon::Builder;
+use wayland_protocols::xdg::decoration::zv1::server::zxdg_decoration_manager_v1::ZxdgDecorationManagerV1;
 use wayland_protocols::xdg::shell::server::xdg_wm_base::XdgWmBase;
 use wayland_protocols::xdg::xdg_output::zv1::server::zxdg_output_manager_v1::{
     Request as ManagerRequest, ZxdgOutputManagerV1,
@@ -39,6 +41,7 @@ use wayland_server::{Client, DataInit, Dispatch, Display, DisplayHandle};
 
 pub use self::committed_buffer::CommittedBuffer;
 use self::compositing::Compositing;
+use self::decoration::Decorations;
 use self::formats::Formats;
 use self::ignored::Ignored;
 use self::late_events::LateEvents;
@@ -168,6 +171,7 @@ fn create_globals(handle: &DisplayHandle) {
     handle.create_global::<ServerState, WlSubcompositor, _>(1, Ignored);
     handle.create_global::<ServerState, WlShm, _>(1, Formats);
     handle.create_global::<ServerState, XdgWmBase, _>(1, Shell);
+    handle.create_global::<ServerState, ZxdgDecorationManagerV1, _>(1, Decorations);
     handle.create_global::<ServerState, ZxdgOutputManagerV1, _>(3, ());
     handle.create_global::<ServerState, WlOutput, _>(4, Outputs);
 }

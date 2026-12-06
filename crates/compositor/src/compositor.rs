@@ -117,7 +117,7 @@ fn run(
         .into_iter()
         .try_for_each(|record| state.connect_output(record))?;
     let loop_handle = event_loop.handle();
-    request_channel(&loop_handle, requests)?;
+    request_channel(&loop_handle, requests, display.clone())?;
     ready
         .send(stop_channel(&loop_handle, event_loop.get_signal())?)
         .map_err(|_| CompositorError::Unavailable)?;
@@ -154,16 +154,24 @@ pub(crate) fn serve_clients(
         .insert_source(
             Generic::new(descriptor, Interest::READ, Mode::Level),
             move |_, _, state| {
-                with_display(&served, |display| display.dispatch_clients(state))?;
-                state.refresh_pointer_focus();
-                state.refresh_selection_offers();
-                with_display(&served, Display::flush_clients)?;
+                serve_pending_clients(&served, state)?;
                 after_dispatch();
                 Ok(PostAction::Continue)
             },
         )
         .map_err(|_| CompositorError::Unavailable)?;
     Ok((event_loop, state, shared))
+}
+
+fn serve_pending_clients(
+    display: &SharedDisplay,
+    state: &mut HeadlessState,
+) -> InputOutputResult<()> {
+    with_display(display, |display| display.dispatch_clients(state))?;
+    state.send_due_initial_configures();
+    state.refresh_pointer_focus();
+    state.refresh_selection_offers();
+    with_display(display, Display::flush_clients)
 }
 
 fn with_display<Output>(
@@ -211,10 +219,12 @@ fn stop_channel(
 fn request_channel(
     loop_handle: &LoopHandle<HeadlessState>,
     receiver: Channel<CompositorRequest>,
+    display: SharedDisplay,
 ) -> Result<(), CompositorError> {
     loop_handle
-        .insert_source(receiver, |event, (), state| {
+        .insert_source(receiver, move |event, (), state| {
             if let Event::Msg(request) = event {
+                let _ = serve_pending_clients(&display, state);
                 state.answer(request);
             }
         })

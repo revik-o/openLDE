@@ -3,6 +3,8 @@ use std::sync::{Arc, Mutex};
 use bon::Builder;
 use wayland_client::{Proxy, QueueHandle};
 
+use crate::decoration_mode::DecorationMode;
+use crate::decoration_negotiation::DecorationNegotiation;
 use crate::event_log::EventLog;
 use crate::frame_requests::FrameRequests;
 use crate::pointer_event::PointerEvent;
@@ -43,6 +45,13 @@ impl TestWindow {
         let configuration = Arc::new(Mutex::new(configuration));
         let shell_surface = shell.get_xdg_surface(&surface, queue, Arc::clone(&configuration));
         let toplevel = shell_surface.get_toplevel(queue, Arc::clone(&configuration));
+        let decoration = DecorationNegotiation::builder()
+            .toplevel(toplevel.clone())
+            .queue(queue.clone())
+            .configuration(Arc::clone(&configuration))
+            .preference(request.decoration())
+            .build()
+            .start(globals);
         toplevel.set_title(request.title().to_owned());
         toplevel.set_app_id(request.application_identifier().to_owned());
         surface.commit();
@@ -50,6 +59,7 @@ impl TestWindow {
             .surface(surface)
             .shell_surface(shell_surface)
             .toplevel(toplevel)
+            .maybe_decoration(decoration)
             .build();
         Ok(Self::builder()
             .objects(objects)
@@ -130,6 +140,10 @@ impl TestWindow {
 
     pub fn latest_configure_size(&self) -> Option<(i32, i32)> {
         WindowConfiguration::lock(&self.configuration).latest_size()
+    }
+
+    pub fn configured_decoration_mode(&self) -> Option<DecorationMode> {
+        WindowConfiguration::lock(&self.configuration).configured_decoration_mode()
     }
 
     pub fn close_requested(&self) -> bool {

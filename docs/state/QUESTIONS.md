@@ -6,6 +6,26 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-T1021-1 (2026-12-06) T-1021: two `DecorationMode` types, one in the compositor and one in the test client
+
+For the lead.
+
+The brief names `DecorationMode` for both `ToplevelSnapshot::decoration_mode()` and
+`TestWindow::configured_decoration_mode()`. `openlde_end_to_end_testing` may depend only on
+`openlde_configuration` (`allowed_dependencies.toml`), and `openlde_compositor` may use it only in
+tests, so one type cannot serve both. The test author gave the test client its own
+`DecorationMode { ServerSide, ClientSide }` and `crates/compositor/tests/decorations.rs` imports
+the two with aliases (`CompositorMode`, `ClientMode`).
+
+Options:
+- A (recommended, done) keep the two mirrored enums. No protected file changes, the cost is
+  one four-line enum.
+- B move one `DecorationMode` to `openlde_window_management` and allow
+  `openlde_end_to_end_testing` to depend on it: needs the human's approval of a change to the
+  protected `allowed_dependencies.toml`.
+
+Answer: (lead, nothing needed from the human) A: two mirrored enums.
+
 ## Q-T1036-1 (2026-12-06) T-1036: two acceptance tests click a covered window
 
 For the lead and the test author.

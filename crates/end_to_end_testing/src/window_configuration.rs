@@ -6,6 +6,7 @@ use wayland_client::protocol::wl_shm::{Format, WlShm};
 use wayland_client::protocol::wl_surface::WlSurface;
 
 use crate::colour::Colour;
+use crate::decoration_mode::DecorationMode;
 use crate::shared_memory_buffer::SharedMemoryBuffer;
 use crate::test_client_error::TestClientError;
 use crate::window_dispatch::WindowDispatch;
@@ -23,6 +24,7 @@ pub(crate) struct WindowConfiguration {
     latest_size: Option<(i32, i32)>,
     #[builder(default)]
     close_requested: bool,
+    configured_decoration_mode: Option<DecorationMode>,
 }
 
 impl WindowConfiguration {
@@ -40,6 +42,14 @@ impl WindowConfiguration {
 
     pub(crate) fn close_requested(&self) -> bool {
         self.close_requested
+    }
+
+    pub(crate) fn configured_decoration_mode(&self) -> Option<DecorationMode> {
+        self.configured_decoration_mode
+    }
+
+    pub(crate) fn record_decoration_mode(&mut self, mode: DecorationMode) {
+        self.configured_decoration_mode = Some(mode);
     }
 
     pub(crate) fn request_close(&mut self) {

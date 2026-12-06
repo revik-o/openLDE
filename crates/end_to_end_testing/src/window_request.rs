@@ -3,6 +3,7 @@ use std::io::{Error as InputOutputError, ErrorKind};
 use bon::Builder;
 
 use crate::Colour;
+use crate::decoration_preference::DecorationPreference;
 use crate::test_client_error::TestClientError;
 
 const MESSAGE_HEADER_BYTES: usize = 8;
@@ -21,6 +22,8 @@ pub struct WindowRequest {
     colour: Colour,
     #[builder(default)]
     opaque_buffer: bool,
+    #[builder(default)]
+    decoration: DecorationPreference,
 }
 
 impl WindowRequest {
@@ -46,6 +49,10 @@ impl WindowRequest {
 
     pub fn opaque_buffer(&self) -> bool {
         self.opaque_buffer
+    }
+
+    pub fn decoration(&self) -> DecorationPreference {
+        self.decoration
     }
 
     pub(crate) fn validate(&self) -> Result<(), TestClientError> {
