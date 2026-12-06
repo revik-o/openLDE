@@ -8353,6 +8353,30 @@
       "manual_check": "Drag the nested window between monitors of different scale: text stays sharp.",
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1088",
+      "title": "DRM backend survives render errors and hotplug; per-output frame feedback",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "mid",
+      "dependencies": [
+        "T-1041"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/drm_modes.rs::failed_frame_is_retried_before_giving_up",
+        "crates/compositor/tests/frame_feedback.rs::callbacks_follow_the_output_a_window_is_on",
+        "tests/scenarios/monitor_hotplug.toml"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "Plug in an external monitor after openlde started from a text console: it lights up.",
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
