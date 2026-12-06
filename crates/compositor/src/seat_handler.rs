@@ -1,6 +1,6 @@
 use openlde_configuration::KeyboardLayout;
 use smithay::input::keyboard::XkbConfig;
-use smithay::input::{SeatHandler, SeatState};
+use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::SERIAL_COUNTER;
 use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
@@ -18,6 +18,10 @@ impl SeatHandler for HeadlessState {
 
     fn seat_state(&mut self) -> &mut SeatState<Self> {
         &mut self.seat_state
+    }
+
+    fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {
+        self.follow_selection_focus(seat, focused);
     }
 }
 
@@ -50,7 +54,12 @@ impl HeadlessState {
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
+        let cleared = surface.is_none();
         keyboard.set_focus(self, surface, SERIAL_COUNTER.next_serial());
+        if cleared {
+            let seat = self.seat.clone();
+            self.follow_selection_focus(&seat, None);
+        }
     }
 }
 
@@ -58,5 +67,6 @@ impl Drop for HeadlessState {
     fn drop(&mut self) {
         self.set_keyboard_focus(None);
         self.clear_pointer_focus();
+        self.clear_selections();
     }
 }

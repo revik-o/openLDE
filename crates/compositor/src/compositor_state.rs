@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::mpsc::Sender;
 
 use bon::Builder;
@@ -7,14 +7,17 @@ use openlde_window_management::{
 };
 use smithay::delegate_dispatch2;
 use smithay::input::{Seat, SeatState};
-use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::reexports::wayland_server::backend::ClientData;
+use smithay::reexports::wayland_server::backend::{ClientData, ObjectId};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::reexports::wayland_server::{Client, DisplayHandle};
 use smithay::utils::{Clock, ClockSource, Monotonic};
 use smithay::utils::{Logical, Point};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
 use smithay::wayland::presentation::PresentationState;
+use smithay::wayland::selection::data_device::DataDeviceState;
+use smithay::wayland::selection::primary_selection::PrimarySelectionState;
+use smithay::wayland::selection::{SelectionSource, SelectionTarget};
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shm::ShmState;
 
@@ -42,6 +45,8 @@ pub(crate) struct HeadlessState {
     pub(crate) compositor: CompositorState,
     pub(crate) shell: XdgShellState,
     pub(crate) shared_memory: ShmState,
+    pub(crate) data_device: DataDeviceState,
+    pub(crate) primary_selection: PrimarySelectionState,
     pub(crate) surfaces: HashMap<WlSurface, SurfaceIdentifier>,
     pub(crate) next_identifier: u64,
     offscreen: OffscreenOutput,
@@ -50,6 +55,11 @@ pub(crate) struct HeadlessState {
     pub(crate) seat: Seat<Self>,
     pub(crate) pointer_location: Option<Point<f64, Logical>>,
     pub(crate) pointer_focus: Option<Focus>,
+    pub(crate) selection_focus: Option<Client>,
+    #[builder(default)]
+    pub(crate) known_selection_devices: HashSet<ObjectId>,
+    #[builder(default)]
+    pub(crate) published_selections: Vec<(SelectionTarget, SelectionSource)>,
     #[builder(default)]
     pub(crate) pressed_buttons: BTreeSet<u32>,
     #[builder(default)]
@@ -72,6 +82,8 @@ impl HeadlessState {
             .compositor(CompositorState::new::<Self>(display))
             .shell(XdgShellState::new_with_capabilities::<Self>(display, []))
             .shared_memory(ShmState::new::<Self>(display, vec![]))
+            .data_device(DataDeviceState::new::<Self>(display))
+            .primary_selection(PrimarySelectionState::new::<Self>(display))
             .surfaces(HashMap::new())
             .next_identifier(0)
             .windows(WindowRegistry::builder().build())

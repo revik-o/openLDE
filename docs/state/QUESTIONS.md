@@ -6,6 +6,33 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-T1036-1 (2026-12-06) T-1036: two acceptance tests click a covered window
+
+For the lead and the test author.
+
+`copied_text_is_offered_to_focused_client` and `primary_selection_is_shared` cannot pass as
+written, whatever the compositor does. `Applications::focus_target` clicks the Target window at
+its top-left corner plus 4 pixels. The two 200 by 100 windows are cascaded 32 pixels apart, and
+the earlier click on Source raised it (T-1019 raises on click), so that point lies inside
+Source: the click reaches Source, the keyboard focus stays there, and Target is never offered
+anything. A debug print in `focus_window_under_pointer` showed both clicks resolving to window 0.
+
+Proof that the implementation is right: with a temporary local edit of
+`clipboard_support/mod.rs` that clicks Target at its corner plus 90 pixels (outside Source), all
+three tests pass with `--include-ignored`. The edit was reverted; tests are not touched.
+
+Options:
+- A (recommended) the test author changes `Applications::click` so the target click lands on a
+  part of Target that Source does not cover (for example the bottom-right corner minus the
+  inset), through a decision record, since acceptance tests only change that way. The
+  implementer then removes the three `ignore` attributes.
+- B the test author opens the windows with sizes or placement that do not overlap.
+- C the compositor stops raising on click: rejected, T-1019 tests require it.
+
+Answer: (lead, nothing needed from the human) A, without a decision record: these tests were written in this task and never merged, so the test author corrects them before they are enabled.
+
+Done (test author, 2026-12-06): commit bcbb1b3; all three tests pass with `--include-ignored`.
+
 ## Q-T1014-3 (2026-12-06) T-1014: round 2 fixes have no acceptance test; resize scales the output
 
 For the lead.

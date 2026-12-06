@@ -34,6 +34,13 @@ pressed for every key event received while that window had keyboard focus. Both 
 dispatched, by `open_window` or `dispatch_pending`. Dropping the client releases the keyboard and the seat
 before it destroys its windows.
 
+`TestWindow::set_selection` and `set_primary_selection` offer one mime type with its bytes as the
+clipboard or the primary selection of the window's client. `offered_mime_types` and
+`offered_primary_mime_types` list the types the compositor offered to that client while it had keyboard
+focus; they change only when events are dispatched. `receive_selection` and `receive_primary_selection`
+ask for one type through a pipe and return the bytes, or `None` while they have not arrived. The source
+client writes only when it dispatches, so a test dispatches every client between calls (T-1036).
+
 `TestWindow::request_frame_callback` asks for `wl_surface.frame`, and
 `request_presentation_feedback` asks `wp_presentation` (version 1) for feedback; each then
 commits the surface without a new buffer and flushes. `frame_callback_done` and
@@ -150,6 +157,8 @@ difference PNG. The difference spans the maximum width and height of the actual
 and approved images, marking pixels that exceed the tolerance or appear in only
 one image in magenta.
 
+`TestWindow` also speaks the clipboard and the primary selection. When the client binds the seat it binds `wl_data_device_manager` and `zwp_primary_selection_device_manager_v1` too and creates one device for each; a missing global makes that selection silently inert. `set_selection` and `set_primary_selection` create a source that offers one mime type and set it with serial 0 (Smithay checks the keyboard focus, not the serial). The devices keep the latest offer in a `SelectionSlot` and the offered types are read back with `offered_mime_types` and `offered_primary_mime_types`. `receive_selection` and `receive_primary_selection` never block, because the source client is usually dispatched by the same thread: the first call sends the `receive` request with a pipe, and each call polls the pipe and returns `None` until the source has written and closed it, then returns the bytes once.
+
 ## Boundaries
 
 - May depend on: `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
@@ -175,8 +184,8 @@ lib.rs: use image_buffer::ImageBuffer
 lib.rs: use image_comparison::ImageComparison
 lib.rs: use image_comparison_error::ImageComparisonError
 lib.rs: use output_description::OutputDescription
-lib.rs: use presentation_feedback::PresentationFeedback
 lib.rs: use pointer_event::PointerEvent
+lib.rs: use presentation_feedback::PresentationFeedback
 lib.rs: use rectangle::Rectangle
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
 lib.rs: use surface_session::SurfaceSession
@@ -192,8 +201,8 @@ output_description.rs: impl OutputDescription: fn mode(&self) ->(i32, i32, i32)
 output_description.rs: impl OutputDescription: fn name(&self) -> &str
 output_description.rs: impl OutputDescription: fn scale(&self) -> i32
 output_description.rs: struct OutputDescription
-presentation_feedback.rs: enum PresentationFeedback { Presented{ refresh_nanoseconds: u32 }, Discarded }
 pointer_event.rs: enum PointerEvent { Enter{ x: f64, y: f64 }, Leave, Motion{ x: f64, y: f64 }, Button{ button: u32, pressed: bool }, Axis{ horizontal: f64, vertical: f64 } }
+presentation_feedback.rs: enum PresentationFeedback { Presented{ refresh_nanoseconds: u32 }, Discarded }
 rectangle.rs: struct Rectangle
 rectangle.rs: struct Rectangle.height: u32
 rectangle.rs: struct Rectangle.width: u32
@@ -225,11 +234,17 @@ test_surface.rs: struct TestSurface
 test_window.rs: impl TestWindow: fn close_requested(&self) -> bool
 test_window.rs: impl TestWindow: fn frame_callback_done(&self) -> bool
 test_window.rs: impl TestWindow: fn latest_configure_size(&self) -> Option<(i32, i32)>
-test_window.rs: impl TestWindow: fn presentation_feedback(&self) -> Option<PresentationFeedback>
+test_window.rs: impl TestWindow: fn offered_mime_types(&self) -> Vec<String>
+test_window.rs: impl TestWindow: fn offered_primary_mime_types(&self) -> Vec<String>
 test_window.rs: impl TestWindow: fn pointer_events(&self) -> Vec<PointerEvent>
+test_window.rs: impl TestWindow: fn presentation_feedback(&self) -> Option<PresentationFeedback>
+test_window.rs: impl TestWindow: fn receive_primary_selection(&self, mime_type: &str) -> Option<Vec<u8>>
+test_window.rs: impl TestWindow: fn receive_selection(&self, mime_type: &str) -> Option<Vec<u8>>
 test_window.rs: impl TestWindow: fn received_keys(&self) -> Vec<(u32, bool)>
 test_window.rs: impl TestWindow: fn request_frame_callback(&self)
 test_window.rs: impl TestWindow: fn request_presentation_feedback(&self)
+test_window.rs: impl TestWindow: fn set_primary_selection(&self, mime_type: &str, bytes: &[u8])
+test_window.rs: impl TestWindow: fn set_selection(&self, mime_type: &str, bytes: &[u8])
 test_window.rs: struct TestWindow
 window_request.rs: impl WindowRequest: fn application_identifier(&self) -> &str
 window_request.rs: impl WindowRequest: fn colour(&self) -> Colour

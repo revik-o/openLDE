@@ -1,7 +1,8 @@
+use std::io::{Error as InputOutputError, Result as InputOutputResult};
 use std::os::fd::AsFd;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::thread::Builder as ThreadBuilder;
 
 use bon::Builder;
@@ -22,7 +23,12 @@ use crate::{CompositorError, HeadlessOutput, RunningCompositor};
 
 type ThreadChannels = (Sender<LoopSender<()>>, Channel<CompositorRequest>);
 type Devices = (OffscreenOutput, Vec<OutputRecord>, KeyboardLayout);
-type Served = (EventLoop<'static, HeadlessState>, HeadlessState);
+type SharedDisplay = Arc<Mutex<Display<HeadlessState>>>;
+type Served = (
+    EventLoop<'static, HeadlessState>,
+    HeadlessState,
+    SharedDisplay,
+);
 
 #[derive(Builder)]
 pub struct Compositor {
@@ -105,7 +111,7 @@ fn run(
     (offscreen, outputs, keyboard_layout): Devices,
     (ready, requests): ThreadChannels,
 ) -> Result<(), CompositorError> {
-    let (mut event_loop, mut state) = serve_clients(socket, offscreen, || {})?;
+    let (mut event_loop, mut state, display) = serve_clients(socket, offscreen, || {})?;
     state.add_keyboard(&keyboard_layout)?;
     outputs
         .into_iter()
@@ -117,7 +123,15 @@ fn run(
         .map_err(|_| CompositorError::Unavailable)?;
     event_loop
         .run(None, &mut state, |_| {})
-        .map_err(|_| CompositorError::Unavailable)
+        .map_err(|_| CompositorError::Unavailable)?;
+    let clients = state.disconnect_clients();
+    with_display(&display, |display| {
+        clients.into_iter().for_each(|client| {
+            let _ = display.backend().dispatch_single_client(&mut state, client);
+        });
+        Ok(())
+    })
+    .map_err(|_| CompositorError::Unavailable)
 }
 
 pub(crate) fn serve_clients(
@@ -125,7 +139,7 @@ pub(crate) fn serve_clients(
     offscreen: OffscreenOutput,
     mut after_dispatch: impl FnMut() + 'static,
 ) -> Result<Served, CompositorError> {
-    let mut display = Display::<HeadlessState>::new().map_err(|_| CompositorError::Unavailable)?;
+    let display = Display::<HeadlessState>::new().map_err(|_| CompositorError::Unavailable)?;
     let state = HeadlessState::new(&display.handle(), offscreen);
     let event_loop = EventLoop::try_new().map_err(|_| CompositorError::Unavailable)?;
     let loop_handle = event_loop.handle();
@@ -134,19 +148,32 @@ pub(crate) fn serve_clients(
         .as_fd()
         .try_clone_to_owned()
         .map_err(|_| CompositorError::Unavailable)?;
+    let shared = Arc::new(Mutex::new(display));
+    let served = shared.clone();
     loop_handle
         .insert_source(
             Generic::new(descriptor, Interest::READ, Mode::Level),
             move |_, _, state| {
-                display.dispatch_clients(state)?;
+                with_display(&served, |display| display.dispatch_clients(state))?;
                 state.refresh_pointer_focus();
-                display.flush_clients()?;
+                state.refresh_selection_offers();
+                with_display(&served, Display::flush_clients)?;
                 after_dispatch();
                 Ok(PostAction::Continue)
             },
         )
         .map_err(|_| CompositorError::Unavailable)?;
-    Ok((event_loop, state))
+    Ok((event_loop, state, shared))
+}
+
+fn with_display<Output>(
+    display: &SharedDisplay,
+    action: impl FnOnce(&mut Display<HeadlessState>) -> InputOutputResult<Output>,
+) -> InputOutputResult<Output> {
+    let mut guard = display
+        .lock()
+        .map_err(|_| InputOutputError::other("display lock poisoned"))?;
+    action(&mut guard)
 }
 
 fn client_listener(

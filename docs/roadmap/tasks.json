@@ -1518,8 +1518,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "scripts/run_nested with two foot terminals: both open, copy and paste between them",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 5
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 5
+        }
+      }
     },
     {
       "id": "T-1037",

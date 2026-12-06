@@ -7,6 +7,8 @@ use crate::event_log::EventLog;
 use crate::frame_requests::FrameRequests;
 use crate::pointer_event::PointerEvent;
 use crate::presentation_feedback::PresentationFeedback;
+use crate::selection_endpoint::SelectionEndpoint;
+use crate::selections::Selections;
 use crate::test_client_error::TestClientError;
 use crate::window_configuration::WindowConfiguration;
 use crate::window_dispatch::WindowDispatch;
@@ -21,6 +23,7 @@ pub struct TestWindow {
     received_keys: EventLog<(u32, bool)>,
     received_pointer_events: EventLog<PointerEvent>,
     frame_requests: FrameRequests,
+    selections: Selections,
 }
 
 impl TestWindow {
@@ -58,6 +61,7 @@ impl TestWindow {
                     .maybe_presentation(globals.presentation().cloned())
                     .build(),
             )
+            .selections(globals.selections().clone())
             .build())
     }
 
@@ -86,6 +90,42 @@ impl TestWindow {
 
     pub fn pointer_events(&self) -> Vec<PointerEvent> {
         self.received_pointer_events.snapshot()
+    }
+
+    pub fn set_selection(&self, mime_type: &str, bytes: &[u8]) {
+        if let Some(endpoint) = self.selections.clipboard() {
+            endpoint.set(mime_type, bytes);
+        }
+    }
+
+    pub fn offered_mime_types(&self) -> Vec<String> {
+        self.selections
+            .clipboard()
+            .map_or_else(Vec::new, SelectionEndpoint::offered)
+    }
+
+    pub fn receive_selection(&self, mime_type: &str) -> Option<Vec<u8>> {
+        self.selections.clipboard()?.receive(mime_type)
+    }
+
+    pub fn set_primary_selection(&self, mime_type: &str, bytes: &[u8]) {
+        self.selections
+            .primary()
+            .into_iter()
+            .for_each(|endpoint| endpoint.set(mime_type, bytes));
+    }
+
+    pub fn offered_primary_mime_types(&self) -> Vec<String> {
+        match self.selections.primary() {
+            Some(endpoint) => endpoint.offered(),
+            None => Vec::new(),
+        }
+    }
+
+    pub fn receive_primary_selection(&self, mime_type: &str) -> Option<Vec<u8>> {
+        self.selections
+            .primary()
+            .and_then(|endpoint| endpoint.receive(mime_type))
     }
 
     pub fn latest_configure_size(&self) -> Option<(i32, i32)> {

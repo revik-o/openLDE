@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use bon::Builder;
 use wayland_client::protocol::wl_compositor::WlCompositor;
+use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols::wp::presentation_time::client::wp_presentation::WpPresentation;
@@ -13,6 +14,7 @@ use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, Xd
 use crate::keyboard_events::KeyboardEvents;
 use crate::pointer_events::PointerEvents;
 use crate::registry_watch::RegistryWatch;
+use crate::selections::Selections;
 use crate::test_client_error::TestClientError;
 use crate::window_configuration::WindowConfiguration;
 
@@ -29,6 +31,8 @@ pub(crate) struct WindowDispatch {
     keyboard: KeyboardEvents,
     #[builder(default)]
     pointer: PointerEvents,
+    #[builder(default)]
+    selections: Selections,
 }
 
 impl WindowDispatch {
@@ -41,7 +45,16 @@ impl WindowDispatch {
         self.shared_memory = registry_watch.bind(handle, 1..=1).ok();
         self.shell = registry_watch.bind(handle, 1..=1).ok();
         self.presentation = registry_watch.bind(handle, 1..=1).ok();
-        self.keyboard = KeyboardEvents::bound_to(registry_watch.bind(handle, 5..=7).ok());
+        let seat: Option<WlSeat> = registry_watch.bind(handle, 5..=7).ok();
+        self.selections = seat
+            .as_ref()
+            .map(|seat| Selections::bind(registry_watch, seat, handle))
+            .unwrap_or_default();
+        self.keyboard = KeyboardEvents::bound_to(seat);
+    }
+
+    pub(crate) fn selections(&self) -> &Selections {
+        &self.selections
     }
 
     pub(crate) fn keyboard(&self) -> &KeyboardEvents {

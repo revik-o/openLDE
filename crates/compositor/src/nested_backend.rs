@@ -79,7 +79,7 @@ impl NestedBackend {
         let record = window.output_record()?;
         let (sender, messages) = channel();
         let dispatched = sender.clone();
-        let (event_loop, mut state) = serve_clients(socket, offscreen, move || {
+        let (event_loop, mut state, _display) = serve_clients(socket, offscreen, move || {
             let _ = dispatched.send(HostMessage::ContentChanged);
         })?;
         state.add_keyboard(keyboard_layout)?;

@@ -1,4 +1,5 @@
 mod captured_frame;
+mod client_release;
 mod compositor;
 mod compositor_error;
 mod compositor_state;
@@ -14,6 +15,9 @@ mod pointer_handling;
 mod render_list;
 mod running_compositor;
 mod seat_handler;
+mod selection_focus;
+mod selection_handlers;
+mod selection_metadata;
 mod surface_handlers;
 mod surface_identifier;
 mod surface_snapshot;
