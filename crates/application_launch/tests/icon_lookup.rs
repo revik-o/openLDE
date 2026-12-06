@@ -57,7 +57,6 @@ fn sized_theme_root() -> ThemeRoot {
 }
 
 #[test]
-#[ignore = "T-2014: failing until implemented"]
 fn icon_is_found_in_inherited_theme() -> TestResult {
     let workspace = tempdir()?;
     let icons_root = workspace.path().join("icons");
@@ -91,7 +90,6 @@ fn icon_is_found_in_inherited_theme() -> TestResult {
 }
 
 #[test]
-#[ignore = "T-2014: failing until implemented"]
 fn nearest_size_is_chosen() -> TestResult {
     let (_workspace, icons_root) = sized_theme_root()?;
     let themes = IconThemes::builder()
@@ -119,7 +117,6 @@ fn nearest_size_is_chosen() -> TestResult {
 }
 
 #[test]
-#[ignore = "T-2014: failing until implemented"]
 fn missing_icon_falls_back_to_hicolor() -> TestResult {
     let workspace = tempdir()?;
     let icons_root = workspace.path().join("icons");
