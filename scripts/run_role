@@ -63,7 +63,16 @@ def task_record(task_id):
     return next((task for task in tasks if task.get("id") == task_id), {})
 
 
+SAME_VENDOR_REVIEW_UNTIL = datetime(2026, 12, 12, tzinfo=timezone.utc)
+
+
+def same_vendor_review_allowed():
+    return os.environ.get("OPENLDE_SAME_VENDOR_REVIEW") == "Q-0028" and now() < SAME_VENDOR_REVIEW_UNTIL
+
+
 def excluded_vendors(role_configuration, task_id):
+    if same_vendor_review_allowed():
+        return set()
     routing = task_record(task_id).get("routing", {})
     other_roles = role_configuration.get("vendor_differs_from", [])
     return {routing[other]["vendor"] for other in other_roles if routing.get(other, {}).get("vendor")}

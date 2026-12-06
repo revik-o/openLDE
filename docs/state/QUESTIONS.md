@@ -692,6 +692,8 @@ a test), and the later Codex audit keeps the two-vendor check.
 
 Answer: (Human answer) B
 
+Lead: `scripts/run_role` honours `OPENLDE_SAME_VENDOR_REVIEW=Q-0028` until 2026-12-12 00:00 UTC; each task reviewed this way gets a Codex review after 2026-12-11 (queued in .tools/role_queue.jsonl).
+
 ## Q-0030 (2026-12-06) Start M2 tasks that do not touch the compositor before the M1 gate?
 
 For the human. While reviews wait for a second vendor (Q-0028), the ready work is all in the
