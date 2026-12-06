@@ -8,6 +8,13 @@ Desktop entries, launching applications and matching their first window to a spl
 - Launch through systemd transient scopes with xdg-activation tokens.
 - Match the first mapped window to its launch (token, app id, process id) to end the splash; time out cleanly.
 
+## Desktop entry behaviour
+
+- An empty `Icon=` is no icon: `icon()` returns `None` and `%i` expands to no arguments.
+- `command_line` returns `ExecuteError::MissingExecute` when the key is missing or when no words are left after expansion (empty value, or `%f` with no files and nothing else).
+- `%u` and `%U` build `file://` URIs from absolute paths; a relative path is made absolute against the current directory first.
+- `FieldCodes` (`field_codes.rs`) expands the Exec field codes.
+
 ## Boundaries
 
 - May depend on: `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.

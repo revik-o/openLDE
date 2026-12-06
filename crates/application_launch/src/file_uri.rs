@@ -1,7 +1,8 @@
-use std::path::Path;
+use std::path::{Path, absolute};
 
 pub(crate) fn file_uri(path: &Path) -> String {
-    let encoded: String = path
+    let encoded: String = absolute(path)
+        .unwrap_or_else(|_| path.to_path_buf())
         .to_string_lossy()
         .bytes()
         .map(|byte| match byte {

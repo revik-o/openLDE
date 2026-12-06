@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use bon::Builder;
 
 use crate::entry_group::desktop_entry_pairs;
-use crate::execute_expander::FieldCodes;
 use crate::execute_tokenizer::tokenize;
+use crate::field_codes::FieldCodes;
 use crate::localized_lookup::localized_lookup;
 use crate::value_text::{split_list, unescape};
 use crate::{DesktopEntryError, ExecuteError, Locale};
@@ -56,7 +56,7 @@ impl DesktopEntry {
     }
 
     pub fn icon(&self) -> Option<&str> {
-        self.value("Icon")
+        self.value("Icon").filter(|icon| !icon.is_empty())
     }
 
     pub fn categories(&self) -> &[String] {
@@ -78,13 +78,16 @@ impl DesktopEntry {
     pub fn command_line(&self, files: &[PathBuf]) -> Result<Vec<String>, ExecuteError> {
         let execute = self.value("Exec").ok_or(ExecuteError::MissingExecute)?;
         let tokens = tokenize(execute)?;
-        Ok(FieldCodes::builder()
+        let words = FieldCodes::builder()
             .files(files.to_vec())
             .name(self.value("Name").unwrap_or_default().to_owned())
             .maybe_icon(self.icon().map(ToOwned::to_owned))
             .identifier(self.identifier.clone())
             .build()
-            .expand(&tokens))
+            .expand(&tokens);
+        Some(words)
+            .filter(|words| !words.is_empty())
+            .ok_or(ExecuteError::MissingExecute)
     }
 
     fn value(&self, key: &str) -> Option<&str> {
