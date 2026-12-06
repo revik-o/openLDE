@@ -8227,6 +8227,33 @@
       "manual_check": null,
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1085",
+      "title": "Popup grabs need a recent user press; tests for keyboard grabs, repositioning and submenus",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1034"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/popups.rs::grab_without_a_recent_press_is_refused",
+        "crates/compositor/tests/popups.rs::grabbing_popup_receives_key_presses",
+        "crates/compositor/tests/popups.rs::reposition_request_moves_the_popup",
+        "crates/compositor/tests/popups.rs::submenu_is_placed_from_its_parent_popup_geometry"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
