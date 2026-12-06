@@ -8421,6 +8421,28 @@
       "manual_check": null,
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1089",
+      "title": "Session shortcuts never reach clients; typed shortcut result",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1043"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/session_pause.rs::virtual_terminal_shortcut_is_not_sent_to_clients"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
