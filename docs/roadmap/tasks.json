@@ -1831,18 +1831,22 @@
       "type": "feature",
       "tier": "mid",
       "dependencies": [
-        "T-1013"
+        "T-1013",
+        "T-1014"
       ],
       "acceptance_tests": [
         "crates/compositor/tests/frame_timing.rs::frame_callback_fires_after_render",
-        "crates/compositor/tests/frame_timing.rs::presentation_feedback_reports_presented"
+        "crates/compositor/tests/frame_timing.rs::presentation_feedback_reports_presented",
+        "crates/compositor/tests/frame_timing.rs::hidden_window_frame_callback_is_not_starved"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "scripts/run_nested with weston-simple-shm: the pattern animates",
       "status": "todo",
       "routing": {}
     },
