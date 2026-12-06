@@ -1968,7 +1968,11 @@
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/session/src/main.rs",
+        "crates/compositor/tests/drm_modes.rs",
+        "tests/scenarios/boot_to_background.toml",
+        "docs/architecture/crates/session.md"
       ],
       "manual_check": "From a text console run openlde: the background fills the laptop panel; the quit shortcut returns to the console",
       "status": "todo",
