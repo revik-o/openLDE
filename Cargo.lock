@@ -1034,6 +1034,7 @@ name = "openlde_application_launch"
 version = "0.1.0"
 dependencies = [
  "openlde_configuration",
+ "proptest",
 ]
 
 [[package]]

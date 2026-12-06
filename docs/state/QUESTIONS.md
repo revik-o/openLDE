@@ -707,3 +707,20 @@ T-2003), the configuration file (T-2004), icon theme lookup and desktop entries
 - B: keep the plan's order.
 
 Answer: (Human answer) A
+
+## Q-0031 (2026-12-06) T-2015 names `exec`, which the style check denies
+
+For the lead; the human only if it wants the denylist changed. `tools/code_style_check/naming.toml`
+maps `exec` to `execute`, so the brief's `ExecError` and the acceptance test
+`exec_field_codes_are_expanded` fail `scripts/check`. The test author may not edit the denylist.
+
+- A (recommended, done in the failing tests): use `ExecuteError` and
+  `execute_field_codes_are_expanded`. The lead updates the brief, the interface line and the
+  acceptance test id in `tasks.json`. T-4002's `exec_line_is_split_like_a_shell` needs the same
+  rename.
+- B: the human adds an allowance for `Exec` in `naming.toml`, because it is the specification's
+  key name, and the names go back to the brief's.
+
+Recommendation: A, since the key name stays a string literal (`Exec=`) and only identifiers change.
+
+Answer:
