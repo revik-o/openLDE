@@ -1007,7 +1007,8 @@
         "docs/architecture/crates/compositor.md",
         "crates/end_to_end_testing/src/",
         "crates/end_to_end_testing/Cargo.toml",
-        "docs/architecture/crates/end_to_end_testing.md"
+        "docs/architecture/crates/end_to_end_testing.md",
+        "crates/end_to_end_testing/tests/"
       ],
       "manual_check": null,
       "status": "todo",
