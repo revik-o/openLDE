@@ -26,5 +26,9 @@ openlde_end_to_end_testing.workspace = true
 name = "nested_drop"
 harness = false
 
+[[test]]
+name = "nested_resize"
+harness = false
+
 [lints]
 workspace = true

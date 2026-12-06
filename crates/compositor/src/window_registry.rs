@@ -69,6 +69,23 @@ impl WindowRegistry {
         self.remember_origins();
     }
 
+    pub(crate) fn keep_inside(&mut self, area: Rectangle) {
+        let moved: Vec<(WindowIdentifier, Rectangle)> = self
+            .windows
+            .bottom_to_top()
+            .filter_map(|record| {
+                let geometry = self.windows.geometry(record.identifier)?;
+                Some((record.identifier, inside(geometry, area)))
+            })
+            .collect();
+        moved.into_iter().for_each(|(identifier, geometry)| {
+            self.windows.set_geometry(identifier, geometry);
+            if let Some(listed) = self.toplevels.get_mut(&identifier) {
+                listed.origin = Some((geometry.x, geometry.y));
+            }
+        });
+    }
+
     pub(crate) fn placed_top_to_bottom(&self) -> impl Iterator<Item = (WlSurface, (i32, i32))> {
         self.stacking().into_iter().rev().flat_map(|identifier| {
             let placed = self.placed_window(identifier);
@@ -152,5 +169,18 @@ impl WindowRegistry {
                 let geometry = self.windows.geometry(*identifier);
                 listed.origin = geometry.map(|geometry| (geometry.x, geometry.y));
             });
+    }
+}
+
+fn inside(window: Rectangle, area: Rectangle) -> Rectangle {
+    let place = |position: i32, length: i32, start: i32, available: i32| {
+        position
+            .min(start.saturating_add(available).saturating_sub(length))
+            .max(start)
+    };
+    Rectangle {
+        x: place(window.x, window.width, area.x, area.width),
+        y: place(window.y, window.height, area.y, area.height),
+        ..window
     }
 }

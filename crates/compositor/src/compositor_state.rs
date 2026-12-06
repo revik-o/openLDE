@@ -40,6 +40,7 @@ pub(crate) enum CompositorRequest {
     ConnectOutput(OutputRecord, Sender<Result<(), CompositorError>>),
     WindowListSnapshot(Sender<Vec<WindowRecord>>),
     WindowGeometry(WindowIdentifier, Sender<Option<Rectangle>>),
+    ResizeToplevel(String, (i32, i32), Sender<Result<(), CompositorError>>),
 }
 
 #[derive(Builder)]
@@ -116,6 +117,18 @@ impl HeadlessState {
             .map_err(|_| CompositorError::Unavailable)
     }
 
+    pub(crate) fn follow_output(&mut self, record: OutputRecord) -> Result<(), CompositorError> {
+        self.outputs.reconfigure(record)?;
+        if let Some(usable_area) = self.outputs.primary_area(OutputLayout::usable_area) {
+            self.windows.keep_inside(usable_area);
+        }
+        self.place_waiting_windows();
+        self.refresh_pointer_focus();
+        self.display
+            .flush_clients()
+            .map_err(|_| CompositorError::Unavailable)
+    }
+
     pub(crate) fn answer(&mut self, request: CompositorRequest) {
         match request {
             CompositorRequest::Input(action, reply) => {
@@ -144,6 +157,9 @@ impl HeadlessState {
             }
             CompositorRequest::WindowGeometry(identifier, reply) => {
                 let _ = reply.send(self.windows.geometry(identifier));
+            }
+            CompositorRequest::ResizeToplevel(title, size, reply) => {
+                let _ = reply.send(self.resize_toplevel(&title, size));
             }
         }
     }

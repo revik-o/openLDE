@@ -86,6 +86,10 @@ impl RunningCompositor {
         self.request(|reply| CompositorRequest::WindowGeometry(identifier, reply))
     }
 
+    pub fn resize_toplevel(&self, title: &str, size: (i32, i32)) -> Result<(), CompositorError> {
+        self.request(|reply| CompositorRequest::ResizeToplevel(title.to_owned(), size, reply))?
+    }
+
     pub fn run_until<Shutdown>(self, shutdown: Shutdown) -> Result<(), CompositorError>
     where
         Shutdown: EventSource<Ret = ()> + 'static,

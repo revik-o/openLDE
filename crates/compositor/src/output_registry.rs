@@ -44,6 +44,30 @@ impl OutputRegistry {
         Ok(())
     }
 
+    pub(crate) fn reconfigure(&mut self, record: OutputRecord) -> Result<(), CompositorError> {
+        let identifier = record.identifier;
+        let output = self
+            .output_of(identifier)
+            .cloned()
+            .ok_or(CompositorError::Unavailable)?;
+        if record.pixel_width == 0 || record.pixel_height == 0 {
+            return Err(CompositorError::Unavailable);
+        }
+        let (mode, scale) = (mode_of(&record)?, scale_of(&record)?);
+        self.layout.connect(record);
+        let geometry = self
+            .layout
+            .logical_geometry(identifier)
+            .ok_or(CompositorError::Unavailable)?;
+        let previous = output.current_mode();
+        announce(&output, (mode, scale), geometry);
+        previous
+            .filter(|previous| *previous != mode)
+            .into_iter()
+            .for_each(|previous| output.delete_mode(previous));
+        Ok(())
+    }
+
     pub(crate) fn primary_area(
         &self,
         area_of: fn(&OutputLayout, OutputIdentifier) -> Option<Rectangle>,
@@ -54,15 +78,18 @@ impl OutputRegistry {
     }
 
     pub(crate) fn primary_output(&self) -> Option<&Output> {
-        let identifier = self.layout.output_at(0.0, 0.0)?;
-        self.outputs
-            .iter()
-            .find(|(_, candidate)| **candidate == identifier)
-            .map(|(output, _)| output)
+        self.output_of(self.layout.output_at(0.0, 0.0)?)
     }
 
     pub(crate) fn covers(&self, x: f64, y: f64) -> bool {
         self.layout.output_at(x, y).is_some()
+    }
+
+    fn output_of(&self, identifier: OutputIdentifier) -> Option<&Output> {
+        self.outputs
+            .iter()
+            .find(|(_, candidate)| **candidate == identifier)
+            .map(|(output, _)| output)
     }
 
     fn accepts_name(&self, name: &str) -> bool {

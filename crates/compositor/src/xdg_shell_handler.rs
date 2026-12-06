@@ -16,7 +16,7 @@ use smithay::wayland::shell::xdg::{
 
 use crate::compositor_state::HeadlessState;
 use crate::decoration_policy::restore;
-use crate::{DecorationMode, ToplevelSnapshot};
+use crate::{CompositorError, DecorationMode, ToplevelSnapshot};
 
 struct InitialConfigureHook;
 
@@ -85,6 +85,24 @@ impl HeadlessState {
             .iter()
             .map(describe)
             .collect()
+    }
+
+    pub(crate) fn resize_toplevel(
+        &mut self,
+        title: &str,
+        size: (i32, i32),
+    ) -> Result<(), CompositorError> {
+        let toplevel = self
+            .shell
+            .toplevel_surfaces()
+            .iter()
+            .find(|toplevel| names(toplevel.wl_surface()).0 == title)
+            .ok_or(CompositorError::Unavailable)?;
+        toplevel.with_pending_state(|pending| pending.size = Some(size.into()));
+        toplevel.send_configure();
+        self.display
+            .flush_clients()
+            .map_err(|_| CompositorError::Unavailable)
     }
 
     pub(crate) fn follow_mapping(&mut self, committed: &WlSurface) {

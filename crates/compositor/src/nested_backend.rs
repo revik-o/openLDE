@@ -3,11 +3,10 @@ use std::sync::mpsc::{Receiver, channel};
 
 use bon::Builder;
 use openlde_configuration::KeyboardLayout;
-use openlde_window_management::{OutputIdentifier, OutputRecord};
+use openlde_window_management::OutputRecord;
 use smithay::backend::renderer::Color32F;
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::RenderElementStates;
-use smithay::backend::renderer::element::utils::CropRenderElement;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::winit::{WinitEventLoop, WinitGraphicsBackend, init_from_attributes};
 use smithay::reexports::calloop::{EventLoop, EventSource};
@@ -20,13 +19,12 @@ use crate::CompositorError;
 use crate::compositor::serve_clients;
 use crate::compositor_state::HeadlessState;
 use crate::host_following::follow_host;
-use crate::host_view::{HostView, Shown};
+use crate::host_view::HostView;
 use crate::offscreen_output::OffscreenOutput;
 use crate::render_list::render_list;
 use crate::window_registry::WindowRegistry;
 
 const WINDOW_TITLE: &str = "openLDE";
-const OUTPUT_NAME: &str = "NESTED-1";
 const WINDOW_WIDTH: f64 = 1280.0;
 const WINDOW_HEIGHT: f64 = 800.0;
 
@@ -57,7 +55,7 @@ pub(crate) struct NestedBackend {
 pub(crate) struct HostWindow {
     backend: HostBackend,
     background: Color32F,
-    output: Shown,
+    view: HostView,
     tracked: Option<Tracked>,
 }
 
@@ -84,7 +82,7 @@ impl NestedBackend {
         })?;
         state.add_keyboard(keyboard_layout)?;
         state.connect_output(record)?;
-        follow_host(&event_loop, (host_events, window.view()), sender)?;
+        follow_host(&event_loop, (host_events, window.view), sender)?;
         Ok(Self::builder()
             .event_loop(event_loop)
             .state(state)
@@ -136,22 +134,7 @@ impl NestedBackend {
 
 impl HostWindow {
     fn output_record(&self) -> Result<OutputRecord, CompositorError> {
-        let (size, scale) = self.output;
-        let pixels = |length: i32| u32::try_from(length).map_err(|_| CompositorError::Unavailable);
-        Ok(OutputRecord::builder()
-            .identifier(OutputIdentifier::new(0))
-            .name(OUTPUT_NAME)
-            .pixel_width(pixels(size.w)?)
-            .pixel_height(pixels(size.h)?)
-            .scale(scale)
-            .build())
-    }
-
-    fn view(&self) -> HostView {
-        HostView {
-            window: self.backend.window_size(),
-            output: self.output,
-        }
+        self.view.output_record(self.backend.window_size())
     }
 
     fn handle(
@@ -170,7 +153,7 @@ impl HostWindow {
 
     fn draw(&mut self, state: &mut HeadlessState) -> Result<(), CompositorError> {
         let size = self.backend.window_size();
-        let scale = self.view().render_scale();
+        let scale = self.view.scale;
         let (mut tracker, age) = self
             .tracked
             .take()
@@ -196,16 +179,12 @@ impl HostWindow {
         (tracker, age): (&mut OutputDamageTracker, usize),
         windows: &WindowRegistry,
     ) -> Result<Painted, CompositorError> {
-        let view = self.view();
-        let (bounds, scale) = (view.output_bounds(), view.render_scale());
+        let scale = self.view.scale;
         let (renderer, mut target) = self
             .backend
             .bind()
             .map_err(|_| CompositorError::Unavailable)?;
-        let elements: Vec<_> = render_list(renderer, windows, scale)
-            .into_iter()
-            .filter_map(|element| CropRenderElement::from_element(element, scale, bounds))
-            .collect();
+        let elements = render_list(renderer, windows, scale);
         let drawn = tracker
             .render_output(renderer, &mut target, age, &elements, self.background)
             .map_err(|_| CompositorError::Unavailable)?;
@@ -219,9 +198,11 @@ fn open_window(background: Color32F) -> Result<(HostWindow, WinitEventLoop), Com
         .with_title(WINDOW_TITLE);
     let (backend, host_events) = init_from_attributes::<GlesRenderer>(attributes)
         .map_err(|_| CompositorError::Unavailable)?;
-    let output = (backend.window_size(), backend.scale_factor());
+    let view = HostView {
+        scale: backend.scale_factor(),
+    };
     let window = HostWindow::builder()
-        .output(output)
+        .view(view)
         .backend(backend)
         .background(background)
         .build();

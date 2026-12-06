@@ -84,7 +84,7 @@ fn axis_frame<Backend: InputBackend>(
             let detents = event.amount_v120(axis);
             let distance = event.amount(axis).map_or_else(
                 || detents.unwrap_or(0.0) * DISTANCE_PER_DETENT / UNITS_PER_DETENT,
-                |host_pixels| host_pixels / view.render_scale(),
+                |host_pixels| host_pixels / view.scale,
             );
             if distance == 0.0 {
                 let lifted = source == AxisSource::Finger && event.amount(axis).is_some();
