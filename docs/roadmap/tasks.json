@@ -2056,7 +2056,8 @@
         "T-1017"
       ],
       "acceptance_tests": [
-        "crates/input/tests/devices.rs::touchpad_is_classified_by_its_capabilities"
+        "crates/input/tests/devices.rs::touchpad_is_classified_by_its_capabilities",
+        "crates/input/tests/devices.rs::touchpad_settings_enable_tap_to_click"
       ],
       "files": [
         "crates/compositor/src/",
@@ -2064,7 +2065,9 @@
         "docs/architecture/crates/compositor.md",
         "crates/input/src/",
         "crates/input/Cargo.toml",
-        "docs/architecture/crates/input.md"
+        "docs/architecture/crates/input.md",
+        "crates/input/tests/",
+        "Cargo.lock"
       ],
       "manual_check": "Typing reaches a terminal; the touchpad moves the pointer and clicks",
       "status": "todo",
@@ -8356,7 +8359,7 @@
     },
     {
       "id": "T-1088",
-      "title": "DRM backend survives render errors and hotplug; per-output frame feedback",
+      "title": "DRM backend survives render errors; per-output frame feedback",
       "milestone": "M1",
       "crate": "compositor",
       "type": "bug",
@@ -8366,15 +8369,14 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/drm_modes.rs::failed_frame_is_retried_before_giving_up",
-        "crates/compositor/tests/frame_feedback.rs::callbacks_follow_the_output_a_window_is_on",
-        "tests/scenarios/monitor_hotplug.toml"
+        "crates/compositor/tests/frame_feedback.rs::callbacks_follow_the_output_a_window_is_on"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/tests/",
         "docs/architecture/crates/compositor.md"
       ],
-      "manual_check": "Plug in an external monitor after openlde started from a text console: it lights up.",
+      "manual_check": null,
       "status": "todo",
       "routing": {}
     }
