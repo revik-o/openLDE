@@ -68,7 +68,6 @@ fn unknown_key_is_reported_but_not_fatal() {
 }
 
 #[test]
-#[ignore = "T-2004: failing until implemented"]
 fn syntax_error_loses_only_its_line() {
     let text = lines(&[
         "[keyboard]",
