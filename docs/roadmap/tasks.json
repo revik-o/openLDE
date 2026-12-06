@@ -8313,6 +8313,29 @@
       "manual_check": "Close the host compositor while scripts/run_nested runs: openLDE quits.",
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1087",
+      "title": "Nested output follows the host scale factor; tiny host windows are refused",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1083"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/nested_output.rs::host_rescale_is_announced",
+        "crates/compositor/tests/nested_output.rs::host_resize_to_a_near_zero_logical_size_is_ignored"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "Drag the nested window between monitors of different scale: text stays sharp.",
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
