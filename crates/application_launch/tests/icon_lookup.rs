@@ -166,7 +166,6 @@ fn nearest_directory(
 }
 
 #[test]
-#[ignore = "T-2014: failing until implemented"]
 fn threshold_distance_uses_minimum_size() -> TestResult {
     let wide_minimum = "Directories=fixed40,wide\n[fixed40]\nSize=40\nType=Fixed\n[wide]\nSize=64\nType=Threshold\nThreshold=2\nMinSize=32\nMaxSize=96\n";
     let narrow_minimum = "Directories=fixed33,narrow\n[fixed33]\nSize=33\nType=Fixed\n[narrow]\nSize=40\nType=Threshold\nThreshold=10\nMinSize=36\nMaxSize=44\n";
@@ -183,7 +182,6 @@ fn threshold_distance_uses_minimum_size() -> TestResult {
 }
 
 #[test]
-#[ignore = "T-2014: failing until implemented"]
 fn threshold_distance_uses_maximum_size() -> TestResult {
     let wide_maximum = "Directories=fixed115,wide\n[fixed115]\nSize=115\nType=Fixed\n[wide]\nSize=100\nType=Threshold\nThreshold=2\nMinSize=90\nMaxSize=120\n";
     let narrow_maximum = "Directories=fixed107,narrow\n[fixed107]\nSize=107\nType=Fixed\n[narrow]\nSize=100\nType=Threshold\nThreshold=10\nMinSize=90\nMaxSize=104\n";
