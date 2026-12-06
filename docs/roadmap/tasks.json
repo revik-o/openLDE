@@ -2924,7 +2924,8 @@
       "acceptance_tests": [
         "crates/configuration/tests/configuration_file.rs::missing_file_gives_defaults",
         "crates/configuration/tests/configuration_file.rs::invalid_value_reports_line_and_key",
-        "crates/configuration/tests/configuration_file.rs::unknown_key_is_reported_but_not_fatal"
+        "crates/configuration/tests/configuration_file.rs::unknown_key_is_reported_but_not_fatal",
+        "crates/configuration/tests/configuration_file.rs::syntax_error_loses_only_its_line"
       ],
       "files": [
         "crates/configuration/src/",
