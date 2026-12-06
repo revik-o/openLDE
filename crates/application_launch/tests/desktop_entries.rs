@@ -63,7 +63,6 @@ fn literal_cases() -> [Case; 5] {
 }
 
 #[test]
-#[ignore = "T-2015: failing until implemented"]
 fn localized_name_follows_locale() {
     let entry = DesktopEntry::parse(
         "[Desktop Entry]\nType=Application\nName=default\nName[de]=lang\nName[de@euro]=modifier\n\
@@ -92,7 +91,6 @@ fn localized_name_follows_locale() {
 }
 
 #[test]
-#[ignore = "T-2015: failing until implemented"]
 fn execute_field_codes_are_expanded() {
     for (execute, files, expected) in file_cases().into_iter().chain(literal_cases()) {
         let entry = DesktopEntry::parse(&execute_text(execute), IDENTIFIER).expect(FIXTURE_FAILURE);
@@ -113,7 +111,6 @@ fn execute_field_codes_are_expanded() {
 }
 
 #[test]
-#[ignore = "T-2015: failing until implemented"]
 fn hidden_entries_are_skipped() {
     let header = "[Desktop Entry]\nName=Sample\n";
     let cases = [
@@ -144,7 +141,6 @@ fn arbitrary_text() -> impl Strategy<Value = String> {
 }
 
 #[test]
-#[ignore = "T-2015: failing until implemented"]
 fn parser_never_panics_on_arbitrary_input() {
     let locale = Locale::parse("de_AT.UTF-8@euro");
     let files = [PathBuf::from("/tmp/a b.txt")];
