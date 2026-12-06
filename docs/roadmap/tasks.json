@@ -1467,7 +1467,8 @@
         "crates/compositor/tests/popups.rs::popup_is_positioned_by_positioner",
         "crates/compositor/tests/popups.rs::popup_flips_when_it_would_leave_the_output",
         "crates/compositor/tests/popups.rs::click_outside_dismisses_grabbing_popup",
-        "crates/compositor/tests/popups.rs::popup_is_drawn_above_its_parent_and_receives_pointer"
+        "crates/compositor/tests/popups.rs::popup_is_drawn_above_its_parent_and_receives_pointer",
+        "crates/compositor/tests/popups.rs::popup_is_placed_from_the_parent_window_geometry"
       ],
       "files": [
         "crates/compositor/src/",
