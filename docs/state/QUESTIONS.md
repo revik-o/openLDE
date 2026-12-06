@@ -710,6 +710,36 @@ being written.
 Recommendation: B. Opus has been a careful reviewer (T-1011 round 3 used a mutation to check
 a test), and the later Codex audit keeps the two-vendor check.
 
+Answer:
+
+## Q-0029 (2026-12-06) T-1015 tests cannot live in end_to_end_testing under the dependency rule
+
+For the lead and the human. The brief puts both acceptance tests in
+`crates/end_to_end_testing/tests/nested_session.rs`, and they need the headless host
+(`Compositor`, `RunningCompositor::render_frame`) from `openlde_compositor`. A dev-dependency of
+`openlde_end_to_end_testing` on `openlde_compositor` fails `cargo run -p code_style_check`:
+`openlde_end_to_end_testing may not depend on openlde_compositor`. `allowed_for_tests` in
+`tools/code_style_check/allowed_dependencies.toml` lists the opposite direction only
+(`openlde_compositor = ["openlde_end_to_end_testing"]`), and that file is protected. The brief
+note ("the harness takes the host's socket path and runtime directory, not the compositor type")
+does not help: test 1 needs `render_frame`, which only `RunningCompositor` offers.
+
+- A (recommended): add `openlde_end_to_end_testing = ["openlde_compositor"]` to
+  `allowed_for_tests` (human approval, protected file). The tests stay where the brief puts
+  them; the harness `NestedSession` stays in `end_to_end_testing/src` and knows no compositor type.
+- B: move the two tests to `crates/session/tests/nested_session.rs`, where `openlde_compositor`
+  is already a normal dependency and `openlde_end_to_end_testing` a dev-dependency, with the
+  harness still in `end_to_end_testing/src`. Needs a lead edit of the brief, `tasks.json` and
+  the acceptance test ids; the harness could not reuse `CARGO_BIN_EXE_openlde` any differently
+  from today.
+- C: the harness spawns a separate headless host process. There is no such binary; not viable.
+
+The test author stopped before writing any test: committing either layout today would make
+`scripts/check` red (A) or change the acceptance test ids without a decision record (B).
+`scripts/smoke_test` is unchanged for the same reason, because its new line would run a test
+file that does not exist.
+
+Answer: (lead, nothing needed from the human) B: the tests move to `crates/session/tests/nested_session.rs`; the brief and tasks.json are updated.
 Answer: (Human answer) B
 
 Lead: `scripts/run_role` honours `OPENLDE_SAME_VENDOR_REVIEW=Q-0028` until 2026-12-12 00:00 UTC; each task reviewed this way gets a Codex review after 2026-12-11 (queued in .tools/role_queue.jsonl).

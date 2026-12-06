@@ -182,6 +182,19 @@ one image in magenta.
 
 `TestWindow` also speaks the clipboard and the primary selection. When the client binds the seat it binds `wl_data_device_manager` and `zwp_primary_selection_device_manager_v1` too and creates one device for each; a missing global makes that selection silently inert. `set_selection` and `set_primary_selection` create a source that offers one mime type and set it with serial 0 (Smithay checks the keyboard focus, not the serial). The devices keep the latest offer in a `SelectionSlot` and the offered types are read back with `offered_mime_types` and `offered_primary_mime_types`. `receive_selection` and `receive_primary_selection` never block, because the source client is usually dispatched by the same thread: the first call sends the `receive` request with a pipe, and each call polls the pipe and returns `None` until the source has written and closed it, then returns the bytes once.
 
+## Nested session harness
+
+`NestedSession` starts `openlde --nested` for tests. `NestedSession::builder()` takes the binary path, the
+host's socket path and the runtime directory, never a compositor type, and `start` returns the running
+session. `socket_name` is the name the session announced on its standard output, `terminate` sends SIGTERM and
+waits at most two seconds for the exit status, and dropping a running session kills it. The acceptance tests
+live in `crates/session/tests/nested_session.rs` (T-1015, Q-0029), where the headless host and the test client
+may both be used. `start` runs `openlde --nested` with the host socket as `WAYLAND_DISPLAY`, a state
+directory inside the runtime directory and software GL, then waits at most 20 seconds for its
+`WAYLAND_DISPLAY=<name>` line (`NoAnnouncement` otherwise). A helper thread keeps reading the standard output
+so the session never meets a closed pipe. `terminate` returns `TimedOut` when the session is still alive after
+two seconds.
+
 ## Boundaries
 
 - May depend on: `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
@@ -197,9 +210,9 @@ colour.rs: impl Colour: fn opaque(red: u8, green: u8, blue: u8) -> Self
 colour.rs: struct Colour
 comparison_outcome.rs: enum ComparisonOutcome { Match, SizeMismatch{ actual:(u32, u32), approved:(u32, u32), }, Mismatch{ differing_region: Rectangle, differing_pixels: usize, } }
 constraint_adjustment.rs: enum ConstraintAdjustment { None, SlideX, SlideY, FlipX, FlipY, ResizeX, ResizeY }
-gravity.rs: enum Gravity { None, Top, Bottom, Left, Right, TopLeft, BottomLeft, TopRight, BottomRight }
 decoration_mode.rs: enum DecorationMode { ServerSide, ClientSide }
 decoration_preference.rs: enum DecorationPreference { ServerSide, ClientSide, NoPreference, NotNegotiated }
+gravity.rs: enum Gravity { None, Top, Bottom, Left, Right, TopLeft, BottomLeft, TopRight, BottomRight }
 image_buffer.rs: impl ImageBuffer: fn from_rgba(width: u32, height: u32, rgba_bytes: Vec<u8>,) -> Result<Self, ImageComparisonError>
 image_buffer.rs: struct ImageBuffer
 image_comparison.rs: impl ImageComparison: fn compare(&self, actual: &ImageBuffer, approved: &ImageBuffer) -> ComparisonOutcome
@@ -210,12 +223,14 @@ lib.rs: use anchor::Anchor
 lib.rs: use colour::Colour
 lib.rs: use comparison_outcome::ComparisonOutcome
 lib.rs: use constraint_adjustment::ConstraintAdjustment
-lib.rs: use gravity::Gravity
 lib.rs: use decoration_mode::DecorationMode
 lib.rs: use decoration_preference::DecorationPreference
+lib.rs: use gravity::Gravity
 lib.rs: use image_buffer::ImageBuffer
 lib.rs: use image_comparison::ImageComparison
 lib.rs: use image_comparison_error::ImageComparisonError
+lib.rs: use nested_session::NestedSession
+lib.rs: use nested_session_error::NestedSessionError
 lib.rs: use output_description::OutputDescription
 lib.rs: use pointer_event::PointerEvent
 lib.rs: use popup_request::PopupRequest
@@ -230,6 +245,11 @@ lib.rs: use test_subsurface::TestSubsurface
 lib.rs: use test_surface::TestSurface
 lib.rs: use test_window::TestWindow
 lib.rs: use window_request::WindowRequest
+nested_session.rs: impl NestedSession: fn socket_name(&self) -> &str
+nested_session.rs: impl NestedSession: fn start(self) -> Result<Self, NestedSessionError>
+nested_session.rs: impl NestedSession: fn terminate(&mut self) -> Result<ExitStatus, NestedSessionError>
+nested_session.rs: struct NestedSession
+nested_session_error.rs: enum NestedSessionError { InputOutput(InputOutputError), NotRunning, NoAnnouncement, TimedOut }
 output_description.rs: impl OutputDescription: fn logical_position(&self) ->(i32, i32)
 output_description.rs: impl OutputDescription: fn logical_size(&self) ->(i32, i32)
 output_description.rs: impl OutputDescription: fn mode(&self) ->(i32, i32, i32)
