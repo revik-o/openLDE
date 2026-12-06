@@ -690,7 +690,7 @@ being written.
 Recommendation: B. Opus has been a careful reviewer (T-1011 round 3 used a mutation to check
 a test), and the later Codex audit keeps the two-vendor check.
 
-Answer:
+Answer: (Human answer) B
 
 ## Q-0030 (2026-12-06) Start M2 tasks that do not touch the compositor before the M1 gate?
 
@@ -704,4 +704,4 @@ T-2003), the configuration file (T-2004), icon theme lookup and desktop entries
   still means what it says.
 - B: keep the plan's order.
 
-Answer:
+Answer: (Human answer) A
