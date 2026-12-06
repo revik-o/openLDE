@@ -4,6 +4,7 @@ mod compositor_error;
 mod compositor_state;
 mod frame_feedback;
 mod headless_output;
+mod host_following;
 mod host_view;
 mod input_action;
 mod nested_backend;

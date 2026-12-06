@@ -41,9 +41,9 @@ impl HeadlessState {
             .map_err(|_| CompositorError::Unavailable)
     }
 
-    pub(crate) fn focus_topmost_window(&mut self) {
-        let topmost = self.windows.topmost_surface().cloned();
-        self.set_keyboard_focus(topmost);
+    pub(crate) fn synchronize_keyboard_focus(&mut self) {
+        let focused = self.windows.focused_surface().cloned();
+        self.set_keyboard_focus(focused);
     }
 
     fn set_keyboard_focus(&mut self, surface: Option<WlSurface>) {

@@ -945,8 +945,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "scripts/run_nested with two clients: clicking the lower window raises it and typing goes to it",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1020",

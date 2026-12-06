@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, channel};
 
 use bon::Builder;
 use openlde_configuration::KeyboardLayout;
@@ -9,10 +9,8 @@ use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::RenderElementStates;
 use smithay::backend::renderer::element::utils::CropRenderElement;
 use smithay::backend::renderer::gles::GlesRenderer;
-use smithay::backend::winit::{
-    WinitEvent, WinitEventLoop, WinitGraphicsBackend, init_from_attributes,
-};
-use smithay::reexports::calloop::{EventLoop, EventSource, LoopSignal};
+use smithay::backend::winit::{WinitEventLoop, WinitGraphicsBackend, init_from_attributes};
+use smithay::reexports::calloop::{EventLoop, EventSource};
 use smithay::reexports::wayland_server::ListeningSocket;
 use smithay::reexports::winit::dpi::LogicalSize;
 use smithay::reexports::winit::window::WindowAttributes;
@@ -21,8 +19,8 @@ use smithay::utils::{Physical, Rectangle, Size, Transform};
 use crate::CompositorError;
 use crate::compositor::serve_clients;
 use crate::compositor_state::HeadlessState;
+use crate::host_following::follow_host;
 use crate::host_view::{HostView, Shown};
-use crate::input_action::InputAction;
 use crate::offscreen_output::OffscreenOutput;
 use crate::render_list::render_list;
 use crate::window_registry::WindowRegistry;
@@ -36,7 +34,6 @@ type HostBackend = WinitGraphicsBackend<GlesRenderer>;
 type Tracked = (OutputDamageTracker, Size<i32, Physical>);
 type Damage = Option<Vec<Rectangle<i32, Physical>>>;
 type Painted = (Damage, RenderElementStates);
-type HostSource = (WinitEventLoop, HostView);
 
 thread_local! {
     static WAITING: RefCell<Option<NestedBackend>> = const { RefCell::new(None) };
@@ -69,14 +66,6 @@ pub(crate) struct ParkedBackend;
 impl Drop for ParkedBackend {
     fn drop(&mut self) {
         drop(WAITING.try_with(RefCell::take));
-    }
-}
-
-struct StopOnDrop(LoopSignal);
-
-impl Drop for StopOnDrop {
-    fn drop(&mut self) {
-        self.0.stop();
     }
 }
 
@@ -237,53 +226,4 @@ fn open_window(background: Color32F) -> Result<(HostWindow, WinitEventLoop), Com
         .background(background)
         .build();
     Ok((window, host_events))
-}
-
-fn follow_host(
-    event_loop: &EventLoop<'static, HeadlessState>,
-    (host_events, mut view): HostSource,
-    messages: Sender<HostMessage>,
-) -> Result<(), CompositorError> {
-    let stop = StopOnDrop(event_loop.get_signal());
-    event_loop
-        .handle()
-        .insert_source(host_events, move |event, (), state| match event {
-            WinitEvent::CloseRequested => stop.0.stop(),
-            WinitEvent::Redraw => {
-                let _ = messages.send(HostMessage::RedrawDue);
-            }
-            WinitEvent::Resized { size, .. } => {
-                view = keep_pointer_on_host_pixel(state, view, size);
-                let _ = messages.send(HostMessage::ContentChanged);
-            }
-            WinitEvent::Input(input) => forward(state, InputAction::from_backend(&input, view)),
-            WinitEvent::Focus(false) => forward(state, Some(InputAction::ReleaseHeld)),
-            WinitEvent::Focus(true) => {}
-        })
-        .map_err(|_| CompositorError::Unavailable)?;
-    Ok(())
-}
-
-fn keep_pointer_on_host_pixel(
-    state: &mut HeadlessState,
-    view: HostView,
-    size: Size<i32, Physical>,
-) -> HostView {
-    let resized = HostView {
-        window: size,
-        ..view
-    };
-    let moved = state
-        .pointer_location
-        .map(|location| location.upscale(view.render_scale()))
-        .map(|host_pixel| resized.output_location(host_pixel))
-        .map(|location| InputAction::motion_to(location.x, location.y));
-    forward(state, moved);
-    resized
-}
-
-fn forward(state: &mut HeadlessState, action: Option<InputAction>) {
-    if let Some(action) = action {
-        let _ = state.apply_input(action);
-    }
 }

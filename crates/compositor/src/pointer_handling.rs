@@ -31,6 +31,9 @@ impl HeadlessState {
             ButtonState::Pressed => self.pressed_buttons.insert(button),
             ButtonState::Released => self.pressed_buttons.remove(&button),
         };
+        if state == ButtonState::Pressed {
+            self.focus_window_under_pointer();
+        }
         let event = ButtonEvent {
             serial: SERIAL_COUNTER.next_serial(),
             time,
@@ -40,6 +43,16 @@ impl HeadlessState {
         self.with_pointer(|compositor, pointer| pointer.button(compositor, &event));
         if self.pressed_buttons.is_empty() {
             self.refresh_pointer_focus();
+        }
+    }
+
+    fn focus_window_under_pointer(&mut self) {
+        let clicked = self
+            .pointer_focus
+            .as_ref()
+            .and_then(|(surface, _)| self.windows.identifier_of_tree(surface));
+        if clicked.is_some_and(|identifier| self.windows.focus(identifier)) {
+            self.synchronize_keyboard_focus();
         }
     }
 

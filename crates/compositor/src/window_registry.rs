@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
+use std::iter::successors;
 
 use bon::Builder;
 use openlde_window_management::{
     Placement, Rectangle, Size, WindowIdentifier, WindowList, WindowRecord,
 };
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::wayland::compositor::get_parent;
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::xdg_shell_handler::names;
@@ -67,21 +69,29 @@ impl WindowRegistry {
     }
 
     pub(crate) fn placed_top_to_bottom(&self) -> impl Iterator<Item = (&WlSurface, (i32, i32))> {
-        let bottom_to_top: Vec<WindowIdentifier> = self
-            .windows
-            .bottom_to_top()
-            .map(|record| record.identifier)
-            .collect();
-        bottom_to_top.into_iter().rev().filter_map(|identifier| {
+        self.stacking().into_iter().rev().filter_map(|identifier| {
             let listed = self.toplevels.get(&identifier)?;
             Some((listed.toplevel.wl_surface(), listed.origin?))
         })
     }
 
-    pub(crate) fn topmost_surface(&self) -> Option<&WlSurface> {
-        let topmost = self.windows.bottom_to_top().last()?;
-        let listed = self.toplevels.get(&topmost.identifier)?;
+    pub(crate) fn focused_surface(&self) -> Option<&WlSurface> {
+        let listed = self.toplevels.get(&self.windows.focused()?)?;
         Some(listed.toplevel.wl_surface())
+    }
+
+    pub(crate) fn focus(&mut self, identifier: WindowIdentifier) -> bool {
+        self.windows.focus(identifier)
+    }
+
+    pub(crate) fn focus_surface(&mut self, surface: &WlSurface) -> bool {
+        self.identifier_of(surface)
+            .is_some_and(|identifier| self.windows.focus(identifier))
+    }
+
+    pub(crate) fn identifier_of_tree(&self, surface: &WlSurface) -> Option<WindowIdentifier> {
+        successors(Some(surface.clone()), get_parent)
+            .find_map(|ancestor| self.identifier_of(&ancestor))
     }
 
     pub(crate) fn remove(&mut self, surface: &WlSurface) {
@@ -99,6 +109,17 @@ impl WindowRegistry {
         if let Some(identifier) = self.identifier_of(surface) {
             self.windows.rename(identifier, names(surface));
         }
+    }
+
+    pub(crate) fn arrangement(&self) -> (Option<WindowIdentifier>, Vec<WindowIdentifier>) {
+        (self.windows.focused(), self.stacking())
+    }
+
+    fn stacking(&self) -> Vec<WindowIdentifier> {
+        self.windows
+            .bottom_to_top()
+            .map(|record| record.identifier)
+            .collect()
     }
 
     pub(crate) fn snapshot(&self) -> Vec<WindowRecord> {
