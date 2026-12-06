@@ -91,6 +91,49 @@ fn localized_name_follows_locale() {
 }
 
 #[test]
+fn country_beats_modifier_in_localized_name() {
+    let entry = DesktopEntry::parse(
+        "[Desktop Entry]\nType=Application\nName=default\nName[de_AT]=country\nName[de@euro]=modifier\n",
+        IDENTIFIER,
+    )
+    .expect(FIXTURE_FAILURE);
+    assert_eq!(
+        entry.name(&Locale::parse("de_AT@euro")),
+        "country",
+        "lang_COUNTRY must win over lang@MODIFIER"
+    );
+}
+
+#[test]
+#[ignore = "T-2015: failing until implemented"]
+fn empty_icon_is_no_icon() {
+    let entry = DesktopEntry::parse(
+        "[Desktop Entry]\nType=Application\nName=Sample\nIcon=\nExec=sample %i\n",
+        IDENTIFIER,
+    )
+    .expect(FIXTURE_FAILURE);
+    assert_eq!(entry.icon(), None, "an empty Icon= must be no icon");
+    assert_eq!(
+        entry.command_line(&[]),
+        Ok(expected_words(&["sample"])),
+        "%i must expand to nothing for an empty Icon="
+    );
+}
+
+#[test]
+#[ignore = "T-2015: failing until implemented"]
+fn execute_without_words_is_missing_execute() {
+    for execute in ["", "   ", "%f", "%F", "%d %D"] {
+        let entry = DesktopEntry::parse(&execute_text(execute), IDENTIFIER).expect(FIXTURE_FAILURE);
+        assert_eq!(
+            entry.command_line(&[]),
+            Err(ExecuteError::MissingExecute),
+            "Exec={execute:?} leaves no words and must be MissingExecute"
+        );
+    }
+}
+
+#[test]
 fn execute_field_codes_are_expanded() {
     for (execute, files, expected) in file_cases().into_iter().chain(literal_cases()) {
         let entry = DesktopEntry::parse(&execute_text(execute), IDENTIFIER).expect(FIXTURE_FAILURE);
