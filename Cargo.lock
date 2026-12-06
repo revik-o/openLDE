@@ -1216,6 +1216,7 @@ dependencies = [
 name = "openlde_input"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openlde_configuration",
 ]
 

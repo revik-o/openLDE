@@ -12,6 +12,7 @@ mod drm_backend;
 mod drm_connectors;
 mod drm_display;
 mod drm_graphics;
+mod drm_input;
 mod drm_message;
 mod drm_screen;
 mod frame_feedback;

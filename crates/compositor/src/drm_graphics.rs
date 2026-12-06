@@ -15,11 +15,13 @@ use smithay::backend::session::libseat::{LibSeatSession, LibSeatSessionNotifier}
 use smithay::backend::session::{Event as SessionEvent, Session};
 use smithay::backend::udev::{all_gpus, primary_gpu};
 use smithay::reexports::calloop::LoopHandle;
+use smithay::reexports::input::Libinput;
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::utils::DeviceFd;
 
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
+use crate::drm_input::listen_to_devices;
 use crate::drm_message::DrmMessage;
 
 type GraphicsApi = GbmGlesBackend<GlesRenderer, DrmDeviceFd>;
@@ -59,7 +61,8 @@ impl DrmGraphics {
         gpus.as_mut()
             .add_node(render_node, gbm.clone())
             .map_err(unavailable)?;
-        forward_session_events(loop_handle, session_events, messages.clone())?;
+        let devices = listen_to_devices(loop_handle, &session, messages.clone())?;
+        forward_session_events(loop_handle, session_events, (messages.clone(), devices))?;
         forward_device_events(loop_handle, device_events, messages.clone())?;
         Ok(Self::builder()
             .gpus(gpus)
@@ -145,13 +148,19 @@ fn render_node_of(path: &Path) -> Result<DrmNode, CompositorError> {
 fn forward_session_events(
     loop_handle: &LoopHandle<'static, HeadlessState>,
     session_events: LibSeatSessionNotifier,
-    messages: Sender<DrmMessage>,
+    (messages, mut devices): (Sender<DrmMessage>, Libinput),
 ) -> Result<(), CompositorError> {
     loop_handle
         .insert_source(session_events, move |event, (), _state| {
             let message = match event {
-                SessionEvent::PauseSession => DrmMessage::SessionPaused,
-                SessionEvent::ActivateSession => DrmMessage::SessionActivated,
+                SessionEvent::PauseSession => {
+                    devices.suspend();
+                    DrmMessage::SessionPaused
+                }
+                SessionEvent::ActivateSession => {
+                    let _ = devices.resume();
+                    DrmMessage::SessionActivated
+                }
             };
             let _ = messages.send(message);
         })

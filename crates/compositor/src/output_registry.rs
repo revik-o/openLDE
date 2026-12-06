@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use openlde_window_management::{OutputIdentifier, OutputLayout, OutputRecord, Rectangle};
 use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::utils::Transform;
+use smithay::utils::{Logical, Point, Transform};
 
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
@@ -91,6 +91,16 @@ impl OutputRegistry {
         self.layout.output_at(x, y).is_some()
     }
 
+    pub(crate) fn clamp(&self, location: Point<f64, Logical>) -> Option<Point<f64, Logical>> {
+        self.outputs
+            .values()
+            .filter_map(|identifier| self.layout.logical_geometry(*identifier))
+            .map(|geometry| clamped_into(geometry, location))
+            .min_by(|first, second| {
+                distance(*first, location).total_cmp(&distance(*second, location))
+            })
+    }
+
     fn output_of(&self, identifier: OutputIdentifier) -> Option<&Output> {
         self.outputs
             .iter()
@@ -108,6 +118,23 @@ fn is_protocol_name(name: &str) -> bool {
         && name
             .chars()
             .all(|character| character.is_ascii_alphanumeric() || character == '-')
+}
+
+fn clamped_into(geometry: Rectangle, location: Point<f64, Logical>) -> Point<f64, Logical> {
+    let span = |start: i32, length: i32, value: f64| {
+        let first = f64::from(start);
+        let last = first + f64::from(length.max(1)) - 1.0;
+        value.clamp(first, last)
+    };
+    Point::from((
+        span(geometry.x, geometry.width, location.x),
+        span(geometry.y, geometry.height, location.y),
+    ))
+}
+
+fn distance(first: Point<f64, Logical>, second: Point<f64, Logical>) -> f64 {
+    let offset = first - second;
+    offset.x.hypot(offset.y)
 }
 
 fn mode_of(record: &OutputRecord) -> Result<Mode, CompositorError> {

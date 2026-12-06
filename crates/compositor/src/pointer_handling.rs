@@ -26,6 +26,13 @@ impl HeadlessState {
         self.with_pointer(|state, pointer| pointer.motion(state, focus, &event));
     }
 
+    pub(crate) fn move_pointer_by(&mut self, delta: Point<f64, Logical>, time: InputTime) {
+        let start = self.pointer_location.unwrap_or_default();
+        if let Some(location) = self.outputs.clamp(start + delta) {
+            self.move_pointer(location, time);
+        }
+    }
+
     pub(crate) fn send_button(&mut self, (button, state): (u32, ButtonState), time: InputTime) {
         match state {
             ButtonState::Pressed => self.pressed_buttons.insert(button),

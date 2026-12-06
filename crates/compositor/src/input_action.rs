@@ -18,6 +18,7 @@ const UNITS_PER_DETENT: f64 = 120.0;
 pub(crate) enum InputAction {
     Key(Keycode, KeyState, InputTime),
     PointerMotion(Point<f64, Logical>, InputTime),
+    PointerMotionBy(Point<f64, Logical>, InputTime),
     PointerButton(u32, ButtonState, InputTime),
     PointerAxis(AxisFrame),
     ReleaseHeld,
@@ -115,6 +116,7 @@ impl HeadlessState {
                 self.send_key(&keyboard, (keycode, state, time));
             }
             InputAction::PointerMotion(location, time) => self.move_pointer(location, time),
+            InputAction::PointerMotionBy(delta, time) => self.move_pointer_by(delta, time),
             InputAction::PointerButton(button, state, time) => {
                 self.send_button((button, state), time);
             }
