@@ -3359,7 +3359,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "From T-2014 review round 1 follow-up 3: never pass client-chosen app ids straight to IconThemes::lookup as names (the cache is unbounded); resolve them through desktop entries first or bound the cache."
     },
     {
       "id": "T-2019",
