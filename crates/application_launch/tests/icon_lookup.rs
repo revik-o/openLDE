@@ -1,5 +1,5 @@
 use std::error::Error;
-use std::fs::{create_dir_all, write};
+use std::fs::{create_dir_all, remove_file, write};
 use std::io::Result as IoResult;
 use std::path::{Path, PathBuf};
 
@@ -142,5 +142,121 @@ fn missing_icon_falls_back_to_hicolor() -> TestResult {
     assert_eq!(path_of("in-both"), Some(in_both));
     assert_eq!(path_of("only-in-pixmaps"), Some(unthemed));
     assert_eq!(path_of("found-nowhere"), None);
+    Ok(())
+}
+
+fn nearest_directory(
+    index_body: &str,
+    directories: &[&str],
+    size: u32,
+) -> Result<Option<String>, Box<dyn Error>> {
+    let workspace = tempdir()?;
+    let icons_root = workspace.path().join("icons");
+    write_theme(&icons_root, "Probe", index_body)?;
+    directories.iter().try_for_each(|directory| {
+        write_icon(&icons_root.join("Probe").join(directory), "probe-icon.png").map(drop)
+    })?;
+    let themes = IconThemes::builder()
+        .base_directories(vec![icons_root])
+        .theme_name("Probe")
+        .build();
+    Ok(themes
+        .lookup(&request_for("probe-icon", size))
+        .and_then(|found| directory_name_of(&found.path)))
+}
+
+#[test]
+#[ignore = "T-2014: failing until implemented"]
+fn threshold_distance_uses_minimum_size() -> TestResult {
+    let wide_minimum = "Directories=fixed40,wide\n[fixed40]\nSize=40\nType=Fixed\n[wide]\nSize=64\nType=Threshold\nThreshold=2\nMinSize=32\nMaxSize=96\n";
+    let narrow_minimum = "Directories=fixed33,narrow\n[fixed33]\nSize=33\nType=Fixed\n[narrow]\nSize=40\nType=Threshold\nThreshold=10\nMinSize=36\nMaxSize=44\n";
+
+    assert_eq!(
+        nearest_directory(wide_minimum, &["fixed40", "wide"], 20)?.as_deref(),
+        Some("wide")
+    );
+    assert_eq!(
+        nearest_directory(narrow_minimum, &["fixed33", "narrow"], 25)?.as_deref(),
+        Some("fixed33")
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "T-2014: failing until implemented"]
+fn threshold_distance_uses_maximum_size() -> TestResult {
+    let wide_maximum = "Directories=fixed115,wide\n[fixed115]\nSize=115\nType=Fixed\n[wide]\nSize=100\nType=Threshold\nThreshold=2\nMinSize=90\nMaxSize=120\n";
+    let narrow_maximum = "Directories=fixed107,narrow\n[fixed107]\nSize=107\nType=Fixed\n[narrow]\nSize=100\nType=Threshold\nThreshold=10\nMinSize=90\nMaxSize=104\n";
+
+    assert_eq!(
+        nearest_directory(wide_maximum, &["fixed115", "wide"], 200)?.as_deref(),
+        Some("wide")
+    );
+    assert_eq!(
+        nearest_directory(narrow_maximum, &["fixed107", "narrow"], 130)?.as_deref(),
+        Some("fixed107")
+    );
+    Ok(())
+}
+
+#[test]
+fn exact_directory_beats_scalable_when_both_match() -> TestResult {
+    let overlapping = "Directories=fixed128,scalable\n[fixed128]\nSize=128\nType=Fixed\n[scalable]\nSize=128\nType=Scalable\nMinSize=96\nMaxSize=256\n";
+    let directories = ["fixed128", "scalable"];
+
+    assert_eq!(
+        nearest_directory(overlapping, &directories, 128)?.as_deref(),
+        Some("fixed128")
+    );
+    assert_eq!(
+        nearest_directory(overlapping, &directories, 100)?.as_deref(),
+        Some("scalable")
+    );
+    Ok(())
+}
+
+#[test]
+fn absolute_path_name_is_returned_as_is() -> TestResult {
+    let workspace = tempdir()?;
+    let icons_root = workspace.path().join("icons");
+    write_theme(&icons_root, "Lonely", SINGLE_DIRECTORY_INDEX)?;
+    let vector = write_icon(&workspace.path().join("custom"), "custom-icon.svg")?;
+    let missing = workspace.path().join("custom/missing-icon.svg");
+    let themes = IconThemes::builder()
+        .base_directories(vec![icons_root])
+        .theme_name("Lonely")
+        .build();
+    let lookup_path = |path: &Path| themes.lookup(&request_for(&path.to_string_lossy(), 48));
+
+    let found = lookup_path(&vector).expect("an existing absolute path should be returned");
+
+    assert_eq!(found.path, vector);
+    assert_eq!(found.format, IconFormat::Svg);
+    assert_eq!(lookup_path(&missing), None);
+    Ok(())
+}
+
+#[test]
+fn clear_cache_forgets_earlier_results() -> TestResult {
+    let workspace = tempdir()?;
+    let icons_root = workspace.path().join("icons");
+    write_theme(&icons_root, "Cached", SINGLE_DIRECTORY_INDEX)?;
+    let directory = icons_root.join("Cached/48x48/apps");
+    let themes = IconThemes::builder()
+        .base_directories(vec![icons_root])
+        .theme_name("Cached")
+        .build();
+    let request = request_for("cached-icon", 48);
+    let path_found = || themes.lookup(&request).map(|found| found.path);
+
+    assert_eq!(path_found(), None);
+    let icon = write_icon(&directory, "cached-icon.png")?;
+    assert_eq!(path_found(), None);
+    themes.clear_cache();
+    assert_eq!(path_found(), Some(icon.clone()));
+    remove_file(&icon)?;
+    assert_eq!(path_found(), Some(icon));
+    themes.clear_cache();
+    assert_eq!(path_found(), None);
     Ok(())
 }
