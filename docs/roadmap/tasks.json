@@ -2907,6 +2907,11 @@
           "vendor": "anthropic",
           "model": "claude-sonnet-5-5",
           "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
         }
       }
     },
