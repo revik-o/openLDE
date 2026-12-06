@@ -31,7 +31,9 @@ impl HeadlessState {
             ButtonState::Pressed => self.pressed_buttons.insert(button),
             ButtonState::Released => self.pressed_buttons.remove(&button),
         };
-        if state == ButtonState::Pressed {
+        if state == ButtonState::Pressed && self.focus_is_outside_popup_grab() {
+            self.leave_pointer_focus();
+        } else if state == ButtonState::Pressed && !self.pointer_is_grabbed() {
             self.focus_window_under_pointer();
         }
         let event = ButtonEvent {
@@ -44,6 +46,12 @@ impl HeadlessState {
         if self.pressed_buttons.is_empty() {
             self.refresh_pointer_focus();
         }
+    }
+
+    fn pointer_is_grabbed(&self) -> bool {
+        self.seat
+            .get_pointer()
+            .is_some_and(|pointer| pointer.is_grabbed())
     }
 
     fn focus_window_under_pointer(&mut self) {
@@ -70,6 +78,10 @@ impl HeadlessState {
 
     pub(crate) fn clear_pointer_focus(&mut self) {
         self.release_buttons();
+        self.leave_pointer_focus();
+    }
+
+    pub(crate) fn leave_pointer_focus(&mut self) {
         self.pointer_focus = None;
         self.with_pointer(|state, pointer| {
             let event = MotionEvent {
@@ -97,7 +109,7 @@ impl HeadlessState {
         self.windows
             .placed_top_to_bottom()
             .find_map(|(surface, origin)| {
-                under_from_surface_tree(surface, location, origin, WindowSurfaceType::ALL)
+                under_from_surface_tree(&surface, location, origin, WindowSurfaceType::ALL)
             })
             .map(|(surface, origin)| (surface, origin.to_f64()))
     }

@@ -1,0 +1,11 @@
+changes required:
+1. docs/state/QUESTIONS.md:771: the human's answer to Q-0030 (`Answer: (Human answer) A`) now sits at the end of file under Q-T1041-1, and Q-0030's own `Answer:` line (770) is empty. The new question was inserted between Q-0030 and its answer. Merging as is makes Q-0030 read as unanswered and credits the human with an answer to the vocabulary question. Move the Q-T1041-1 block below the human's answer line and keep one `Answer:` line per question.
+
+follow-up:
+1. crates/compositor/src/drm_display.rs:120: any render or queue error (for example a failed `render_frame` after a GPU reset) ends `run_until` with `Unavailable` and the session exits. The nested backend does the same, so this is consistent. A later task could retry or reset the screen before giving up.
+2. crates/compositor/src/frame_feedback.rs:20: presentation feedback still goes to the primary output only and without the `Vsync` flag, which the brief allows. Frame callbacks for windows on a second lit output are tied to the primary output's frames. T-1042 and later should address this when layout work starts.
+3. tests/scenarios/boot_to_background.toml:6: the steps `wait`, `signal` and the properties `frame_uniform_colour`, `frame_size`, `process_exit_code`, `console_active` and `active_session_seat` are outside the documented vocabulary (Q-T1041-1). The scenario runner task must adopt them, or the file must be renamed. Acceptance test 2 cannot run until then, so the manual check on the laptop is the only evidence that the first frame, the page-flip loop and the SIGTERM return to the console work.
+4. crates/compositor/src/drm_backend.rs:17: `DrmDisplay::light` takes `((loop_handle, sender), background)` as a nested tuple to stay at three parameters. A small builder struct would read better. This is a style nit.
+5. Hotplug and udev change events are not handled (documented in compositor.md). A monitor connected after start stays dark until restart.
+
+Checked: `scripts/check` is green. Acceptance test 1 exercises the real `preferred_mode`. The DRM backend is real (libseat, udev, GBM, GLES through `GpuManager`, `DrmCompositor`, page-flip driven callbacks). `renderer_multi` is documented on the crate page as the way to avoid `unsafe`. No `unsafe`, `unwrap` or `expect` was added. The `public-interface` block matches the new public items.

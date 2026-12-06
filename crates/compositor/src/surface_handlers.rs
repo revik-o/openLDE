@@ -16,6 +16,7 @@ use smithay::wayland::presentation::{
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
 use crate::compositor_state::{HeadlessClient, HeadlessState};
+use crate::popup_placement::popup_parent;
 use crate::{SurfaceIdentifier, SurfaceSnapshot};
 
 impl BufferHandler for HeadlessState {
@@ -44,6 +45,7 @@ impl CompositorHandler for HeadlessState {
 
     fn commit(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
+        self.send_initial_popup_configure(surface);
         self.follow_mapping(surface);
     }
 
@@ -64,12 +66,16 @@ impl HeadlessState {
         self.surfaces
             .iter()
             .map(|(surface, identifier)| {
-                let parent = get_parent(surface);
+                let popup_parent = popup_parent(surface);
+                let parent = get_parent(surface).or_else(|| popup_parent.clone());
                 let parent_identifier = parent
                     .as_ref()
                     .and_then(|parent| self.surfaces.get(parent))
                     .copied();
-                let offset = parent.map_or((0, 0), |_| surface_offset(surface));
+                let offset = match popup_parent {
+                    Some(_) => self.windows.surface_origin(surface).unwrap_or_default(),
+                    None => parent.map_or((0, 0), |_| surface_offset(surface)),
+                };
                 SurfaceSnapshot::builder()
                     .identifier(*identifier)
                     .maybe_buffer_size(surface_buffer_size(surface))

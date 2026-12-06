@@ -1,0 +1,7 @@
+approve
+
+follow-up:
+1. crates/compositor/src/host_following.rs:35 ignores the `scale_factor` of `WinitEvent::Resized`: when the user moves the nested window to a monitor with another scale, `NESTED-1` keeps the scale from start, so the desktop is drawn and announced at the old density. It is not stretched and the pointer stays consistent, but T-1014 followed a rescale and this change drops that; the crate page states it is not followed. A task for following the host scale factor is needed.
+2. crates/compositor/src/output_registry.rs:57 `reconfigure` ignores that `OutputLayout::connect` silently keeps the old record when the logical size rounds to zero (a host window 1 px wide at scale 3): the new mode is then announced with the old geometry, and `keep_inside` uses the old area. Only a window resized to a pixel or two reaches this; check `logical_size()` before announcing and refuse the record as for a zero size.
+3. docs/architecture/crates/compositor.md:91 still says a client keeps its enter "until the cursor moves onto the letterbox strip"; there is no letterbox strip since this change, so the sentence should name only another window or the background.
+4. docs/roadmap/briefs/T-1083.md "Public interface: No change" contradicts the new `pub fn RunningCompositor::resize_toplevel` (crates/compositor/src/running_compositor.rs:89) that the brief's Notes ask the test author to add. The crate page and its `public-interface` block are current, so this does not block; the lead should keep the two brief sections consistent in later briefs.

@@ -1,0 +1,175 @@
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
+
+use bon::Builder;
+use smithay::backend::allocator::format::FormatSet;
+use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
+use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
+use smithay::backend::drm::{
+    DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmEvent, DrmNode, NodeType,
+};
+use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
+use smithay::backend::renderer::multigpu::{GpuManager, MultiRenderer};
+use smithay::backend::session::libseat::{LibSeatSession, LibSeatSessionNotifier};
+use smithay::backend::session::{Event as SessionEvent, Session};
+use smithay::backend::udev::{all_gpus, primary_gpu};
+use smithay::reexports::calloop::LoopHandle;
+use smithay::reexports::rustix::fs::OFlags;
+use smithay::utils::DeviceFd;
+
+use crate::CompositorError;
+use crate::compositor_state::HeadlessState;
+use crate::drm_message::DrmMessage;
+
+type GraphicsApi = GbmGlesBackend<GlesRenderer, DrmDeviceFd>;
+pub(crate) type DrmRenderer<'graphics> =
+    MultiRenderer<'graphics, 'graphics, GraphicsApi, GraphicsApi>;
+pub(crate) type ScanoutAllocator = GbmAllocator<DrmDeviceFd>;
+pub(crate) type ScanoutExporter = GbmFramebufferExporter<DrmDeviceFd>;
+
+#[derive(Builder)]
+pub(crate) struct DrmGraphics {
+    gpus: GpuManager<GraphicsApi>,
+    render_node: DrmNode,
+    gbm: GbmDevice<DrmDeviceFd>,
+    device: DrmDevice,
+    session: LibSeatSession,
+}
+
+impl DrmGraphics {
+    pub(crate) fn open(
+        loop_handle: &LoopHandle<'static, HeadlessState>,
+        messages: &Sender<DrmMessage>,
+    ) -> Result<Self, CompositorError> {
+        let (mut session, session_events) = LibSeatSession::new().map_err(unavailable)?;
+        let path = gpu_path(&session.seat())?;
+        let descriptor = session
+            .open(
+                &path,
+                OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
+            )
+            .map_err(unavailable)?;
+        let device_descriptor = DrmDeviceFd::new(DeviceFd::from(descriptor));
+        let (device, device_events) =
+            DrmDevice::new(device_descriptor.clone(), true).map_err(unavailable)?;
+        let gbm = GbmDevice::new(device_descriptor).map_err(unavailable)?;
+        let render_node = render_node_of(&path)?;
+        let mut gpus = GpuManager::new(GraphicsApi::default()).map_err(unavailable)?;
+        gpus.as_mut()
+            .add_node(render_node, gbm.clone())
+            .map_err(unavailable)?;
+        forward_session_events(loop_handle, session_events, messages.clone())?;
+        forward_device_events(loop_handle, device_events, messages.clone())?;
+        Ok(Self::builder()
+            .gpus(gpus)
+            .render_node(render_node)
+            .gbm(gbm)
+            .device(device)
+            .session(session)
+            .build())
+    }
+
+    pub(crate) fn device(&self) -> &DrmDevice {
+        &self.device
+    }
+
+    pub(crate) fn device_mutable(&mut self) -> &mut DrmDevice {
+        &mut self.device
+    }
+
+    pub(crate) fn renderer(&mut self) -> Result<DrmRenderer<'_>, CompositorError> {
+        self.gpus
+            .single_renderer(&self.render_node)
+            .map_err(unavailable)
+    }
+
+    pub(crate) fn render_formats(&mut self) -> Result<FormatSet, CompositorError> {
+        let mut renderer = self.renderer()?;
+        let gles: &mut GlesRenderer = renderer.as_mut();
+        Ok(gles.egl_context().dmabuf_render_formats().clone())
+    }
+
+    pub(crate) fn scanout_allocator(&self) -> ScanoutAllocator {
+        GbmAllocator::new(
+            self.gbm.clone(),
+            GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
+        )
+    }
+
+    pub(crate) fn scanout_exporter(&self) -> ScanoutExporter {
+        GbmFramebufferExporter::new(self.gbm.clone(), Some(self.render_node).into())
+    }
+
+    pub(crate) fn gbm(&self) -> GbmDevice<DrmDeviceFd> {
+        self.gbm.clone()
+    }
+
+    pub(crate) fn pause(&mut self) {
+        self.device.pause();
+    }
+
+    pub(crate) fn activate(&mut self) -> Result<(), CompositorError> {
+        self.device.activate(false).map_err(unavailable)
+    }
+
+    pub(crate) fn is_active(&self) -> bool {
+        self.session.is_active()
+    }
+}
+
+pub(crate) fn unavailable<Failure>(_failure: Failure) -> CompositorError {
+    CompositorError::Unavailable
+}
+
+fn gpu_path(seat: &str) -> Result<PathBuf, CompositorError> {
+    let primary = primary_gpu(seat).map_err(unavailable)?;
+    match primary {
+        Some(path) => Ok(path),
+        None => all_gpus(seat)
+            .map_err(unavailable)?
+            .into_iter()
+            .next()
+            .ok_or(CompositorError::Unavailable),
+    }
+}
+
+fn render_node_of(path: &Path) -> Result<DrmNode, CompositorError> {
+    let primary = DrmNode::from_path(path).map_err(unavailable)?;
+    Ok(primary
+        .node_with_type(NodeType::Render)
+        .and_then(Result::ok)
+        .unwrap_or(primary))
+}
+
+fn forward_session_events(
+    loop_handle: &LoopHandle<'static, HeadlessState>,
+    session_events: LibSeatSessionNotifier,
+    messages: Sender<DrmMessage>,
+) -> Result<(), CompositorError> {
+    loop_handle
+        .insert_source(session_events, move |event, (), _state| {
+            let message = match event {
+                SessionEvent::PauseSession => DrmMessage::SessionPaused,
+                SessionEvent::ActivateSession => DrmMessage::SessionActivated,
+            };
+            let _ = messages.send(message);
+        })
+        .map(drop)
+        .map_err(unavailable)
+}
+
+fn forward_device_events(
+    loop_handle: &LoopHandle<'static, HeadlessState>,
+    device_events: DrmDeviceNotifier,
+    messages: Sender<DrmMessage>,
+) -> Result<(), CompositorError> {
+    loop_handle
+        .insert_source(device_events, move |event, _, _state| {
+            if let DrmEvent::VBlank(crtc) = event {
+                let _ = messages.send(DrmMessage::FrameShown(crtc));
+            }
+        })
+        .map(drop)
+        .map_err(unavailable)
+}

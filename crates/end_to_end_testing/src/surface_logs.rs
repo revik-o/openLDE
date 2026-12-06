@@ -1,34 +1,40 @@
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
 use wayland_client::protocol::wl_surface::WlSurface;
 
 use crate::event_log::EventLog;
 
-#[derive(Debug)]
+type Watched<Item> = Vec<(WlSurface, EventLog<Item>)>;
+
+#[derive(Clone, Debug)]
 pub(crate) struct SurfaceLogs<Item> {
-    watched: Vec<(WlSurface, EventLog<Item>)>,
+    watched: Arc<Mutex<Watched<Item>>>,
     focused: Option<EventLog<Item>>,
 }
 
 impl<Item> Default for SurfaceLogs<Item> {
     fn default() -> Self {
         Self {
-            watched: Vec::new(),
+            watched: Arc::default(),
             focused: None,
         }
     }
 }
 
 impl<Item: Clone> SurfaceLogs<Item> {
-    pub(crate) fn watch(&mut self, surface: WlSurface, log: EventLog<Item>) {
-        self.watched.push((surface, log));
+    pub(crate) fn watch(&self, surface: WlSurface, log: EventLog<Item>) {
+        self.lock().push((surface, log));
     }
 
     pub(crate) fn enter(&mut self, surface: &WlSurface) {
-        self.focused = self
-            .watched
+        let watched = self.lock();
+        let found = watched
             .iter()
-            .find(|(watched, _)| watched == surface)
-            .or(self.watched.first())
+            .find(|(candidate, _)| candidate == surface)
+            .or(watched.first())
             .map(|(_, log)| log.clone());
+        drop(watched);
+        self.focused = found;
     }
 
     pub(crate) fn leave(&mut self) {
@@ -39,5 +45,9 @@ impl<Item: Clone> SurfaceLogs<Item> {
         if let Some(focused) = &self.focused {
             focused.push(item);
         }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Watched<Item>> {
+        self.watched.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

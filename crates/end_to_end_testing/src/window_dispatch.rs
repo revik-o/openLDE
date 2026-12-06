@@ -7,12 +7,15 @@ use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols::wp::presentation_time::client::wp_presentation::WpPresentation;
+use wayland_protocols::xdg::decoration::zv1::client::zxdg_decoration_manager_v1::ZxdgDecorationManagerV1;
 use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEvent, XdgSurface};
 use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent, XdgToplevel};
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
 
+use crate::connection_wait::ClientConnection;
 use crate::keyboard_events::KeyboardEvents;
 use crate::pointer_events::PointerEvents;
+use crate::popup_site::PopupSite;
 use crate::registry_watch::RegistryWatch;
 use crate::selections::Selections;
 use crate::test_client_error::TestClientError;
@@ -26,7 +29,9 @@ pub(crate) struct WindowDispatch {
     shell: Option<XdgWmBase>,
     shared_memory: Option<WlShm>,
     presentation: Option<WpPresentation>,
+    decoration_manager: Option<ZxdgDecorationManagerV1>,
     error: Option<TestClientError>,
+    connection: Option<ClientConnection>,
     #[builder(default)]
     keyboard: KeyboardEvents,
     #[builder(default)]
@@ -45,12 +50,30 @@ impl WindowDispatch {
         self.shared_memory = registry_watch.bind(handle, 1..=1).ok();
         self.shell = registry_watch.bind(handle, 1..=1).ok();
         self.presentation = registry_watch.bind(handle, 1..=1).ok();
+        self.decoration_manager = registry_watch.bind(handle, 1..=1).ok();
         let seat: Option<WlSeat> = registry_watch.bind(handle, 5..=7).ok();
         self.selections = seat
             .as_ref()
             .map(|seat| Selections::bind(registry_watch, seat, handle))
             .unwrap_or_default();
-        self.keyboard = KeyboardEvents::bound_to(seat);
+        self.keyboard = KeyboardEvents::bound_to(seat, self.pointer.serials().clone());
+    }
+
+    pub(crate) fn popup_site(&self) -> Result<PopupSite, TestClientError> {
+        let (compositor, shell) = self.surface_globals()?;
+        let connection = self
+            .connection
+            .clone()
+            .ok_or_else(|| missing_global("wl_display"))?;
+        Ok(PopupSite::builder()
+            .compositor(compositor.clone())
+            .shell(shell.clone())
+            .shared_memory(self.shared_memory()?.clone())
+            .maybe_seat(self.keyboard.seat().cloned())
+            .connection(connection)
+            .pointer_logs(self.pointer.logs().clone())
+            .serials(self.pointer.serials().clone())
+            .build())
     }
 
     pub(crate) fn selections(&self) -> &Selections {
@@ -79,6 +102,10 @@ impl WindowDispatch {
 
     pub(crate) fn presentation(&self) -> Option<&WpPresentation> {
         self.presentation.as_ref()
+    }
+
+    pub(crate) fn decoration_manager(&self) -> Option<&ZxdgDecorationManagerV1> {
+        self.decoration_manager.as_ref()
     }
 
     pub(crate) fn shell(&self) -> Option<&XdgWmBase> {
@@ -159,7 +186,7 @@ impl Dispatch<XdgToplevel, Configuration> for WindowDispatch {
     }
 }
 
-fn missing_global(interface: &str) -> TestClientError {
+pub(crate) fn missing_global(interface: &str) -> TestClientError {
     TestClientError::InputOutput(InputOutputError::new(
         ErrorKind::NotFound,
         format!("missing required Wayland global: {interface}"),

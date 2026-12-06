@@ -796,8 +796,24 @@
         "crates/session/tests/"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-1016",
@@ -1016,8 +1032,24 @@
         "crates/end_to_end_testing/tests/"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 4
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 3
+        }
+      }
     },
     {
       "id": "T-1022",
@@ -1451,7 +1483,8 @@
         "crates/compositor/tests/popups.rs::popup_is_positioned_by_positioner",
         "crates/compositor/tests/popups.rs::popup_flips_when_it_would_leave_the_output",
         "crates/compositor/tests/popups.rs::click_outside_dismisses_grabbing_popup",
-        "crates/compositor/tests/popups.rs::popup_is_drawn_above_its_parent_and_receives_pointer"
+        "crates/compositor/tests/popups.rs::popup_is_drawn_above_its_parent_and_receives_pointer",
+        "crates/compositor/tests/popups.rs::popup_is_placed_from_the_parent_window_geometry"
       ],
       "files": [
         "crates/compositor/src/",
@@ -1461,8 +1494,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "scripts/run_nested with gnome-text-editor: menus open in place, highlight, close on outside click",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1035",
@@ -1975,8 +2024,24 @@
         "docs/architecture/crates/session.md"
       ],
       "manual_check": "From a text console run openlde: the background fills the laptop panel; pkill -TERM openlde from another console returns to the first",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1042",
@@ -2891,7 +2956,9 @@
       "acceptance_tests": [
         "crates/configuration/tests/configuration_file.rs::missing_file_gives_defaults",
         "crates/configuration/tests/configuration_file.rs::invalid_value_reports_line_and_key",
-        "crates/configuration/tests/configuration_file.rs::unknown_key_is_reported_but_not_fatal"
+        "crates/configuration/tests/configuration_file.rs::unknown_key_is_reported_but_not_fatal",
+        "crates/configuration/tests/configuration_file.rs::syntax_error_loses_only_its_line",
+        "crates/configuration/tests/configuration_file.rs::duplicated_section_keeps_the_keys_of_both_copies"
       ],
       "files": [
         "crates/configuration/src/",
@@ -8177,8 +8244,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "scripts/run_nested, resize the window: not stretched, windows stay inside",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-1084",
@@ -8203,6 +8286,106 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1085",
+      "title": "Popup grabs need a recent user press; tests for keyboard grabs, repositioning and submenus",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1034"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/popups.rs::grab_without_a_recent_press_is_refused",
+        "crates/compositor/tests/popups.rs::grabbing_popup_receives_key_presses",
+        "crates/compositor/tests/popups.rs::reposition_request_moves_the_popup",
+        "crates/compositor/tests/popups.rs::submenu_is_placed_from_its_parent_popup_geometry"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1086",
+      "title": "Nested session exits when its host goes away; one nested test harness",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1015"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/nested_session.rs::session_exits_when_the_host_goes_away"
+      ],
+      "files": [
+        "crates/session/src/",
+        "crates/compositor/src/",
+        "crates/end_to_end_testing/src/",
+        "crates/session/tests/",
+        "docs/architecture/crates/session.md",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": "Close the host compositor while scripts/run_nested runs: openLDE quits.",
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1087",
+      "title": "Nested output follows the host scale factor; tiny host windows are refused",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1083"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/nested_output.rs::host_rescale_is_announced",
+        "crates/compositor/tests/nested_output.rs::host_resize_to_a_near_zero_logical_size_is_ignored"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "Drag the nested window between monitors of different scale: text stays sharp.",
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1088",
+      "title": "DRM backend survives render errors and hotplug; per-output frame feedback",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "mid",
+      "dependencies": [
+        "T-1041"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/drm_modes.rs::failed_frame_is_retried_before_giving_up",
+        "crates/compositor/tests/frame_feedback.rs::callbacks_follow_the_output_a_window_is_on",
+        "tests/scenarios/monitor_hotplug.toml"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "Plug in an external monitor after openlde started from a text console: it lights up.",
       "status": "todo",
       "routing": {}
     }

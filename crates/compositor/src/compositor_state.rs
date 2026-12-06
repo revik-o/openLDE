@@ -6,6 +6,7 @@ use openlde_window_management::{
     OutputLayout, OutputRecord, Rectangle, WindowIdentifier, WindowRecord,
 };
 use smithay::delegate_dispatch2;
+use smithay::desktop::{PopupGrab, PopupManager};
 use smithay::input::{Seat, SeatState};
 use smithay::reexports::wayland_server::backend::{ClientData, ObjectId};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
@@ -19,6 +20,7 @@ use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::selection::primary_selection::PrimarySelectionState;
 use smithay::wayland::selection::{SelectionSource, SelectionTarget};
 use smithay::wayland::shell::xdg::XdgShellState;
+use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
 
 use crate::input_action::InputAction;
@@ -38,12 +40,16 @@ pub(crate) enum CompositorRequest {
     ConnectOutput(OutputRecord, Sender<Result<(), CompositorError>>),
     WindowListSnapshot(Sender<Vec<WindowRecord>>),
     WindowGeometry(WindowIdentifier, Sender<Option<Rectangle>>),
+    ResizeToplevel(String, (i32, i32), Sender<Result<(), CompositorError>>),
 }
 
 #[derive(Builder)]
 pub(crate) struct HeadlessState {
     pub(crate) compositor: CompositorState,
     pub(crate) shell: XdgShellState,
+    #[builder(default)]
+    pub(crate) popups: PopupManager,
+    pub(crate) popup_grab: Option<PopupGrab<Self>>,
     pub(crate) shared_memory: ShmState,
     pub(crate) data_device: DataDeviceState,
     pub(crate) primary_selection: PrimarySelectionState,
@@ -61,6 +67,8 @@ pub(crate) struct HeadlessState {
     #[builder(default)]
     pub(crate) published_selections: Vec<(SelectionTarget, SelectionSource)>,
     #[builder(default)]
+    pub(crate) due_initial_configures: Vec<WlSurface>,
+    #[builder(default)]
     pub(crate) pressed_buttons: BTreeSet<u32>,
     #[builder(default)]
     pub(crate) outputs: OutputRegistry,
@@ -75,6 +83,7 @@ impl HeadlessState {
         let mut seat = seat_state.new_wl_seat(display, SEAT_NAME);
         seat.add_pointer();
         PresentationState::new::<Self>(display, Monotonic::ID as u32);
+        XdgDecorationState::new::<Self>(display);
         Self::builder()
             .display(display.clone())
             .seat_state(seat_state)
@@ -101,6 +110,18 @@ impl HeadlessState {
             return Err(CompositorError::Unavailable);
         }
         self.outputs.connect(&self.display, record)?;
+        self.place_waiting_windows();
+        self.refresh_pointer_focus();
+        self.display
+            .flush_clients()
+            .map_err(|_| CompositorError::Unavailable)
+    }
+
+    pub(crate) fn follow_output(&mut self, record: OutputRecord) -> Result<(), CompositorError> {
+        self.outputs.reconfigure(record)?;
+        if let Some(usable_area) = self.outputs.primary_area(OutputLayout::usable_area) {
+            self.windows.keep_inside(usable_area);
+        }
         self.place_waiting_windows();
         self.refresh_pointer_focus();
         self.display
@@ -136,6 +157,9 @@ impl HeadlessState {
             }
             CompositorRequest::WindowGeometry(identifier, reply) => {
                 let _ = reply.send(self.windows.geometry(identifier));
+            }
+            CompositorRequest::ResizeToplevel(title, size, reply) => {
+                let _ = reply.send(self.resize_toplevel(&title, size));
             }
         }
     }

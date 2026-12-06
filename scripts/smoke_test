@@ -7,3 +7,4 @@ workspace_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
 [ "$(target/debug/xdg-desktop-portal-openlde --version)" = "xdg-desktop-portal-openlde $workspace_version" ]
 echo "smoke: both binaries start and report version $workspace_version"
 cargo test --quiet --locked -p openlde_session --test nested_startup
+cargo test --quiet --locked -p openlde_session --test nested_session

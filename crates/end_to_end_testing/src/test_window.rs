@@ -3,13 +3,18 @@ use std::sync::{Arc, Mutex};
 use bon::Builder;
 use wayland_client::{Proxy, QueueHandle};
 
+use crate::decoration_mode::DecorationMode;
+use crate::decoration_negotiation::DecorationNegotiation;
 use crate::event_log::EventLog;
 use crate::frame_requests::FrameRequests;
 use crate::pointer_event::PointerEvent;
+use crate::popup_request::PopupRequest;
+use crate::popup_site::PopupSite;
 use crate::presentation_feedback::PresentationFeedback;
 use crate::selection_endpoint::SelectionEndpoint;
 use crate::selections::Selections;
 use crate::test_client_error::TestClientError;
+use crate::test_popup::TestPopup;
 use crate::window_configuration::WindowConfiguration;
 use crate::window_dispatch::WindowDispatch;
 use crate::window_objects::WindowObjects;
@@ -24,6 +29,7 @@ pub struct TestWindow {
     received_pointer_events: EventLog<PointerEvent>,
     frame_requests: FrameRequests,
     selections: Selections,
+    popup_site: PopupSite,
 }
 
 impl TestWindow {
@@ -43,13 +49,20 @@ impl TestWindow {
         let configuration = Arc::new(Mutex::new(configuration));
         let shell_surface = shell.get_xdg_surface(&surface, queue, Arc::clone(&configuration));
         let toplevel = shell_surface.get_toplevel(queue, Arc::clone(&configuration));
-        toplevel.set_title(request.title().to_owned());
-        toplevel.set_app_id(request.application_identifier().to_owned());
+        let decoration = DecorationNegotiation::builder()
+            .toplevel(toplevel.clone())
+            .queue(queue.clone())
+            .configuration(Arc::clone(&configuration))
+            .preference(request.decoration())
+            .build()
+            .start(globals);
+        request.describe((&shell_surface, &toplevel));
         surface.commit();
         let objects = WindowObjects::builder()
             .surface(surface)
             .shell_surface(shell_surface)
             .toplevel(toplevel)
+            .maybe_decoration(decoration)
             .build();
         Ok(Self::builder()
             .objects(objects)
@@ -62,7 +75,13 @@ impl TestWindow {
                     .build(),
             )
             .selections(globals.selections().clone())
+            .popup_site(globals.popup_site()?)
             .build())
+    }
+
+    pub fn open_popup(&self, request: &PopupRequest) -> Result<TestPopup, TestClientError> {
+        self.popup_site
+            .open((self.objects.shell_surface(), request))
     }
 
     pub fn request_frame_callback(&self) {
@@ -130,6 +149,10 @@ impl TestWindow {
 
     pub fn latest_configure_size(&self) -> Option<(i32, i32)> {
         WindowConfiguration::lock(&self.configuration).latest_size()
+    }
+
+    pub fn configured_decoration_mode(&self) -> Option<DecorationMode> {
+        WindowConfiguration::lock(&self.configuration).configured_decoration_mode()
     }
 
     pub fn close_requested(&self) -> bool {

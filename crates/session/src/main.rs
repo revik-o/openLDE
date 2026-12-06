@@ -5,13 +5,13 @@ use std::path::PathBuf;
 use std::process::{ExitCode, id};
 
 use calloop::signals::{Signal, Signals};
-use openlde_compositor::Compositor;
+use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
 use openlde_configuration::{BackendChoice, CommandLine, SessionOptions};
 use openlde_session::{CrashReport, LevelFilter, Logging};
 use tracing::error;
 use tracing::subscriber::set_global_default;
 
-type NestedLaunch = (SessionOptions, Signals);
+type Launch = (BackendChoice, SessionOptions, Signals);
 
 fn state_directory() -> PathBuf {
     var_os("XDG_STATE_HOME")
@@ -25,26 +25,63 @@ fn state_directory() -> PathBuf {
         })
 }
 
-fn nested_options(command_line: &CommandLine) -> Option<SessionOptions> {
+fn graphical_backend(options: &SessionOptions) -> Option<BackendChoice> {
+    let display_set = var_os("WAYLAND_DISPLAY").is_some() || var_os("DISPLAY").is_some();
+    match options.backend() {
+        BackendChoice::Nested => Some(BackendChoice::Nested),
+        BackendChoice::Drm => Some(BackendChoice::Drm),
+        BackendChoice::Automatic if !display_set => Some(BackendChoice::Drm),
+        BackendChoice::Automatic | BackendChoice::Headless => None,
+    }
+}
+
+fn launch_options(command_line: &CommandLine) -> Option<(BackendChoice, SessionOptions)> {
     let informational =
         command_line.version_requested() || args().any(|argument| argument == "--help");
     command_line
         .session_options()
         .ok()
-        .filter(|options| options.backend() == BackendChoice::Nested && !informational)
+        .filter(|_| !informational)
+        .and_then(|options| graphical_backend(&options).map(|backend| (backend, options)))
 }
 
-fn nested_launch(command_line: &CommandLine) -> Result<Option<NestedLaunch>, String> {
-    nested_options(command_line)
-        .map(|options| {
+fn launch(command_line: &CommandLine) -> Result<Option<Launch>, String> {
+    launch_options(command_line)
+        .map(|(backend, options)| {
             Signals::new(&[Signal::SIGTERM])
-                .map(|termination| (options, termination))
+                .map(|termination| (backend, options, termination))
                 .map_err(|error| format!("cannot wait for SIGTERM: {error}"))
         })
         .transpose()
 }
 
-fn run_nested((options, termination): NestedLaunch) -> Result<(), String> {
+fn backend_name(backend: BackendChoice) -> &'static str {
+    match backend {
+        BackendChoice::Drm => "DRM",
+        BackendChoice::Automatic | BackendChoice::Nested | BackendChoice::Headless => "nested",
+    }
+}
+
+fn start(backend: BackendChoice, compositor: Compositor) -> Result<RunningCompositor, String> {
+    let started = match backend {
+        BackendChoice::Drm => compositor.start_drm(),
+        BackendChoice::Automatic | BackendChoice::Nested | BackendChoice::Headless => {
+            compositor.start_nested()
+        }
+    };
+    started.map_err(failure(backend, "cannot start"))
+}
+
+fn failure(backend: BackendChoice, action: &'static str) -> impl FnOnce(CompositorError) -> String {
+    move |error| {
+        format!(
+            "{action} the {} compositor: {error:?}",
+            backend_name(backend)
+        )
+    }
+}
+
+fn run_compositor((backend, options, termination): Launch) -> Result<(), String> {
     let runtime_directory = var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .ok_or("XDG_RUNTIME_DIR is not set")?;
@@ -54,14 +91,13 @@ fn run_nested((options, termination): NestedLaunch) -> Result<(), String> {
     let compositor = Compositor::builder()
         .runtime_directory(runtime_directory)
         .socket_name(socket_name.as_str())
-        .build()
-        .start_nested()
-        .map_err(|error| format!("cannot start the nested compositor: {error:?}"))?;
+        .build();
+    let running = start(backend, compositor)?;
     writeln!(stdout(), "WAYLAND_DISPLAY={socket_name}")
         .map_err(|error| format!("cannot print the socket name: {error}"))?;
-    compositor
+    running
         .run_until(termination)
-        .map_err(|error| format!("the nested compositor failed: {error:?}"))
+        .map_err(failure(backend, "failure while running"))
 }
 
 fn report_failure(message: &str) -> ExitCode {
@@ -69,7 +105,7 @@ fn report_failure(message: &str) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn run(logging: &Logging, launch: Result<Option<NestedLaunch>, String>) -> ExitCode {
+fn run(logging: &Logging, launched: Result<Option<Launch>, String>) -> ExitCode {
     match logging.subscriber() {
         Ok(subscriber) => {
             if let Err(error) = set_global_default(subscriber) {
@@ -78,7 +114,7 @@ fn run(logging: &Logging, launch: Result<Option<NestedLaunch>, String>) -> ExitC
         }
         Err(error) => eprintln!("{error}"),
     }
-    match launch.and_then(|nested| nested.map(run_nested).transpose()) {
+    match launched.and_then(|launch| launch.map(run_compositor).transpose()) {
         Ok(Some(())) => ExitCode::SUCCESS,
         Ok(None) => CommandLine::from_environment().answer_informational_request("openlde"),
         Err(message) => report_failure(&message),
@@ -86,7 +122,7 @@ fn run(logging: &Logging, launch: Result<Option<NestedLaunch>, String>) -> ExitC
 }
 
 fn main() -> ExitCode {
-    let launch = nested_launch(&CommandLine::from_environment());
+    let launched = launch(&CommandLine::from_environment());
     let state_home = state_directory();
     let crash_state_directory = state_home.join("openlde");
     let logging = Logging::builder()
@@ -98,7 +134,7 @@ fn main() -> ExitCode {
         .log_file_path(logging.log_file_path().to_path_buf())
         .build()
         .install_panic_hook();
-    let outcome = catch_unwind(AssertUnwindSafe(|| run(&logging, launch)));
+    let outcome = catch_unwind(AssertUnwindSafe(|| run(&logging, launched)));
     drop(take_hook());
     outcome.unwrap_or_else(|payload| resume_unwind(payload))
 }

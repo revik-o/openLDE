@@ -53,6 +53,29 @@ as soon as any roundtrip or `dispatch_pending` reads them from the socket.
 timestamp, sequence and flags are not kept.
 The window queue likewise takes a `wl_pointer` once the seat announces the pointer capability. `TestWindow::pointer_events` lists, in order, the `PointerEvent` values received while that window had pointer focus: `Enter` and `Motion` with surface-local coordinates, `Leave`, `Button` with the evdev button code and whether it was pressed, and one `Axis` per pointer frame that carried a scroll value, with the horizontal and vertical values of that frame summed. Like the keys, the list changes only when events are dispatched, and the pointer is released with the keyboard.
 
+`TestWindow::open_popup` takes a `PopupRequest` (anchor rectangle relative to the parent's window
+geometry, size, `Anchor`, `Gravity`, `ConstraintAdjustment`, `grab` and a fill colour) and returns a
+`TestPopup` (T-1034). The contract is that it blocks, like `open_window`, until the first
+`xdg_popup.configure` arrived and the buffer commit was confirmed, so `TestPopup::configured_rectangle`
+is `Some` as soon as it returns. It reports the rectangle relative to the parent's window geometry.
+`dismissed` becomes true when `popup_done` is dispatched, and `pointer_events` lists the events the
+popup's surface received. A grabbing popup uses the serial of the latest pointer or keyboard event the
+client received, so a test clicks the parent first. The brief wrote `-> TestPopup`; the signature
+returns a `Result` because binding and dispatching can fail like `open_window`. `Rectangle` holds
+unsigned values, so a popup configured left of or above its parent's origin reports `None`.
+
+Each popup has its own event queue on the window's connection (`PopupSite`, built from the window
+queue's globals), so `open_popup` can wait for the configure without access to the window queue; a
+two-second deadline covers the first configure and the confirmed commit. The popup's `xdg_popup` and
+`xdg_surface` reuse `WindowConfiguration`, which also keeps the configured origin and the dismissed
+flag. `configured_rectangle` and `dismissed` first dispatch the popup's queue, so they are current
+even when only the client's `dispatch_pending` runs. Pointer events arrive through the window queue's
+`wl_pointer`: the popup's surface is registered in the shared `SurfaceLogs` of the pointer, and the
+popup log receives the events while the pointer is over it. `LatestSerial` records the serial of
+every pointer enter and button and keyboard enter and key, which `xdg_popup.grab` uses. Dropping a
+`TestPopup` destroys the popup, its `xdg_surface` and its surface.
+`WindowRequest::decoration` takes a `DecorationPreference`: `ServerSide` and `ClientSide` bind `zxdg_decoration_manager_v1` before the first commit and send `set_mode`, `NoPreference` binds it and sends no mode, and `NotNegotiated`, the default, never creates a `zxdg_toplevel_decoration_v1`. The client binds the manager once with the other globals when the compositor advertises it, whatever the window asks for; what the compositor sees as a window that never negotiated is the missing decoration object, not the missing binding, and that is the path `NotNegotiated` exercises. `TestWindow::configured_decoration_mode` is the mode of the last `configure` the compositor sent for the window's `zxdg_toplevel_decoration_v1`, as the client saw it, and changes only when events are dispatched. It stays `None` for a window that never negotiated and for a compositor that does not advertise the manager. This crate cannot depend on `openlde_compositor`, so its `DecorationMode` mirrors the compositor's; tests compare the two with aliased imports (T-1021). `WindowRequest::window_geometry`, absent by default, makes the window send `xdg_surface.set_window_geometry` with that rectangle before its first commit, so a test can model a client-side shadow: the rectangle is in surface coordinates and the compositor must measure popup positions from its origin.
+
 `SharedMemoryBuffer` uses a memfd created through `rustix` and fills it with ARGB8888
 pixels in little-endian byte order. Accordingly, `Colour` stores each pixel's bytes in
 blue, green, red, alpha order.
@@ -159,6 +182,19 @@ one image in magenta.
 
 `TestWindow` also speaks the clipboard and the primary selection. When the client binds the seat it binds `wl_data_device_manager` and `zwp_primary_selection_device_manager_v1` too and creates one device for each; a missing global makes that selection silently inert. `set_selection` and `set_primary_selection` create a source that offers one mime type and set it with serial 0 (Smithay checks the keyboard focus, not the serial). The devices keep the latest offer in a `SelectionSlot` and the offered types are read back with `offered_mime_types` and `offered_primary_mime_types`. `receive_selection` and `receive_primary_selection` never block, because the source client is usually dispatched by the same thread: the first call sends the `receive` request with a pipe, and each call polls the pipe and returns `None` until the source has written and closed it, then returns the bytes once.
 
+## Nested session harness
+
+`NestedSession` starts `openlde --nested` for tests. `NestedSession::builder()` takes the binary path, the
+host's socket path and the runtime directory, never a compositor type, and `start` returns the running
+session. `socket_name` is the name the session announced on its standard output, `terminate` sends SIGTERM and
+waits at most two seconds for the exit status, and dropping a running session kills it. The acceptance tests
+live in `crates/session/tests/nested_session.rs` (T-1015, Q-0029), where the headless host and the test client
+may both be used. `start` runs `openlde --nested` with the host socket as `WAYLAND_DISPLAY`, a state
+directory inside the runtime directory and software GL, then waits at most 20 seconds for its
+`WAYLAND_DISPLAY=<name>` line (`NoAnnouncement` otherwise). A helper thread keeps reading the standard output
+so the session never meets a closed pipe. `terminate` returns `TimedOut` when the session is still alive after
+two seconds.
+
 ## Boundaries
 
 - May depend on: `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
@@ -169,32 +205,51 @@ one image in magenta.
 Generated by `cargo run -q -p code_style_check -- --print-interface end_to_end_testing`; `scripts/check` fails when it no longer matches the code.
 
 ```public-interface
+anchor.rs: enum Anchor { None, Top, Bottom, Left, Right, TopLeft, BottomLeft, TopRight, BottomRight }
 colour.rs: impl Colour: fn opaque(red: u8, green: u8, blue: u8) -> Self
 colour.rs: struct Colour
 comparison_outcome.rs: enum ComparisonOutcome { Match, SizeMismatch{ actual:(u32, u32), approved:(u32, u32), }, Mismatch{ differing_region: Rectangle, differing_pixels: usize, } }
+constraint_adjustment.rs: enum ConstraintAdjustment { None, SlideX, SlideY, FlipX, FlipY, ResizeX, ResizeY }
+decoration_mode.rs: enum DecorationMode { ServerSide, ClientSide }
+decoration_preference.rs: enum DecorationPreference { ServerSide, ClientSide, NoPreference, NotNegotiated }
+gravity.rs: enum Gravity { None, Top, Bottom, Left, Right, TopLeft, BottomLeft, TopRight, BottomRight }
 image_buffer.rs: impl ImageBuffer: fn from_rgba(width: u32, height: u32, rgba_bytes: Vec<u8>,) -> Result<Self, ImageComparisonError>
 image_buffer.rs: struct ImageBuffer
 image_comparison.rs: impl ImageComparison: fn compare(&self, actual: &ImageBuffer, approved: &ImageBuffer) -> ComparisonOutcome
 image_comparison.rs: impl ImageComparison: fn compare_with_file(&self, actual: &ImageBuffer, approved_path: &Path,) -> Result<ComparisonOutcome, ImageComparisonError>
 image_comparison.rs: struct ImageComparison
 image_comparison_error.rs: enum ImageComparisonError { InputOutput(InputOutputError), Decode(DecodingError), Encode(EncodingError), InvalidPixels, InvalidFileName }
+lib.rs: use anchor::Anchor
 lib.rs: use colour::Colour
 lib.rs: use comparison_outcome::ComparisonOutcome
+lib.rs: use constraint_adjustment::ConstraintAdjustment
+lib.rs: use decoration_mode::DecorationMode
+lib.rs: use decoration_preference::DecorationPreference
+lib.rs: use gravity::Gravity
 lib.rs: use image_buffer::ImageBuffer
 lib.rs: use image_comparison::ImageComparison
 lib.rs: use image_comparison_error::ImageComparisonError
+lib.rs: use nested_session::NestedSession
+lib.rs: use nested_session_error::NestedSessionError
 lib.rs: use output_description::OutputDescription
 lib.rs: use pointer_event::PointerEvent
+lib.rs: use popup_request::PopupRequest
 lib.rs: use presentation_feedback::PresentationFeedback
 lib.rs: use rectangle::Rectangle
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
 lib.rs: use surface_session::SurfaceSession
 lib.rs: use test_client::TestClient
 lib.rs: use test_client_error::TestClientError
+lib.rs: use test_popup::TestPopup
 lib.rs: use test_subsurface::TestSubsurface
 lib.rs: use test_surface::TestSurface
 lib.rs: use test_window::TestWindow
 lib.rs: use window_request::WindowRequest
+nested_session.rs: impl NestedSession: fn socket_name(&self) -> &str
+nested_session.rs: impl NestedSession: fn start(self) -> Result<Self, NestedSessionError>
+nested_session.rs: impl NestedSession: fn terminate(&mut self) -> Result<ExitStatus, NestedSessionError>
+nested_session.rs: struct NestedSession
+nested_session_error.rs: enum NestedSessionError { InputOutput(InputOutputError), NotRunning, NoAnnouncement, TimedOut }
 output_description.rs: impl OutputDescription: fn logical_position(&self) ->(i32, i32)
 output_description.rs: impl OutputDescription: fn logical_size(&self) ->(i32, i32)
 output_description.rs: impl OutputDescription: fn mode(&self) ->(i32, i32, i32)
@@ -202,6 +257,14 @@ output_description.rs: impl OutputDescription: fn name(&self) -> &str
 output_description.rs: impl OutputDescription: fn scale(&self) -> i32
 output_description.rs: struct OutputDescription
 pointer_event.rs: enum PointerEvent { Enter{ x: f64, y: f64 }, Leave, Motion{ x: f64, y: f64 }, Button{ button: u32, pressed: bool }, Axis{ horizontal: f64, vertical: f64 } }
+popup_request.rs: impl PopupRequest: fn anchor(&self) -> Anchor
+popup_request.rs: impl PopupRequest: fn anchor_rectangle(&self) -> Rectangle
+popup_request.rs: impl PopupRequest: fn colour(&self) -> Colour
+popup_request.rs: impl PopupRequest: fn constraint_adjustment(&self) -> ConstraintAdjustment
+popup_request.rs: impl PopupRequest: fn grab(&self) -> bool
+popup_request.rs: impl PopupRequest: fn gravity(&self) -> Gravity
+popup_request.rs: impl PopupRequest: fn size(&self) ->(u32, u32)
+popup_request.rs: struct PopupRequest
 presentation_feedback.rs: enum PresentationFeedback { Presented{ refresh_nanoseconds: u32 }, Discarded }
 rectangle.rs: struct Rectangle
 rectangle.rs: struct Rectangle.height: u32
@@ -226,16 +289,22 @@ test_client.rs: impl TestClient: fn registry_states(&self) -> Vec<Weak<dyn Any +
 test_client.rs: impl TestClient: fn surface_session(&self) -> Result<SurfaceSession, TestClientError>
 test_client.rs: struct TestClient
 test_client_error.rs: enum TestClientError { InputOutput(InputOutputError), Connection(ConnectError), Registry(GlobalError), InvalidDimensions, Binding(BindError), Dispatch(DispatchError) }
+test_popup.rs: impl TestPopup: fn configured_rectangle(&self) -> Option<Rectangle>
+test_popup.rs: impl TestPopup: fn dismissed(&self) -> bool
+test_popup.rs: impl TestPopup: fn pointer_events(&self) -> Vec<PointerEvent>
+test_popup.rs: struct TestPopup
 test_subsurface.rs: impl TestSubsurface: fn set_position(&self, position:(i32, i32))
 test_subsurface.rs: impl TestSubsurface: fn surface(&self) -> &TestSurface
 test_subsurface.rs: struct TestSubsurface
 test_surface.rs: impl TestSurface: fn commit(&self)
 test_surface.rs: struct TestSurface
 test_window.rs: impl TestWindow: fn close_requested(&self) -> bool
+test_window.rs: impl TestWindow: fn configured_decoration_mode(&self) -> Option<DecorationMode>
 test_window.rs: impl TestWindow: fn frame_callback_done(&self) -> bool
 test_window.rs: impl TestWindow: fn latest_configure_size(&self) -> Option<(i32, i32)>
 test_window.rs: impl TestWindow: fn offered_mime_types(&self) -> Vec<String>
 test_window.rs: impl TestWindow: fn offered_primary_mime_types(&self) -> Vec<String>
+test_window.rs: impl TestWindow: fn open_popup(&self, request: &PopupRequest) -> Result<TestPopup, TestClientError>
 test_window.rs: impl TestWindow: fn pointer_events(&self) -> Vec<PointerEvent>
 test_window.rs: impl TestWindow: fn presentation_feedback(&self) -> Option<PresentationFeedback>
 test_window.rs: impl TestWindow: fn receive_primary_selection(&self, mime_type: &str) -> Option<Vec<u8>>
@@ -248,9 +317,11 @@ test_window.rs: impl TestWindow: fn set_selection(&self, mime_type: &str, bytes:
 test_window.rs: struct TestWindow
 window_request.rs: impl WindowRequest: fn application_identifier(&self) -> &str
 window_request.rs: impl WindowRequest: fn colour(&self) -> Colour
+window_request.rs: impl WindowRequest: fn decoration(&self) -> DecorationPreference
 window_request.rs: impl WindowRequest: fn height(&self) -> u32
 window_request.rs: impl WindowRequest: fn opaque_buffer(&self) -> bool
 window_request.rs: impl WindowRequest: fn title(&self) -> &str
 window_request.rs: impl WindowRequest: fn width(&self) -> u32
+window_request.rs: impl WindowRequest: fn window_geometry(&self) -> Option<Rectangle>
 window_request.rs: struct WindowRequest
 ```
