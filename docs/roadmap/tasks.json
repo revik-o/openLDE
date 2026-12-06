@@ -751,7 +751,7 @@
         "scripts/run_nested",
         "crates/compositor/tests/"
       ],
-      "manual_check": "Run scripts/run_nested: a window opens with the background colour",
+      "manual_check": "scripts/run_nested shows the background; weston-simple-shm shows its pattern inside",
       "status": "todo",
       "routing": {}
     },
