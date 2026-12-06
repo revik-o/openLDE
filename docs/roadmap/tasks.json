@@ -8271,6 +8271,32 @@
       "manual_check": null,
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1086",
+      "title": "Nested session exits when its host goes away; one nested test harness",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1015"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/nested_session.rs::session_exits_when_the_host_goes_away"
+      ],
+      "files": [
+        "crates/session/src/",
+        "crates/compositor/src/",
+        "crates/end_to_end_testing/src/",
+        "crates/session/tests/",
+        "docs/architecture/crates/session.md",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": "Close the host compositor while scripts/run_nested runs: openLDE quits.",
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
