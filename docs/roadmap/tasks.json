@@ -3233,7 +3233,9 @@
       "files": [
         "crates/application_launch/src/",
         "crates/application_launch/Cargo.toml",
-        "docs/architecture/crates/application_launch.md"
+        "docs/architecture/crates/application_launch.md",
+        "crates/application_launch/tests/",
+        "Cargo.lock"
       ],
       "manual_check": null,
       "status": "todo",
