@@ -6,6 +6,7 @@ use openlde_window_management::{
     OutputLayout, OutputRecord, Rectangle, WindowIdentifier, WindowRecord,
 };
 use smithay::delegate_dispatch2;
+use smithay::input::{Seat, SeatState};
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientData;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
@@ -14,12 +15,16 @@ use smithay::wayland::output::{OutputHandler, OutputManagerState};
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shm::ShmState;
 
+use crate::input_action::InputAction;
 use crate::offscreen_output::OffscreenOutput;
 use crate::output_registry::OutputRegistry;
 use crate::window_registry::WindowRegistry;
 use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot, ToplevelSnapshot};
 
+const SEAT_NAME: &str = "seat0";
+
 pub(crate) enum CompositorRequest {
+    Input(InputAction, Sender<Result<(), CompositorError>>),
     SurfaceSnapshots(Sender<Vec<SurfaceSnapshot>>),
     ToplevelSnapshots(Sender<Vec<ToplevelSnapshot>>),
     RenderFrame(Sender<Result<CapturedFrame, CompositorError>>),
@@ -36,7 +41,9 @@ pub(crate) struct HeadlessState {
     pub(crate) surfaces: HashMap<WlSurface, SurfaceIdentifier>,
     pub(crate) next_identifier: u64,
     offscreen: OffscreenOutput,
-    display: DisplayHandle,
+    pub(crate) display: DisplayHandle,
+    pub(crate) seat_state: SeatState<Self>,
+    pub(crate) seat: Seat<Self>,
     #[builder(default)]
     pub(crate) outputs: OutputRegistry,
     pub(crate) windows: WindowRegistry,
@@ -45,8 +52,12 @@ pub(crate) struct HeadlessState {
 impl HeadlessState {
     pub(crate) fn new(display: &DisplayHandle, offscreen: OffscreenOutput) -> Self {
         OutputManagerState::new_with_xdg_output::<Self>(display);
+        let mut seat_state = SeatState::new();
+        let seat = seat_state.new_wl_seat(display, SEAT_NAME);
         Self::builder()
             .display(display.clone())
+            .seat_state(seat_state)
+            .seat(seat)
             .compositor(CompositorState::new::<Self>(display))
             .shell(XdgShellState::new_with_capabilities::<Self>(display, []))
             .shared_memory(ShmState::new::<Self>(display, vec![]))
@@ -74,6 +85,9 @@ impl HeadlessState {
 
     pub(crate) fn answer(&mut self, request: CompositorRequest) {
         match request {
+            CompositorRequest::Input(action, reply) => {
+                let _ = reply.send(self.apply_input(action));
+            }
             CompositorRequest::ConnectOutput(record, reply) => {
                 let _ = reply.send(self.connect_output(record));
             }

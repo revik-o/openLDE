@@ -1,0 +1,61 @@
+use openlde_configuration::KeyboardLayout;
+use smithay::input::keyboard::XkbConfig;
+use smithay::input::{SeatHandler, SeatState};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::SERIAL_COUNTER;
+use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
+
+use crate::CompositorError;
+use crate::compositor_state::HeadlessState;
+
+const REPEAT_DELAY_MILLISECONDS: i32 = 600;
+const REPEATS_PER_SECOND: i32 = 25;
+
+impl SeatHandler for HeadlessState {
+    type KeyboardFocus = WlSurface;
+    type PointerFocus = WlSurface;
+    type TouchFocus = WlSurface;
+
+    fn seat_state(&mut self) -> &mut SeatState<Self> {
+        &mut self.seat_state
+    }
+}
+
+impl PointerConstraintsHandler for HeadlessState {}
+
+impl HeadlessState {
+    pub(crate) fn add_keyboard(&mut self, layout: &KeyboardLayout) -> Result<(), CompositorError> {
+        let names = [&layout.layout, &layout.variant, &layout.options];
+        if names.iter().any(|name| name.contains('\0')) {
+            return Err(CompositorError::Unavailable);
+        }
+        let keymap = XkbConfig {
+            layout: &layout.layout,
+            variant: &layout.variant,
+            options: Some(layout.options.clone()),
+            ..XkbConfig::default()
+        };
+        self.seat
+            .add_keyboard(keymap, REPEAT_DELAY_MILLISECONDS, REPEATS_PER_SECOND)
+            .map(drop)
+            .map_err(|_| CompositorError::Unavailable)
+    }
+
+    pub(crate) fn focus_topmost_window(&mut self) {
+        let topmost = self.windows.topmost_surface().cloned();
+        self.set_keyboard_focus(topmost);
+    }
+
+    fn set_keyboard_focus(&mut self, surface: Option<WlSurface>) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        keyboard.set_focus(self, surface, SERIAL_COUNTER.next_serial());
+    }
+}
+
+impl Drop for HeadlessState {
+    fn drop(&mut self) {
+        self.set_keyboard_focus(None);
+    }
+}

@@ -14,6 +14,10 @@ Configuration files, defaults, the command line and live reload.
 
 The command line is user-visible, but the binaries currently print “nothing to run yet” after successful parsing because session startup is still planned.
 
+## Keyboard layout
+
+`KeyboardLayout` holds the XKB `layout`, `variant` and `options` of the seat keyboard; `variant` and `options` are optional in its builder and default to empty. `KeyboardLayout::default` is the layout `us`. The compositor takes the value from its builder; reading it from the configuration file is T-2004.
+
 ## Boundaries
 
 - May depend on: none. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
@@ -35,9 +39,14 @@ command_line.rs: impl CommandLine: fn version_requested(&self) -> bool
 command_line.rs: struct CommandLine
 command_line_error.rs: enum CommandLineError { UnknownOption(String), MissingSocketName }
 command_line_error.rs: impl CommandLineError: fn usage_text(&self) -> String
+keyboard_layout.rs: struct KeyboardLayout
+keyboard_layout.rs: struct KeyboardLayout.layout: String
+keyboard_layout.rs: struct KeyboardLayout.options: String
+keyboard_layout.rs: struct KeyboardLayout.variant: String
 lib.rs: use backend_choice::BackendChoice
 lib.rs: use command_line::CommandLine
 lib.rs: use command_line_error::CommandLineError
+lib.rs: use keyboard_layout::KeyboardLayout
 lib.rs: use session_options::SessionOptions
 session_options.rs: impl SessionOptions: fn backend(&self) -> BackendChoice
 session_options.rs: impl SessionOptions: fn safe_mode(&self) -> bool

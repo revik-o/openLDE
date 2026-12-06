@@ -6,6 +6,7 @@ mod ignored_events;
 mod image_buffer;
 mod image_comparison;
 mod image_comparison_error;
+mod keyboard_events;
 mod object_queue;
 mod output_description;
 mod output_events;

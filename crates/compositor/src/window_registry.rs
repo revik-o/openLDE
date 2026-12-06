@@ -78,6 +78,12 @@ impl WindowRegistry {
         })
     }
 
+    pub(crate) fn topmost_surface(&self) -> Option<&WlSurface> {
+        let topmost = self.windows.bottom_to_top().last()?;
+        let listed = self.toplevels.get(&topmost.identifier)?;
+        Some(listed.toplevel.wl_surface())
+    }
+
     pub(crate) fn remove(&mut self, surface: &WlSurface) {
         if let Some(identifier) = self.identifier_of(surface) {
             self.windows.remove(identifier);

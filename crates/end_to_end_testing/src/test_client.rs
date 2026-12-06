@@ -84,6 +84,11 @@ impl TestClient {
         Ok(())
     }
 
+    pub fn keymap_text(&self) -> Option<String> {
+        let queue = self.window_queue.as_ref()?;
+        queue.keymap_text().map(str::to_owned)
+    }
+
     fn with_observed_registry<Answer>(
         &self,
         query: ObservedQuery<Answer>,

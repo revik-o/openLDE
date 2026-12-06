@@ -4,10 +4,12 @@ use std::thread::JoinHandle;
 
 use bon::Builder;
 use openlde_window_management::{OutputRecord, Rectangle, WindowIdentifier, WindowRecord};
+use smithay::backend::input::KeyState;
 use smithay::reexports::calloop::EventSource;
 use smithay::reexports::calloop::channel::Sender;
 
 use crate::compositor_state::CompositorRequest;
+use crate::input_action::InputAction;
 use crate::nested_backend::{NestedBackend, ParkedBackend};
 use crate::{CapturedFrame, CompositorError, SurfaceSnapshot, ToplevelSnapshot};
 
@@ -31,6 +33,18 @@ impl RunningCompositor {
 
     pub fn socket_path(&self) -> &Path {
         &self.socket_path
+    }
+
+    pub fn press_key(&self, keycode: u32) -> Result<(), CompositorError> {
+        self.send_input(InputAction::evdev_key(keycode, KeyState::Pressed))
+    }
+
+    pub fn release_key(&self, keycode: u32) -> Result<(), CompositorError> {
+        self.send_input(InputAction::evdev_key(keycode, KeyState::Released))
+    }
+
+    fn send_input(&self, action: InputAction) -> Result<(), CompositorError> {
+        self.request(|reply| CompositorRequest::Input(action, reply))?
     }
 
     pub fn render_frame(&self) -> Result<CapturedFrame, CompositorError> {

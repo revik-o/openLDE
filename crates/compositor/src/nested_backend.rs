@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use bon::Builder;
+use openlde_configuration::KeyboardLayout;
 use openlde_window_management::{OutputIdentifier, OutputRecord};
 use smithay::backend::renderer::Color32F;
 use smithay::backend::renderer::damage::OutputDamageTracker;
@@ -19,6 +20,7 @@ use smithay::utils::{Physical, Rectangle, Size, Transform};
 use crate::CompositorError;
 use crate::compositor::serve_clients;
 use crate::compositor_state::HeadlessState;
+use crate::input_action::InputAction;
 use crate::offscreen_output::OffscreenOutput;
 use crate::render_list::render_list;
 use crate::window_registry::WindowRegistry;
@@ -80,6 +82,7 @@ impl NestedBackend {
     pub(crate) fn start(
         socket: ListeningSocket,
         offscreen: OffscreenOutput,
+        keyboard_layout: &KeyboardLayout,
     ) -> Result<Self, CompositorError> {
         let (window, host_events) = open_window(offscreen.background())?;
         let record = window.output_record()?;
@@ -88,6 +91,7 @@ impl NestedBackend {
         let (event_loop, mut state) = serve_clients(socket, offscreen, move || {
             let _ = dispatched.send(HostMessage::ContentChanged);
         })?;
+        state.add_keyboard(keyboard_layout)?;
         state.connect_output(record)?;
         follow_host(&event_loop, host_events, sender)?;
         Ok(Self::builder()
@@ -241,7 +245,7 @@ fn follow_host(
     let stop = StopOnDrop(event_loop.get_signal());
     event_loop
         .handle()
-        .insert_source(host_events, move |event, (), _state| match event {
+        .insert_source(host_events, move |event, (), state| match event {
             WinitEvent::CloseRequested => stop.0.stop(),
             WinitEvent::Redraw => {
                 let _ = messages.send(HostMessage::RedrawDue);
@@ -249,8 +253,16 @@ fn follow_host(
             WinitEvent::Resized { .. } => {
                 let _ = messages.send(HostMessage::ContentChanged);
             }
-            WinitEvent::Focus(_) | WinitEvent::Input(_) => {}
+            WinitEvent::Input(input) => forward(state, InputAction::from_backend(&input)),
+            WinitEvent::Focus(false) => forward(state, Some(InputAction::ReleaseKeys)),
+            WinitEvent::Focus(true) => {}
         })
         .map_err(|_| CompositorError::Unavailable)?;
     Ok(())
+}
+
+fn forward(state: &mut HeadlessState, action: Option<InputAction>) {
+    if let Some(action) = action {
+        let _ = state.apply_input(action);
+    }
 }

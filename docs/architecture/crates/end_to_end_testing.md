@@ -26,6 +26,14 @@ confirmation that it processed the buffer commit. `dispatch_pending` handles lat
 configures, pings and close requests without waiting for socket activity.
 `TestWindow` owns the surface and destroys it when dropped.
 
+The window queue also binds `wl_seat`, at version 5 to 7, when the compositor advertises it, and takes its
+`wl_keyboard` once the seat announces the keyboard capability. `TestClient::keymap_text` returns the XKB keymap
+text the keyboard last received, without the terminating NUL; it is `None` before the first `open_window` and
+until a keymap arrives. `TestWindow::received_keys` lists, in order, the evdev key code and whether it was
+pressed for every key event received while that window had keyboard focus. Both change only when events are
+dispatched, by `open_window` or `dispatch_pending`. Dropping the client releases the keyboard and the seat
+before it destroys its windows.
+
 `SharedMemoryBuffer` uses a memfd created through `rustix` and fills it with ARGB8888
 pixels in little-endian byte order. Accordingly, `Colour` stores each pixel's bytes in
 blue, green, red, alpha order.
@@ -186,6 +194,7 @@ surface_session.rs: struct SurfaceSession
 test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
 test_client.rs: impl TestClient: fn dispatch_pending(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn global_interfaces(&self) -> Result<Vec<String>, TestClientError>
+test_client.rs: impl TestClient: fn keymap_text(&self) -> Option<String>
 test_client.rs: impl TestClient: fn open_window(&mut self, request: &WindowRequest) -> Result<TestWindow, TestClientError>
 test_client.rs: impl TestClient: fn outputs(&self) -> Result<Vec<OutputDescription>, TestClientError>
 test_client.rs: impl TestClient: fn registry_states(&self) -> Vec<Weak<dyn Any + Send + Sync>>
@@ -199,6 +208,7 @@ test_surface.rs: impl TestSurface: fn commit(&self)
 test_surface.rs: struct TestSurface
 test_window.rs: impl TestWindow: fn close_requested(&self) -> bool
 test_window.rs: impl TestWindow: fn latest_configure_size(&self) -> Option<(i32, i32)>
+test_window.rs: impl TestWindow: fn received_keys(&self) -> Vec<(u32, bool)>
 test_window.rs: struct TestWindow
 window_request.rs: impl WindowRequest: fn application_identifier(&self) -> &str
 window_request.rs: impl WindowRequest: fn colour(&self) -> Colour

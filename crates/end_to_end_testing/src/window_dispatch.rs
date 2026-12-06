@@ -9,6 +9,7 @@ use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEv
 use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent, XdgToplevel};
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
 
+use crate::keyboard_events::KeyboardEvents;
 use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
 use crate::window_configuration::WindowConfiguration;
@@ -21,6 +22,8 @@ pub(crate) struct WindowDispatch {
     shell: Option<XdgWmBase>,
     shared_memory: Option<WlShm>,
     error: Option<TestClientError>,
+    #[builder(default)]
+    keyboard: KeyboardEvents,
 }
 
 impl WindowDispatch {
@@ -32,6 +35,15 @@ impl WindowDispatch {
         self.compositor = registry_watch.bind(handle, 1..=1).ok();
         self.shared_memory = registry_watch.bind(handle, 1..=1).ok();
         self.shell = registry_watch.bind(handle, 1..=1).ok();
+        self.keyboard = KeyboardEvents::bound_to(registry_watch.bind(handle, 5..=7).ok());
+    }
+
+    pub(crate) fn keyboard(&self) -> &KeyboardEvents {
+        &self.keyboard
+    }
+
+    pub(crate) fn keyboard_mutable(&mut self) -> &mut KeyboardEvents {
+        &mut self.keyboard
     }
 
     pub(crate) fn take_error(&mut self) -> Result<(), TestClientError> {

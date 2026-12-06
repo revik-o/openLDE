@@ -44,7 +44,7 @@ impl CompositorHandler for HeadlessState {
 
     fn destroyed(&mut self, surface: &WlSurface) {
         self.surfaces.remove(surface);
-        self.windows.remove(surface);
+        self.leave_window_list(surface);
     }
 }
 

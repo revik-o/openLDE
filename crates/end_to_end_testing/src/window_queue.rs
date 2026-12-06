@@ -43,6 +43,11 @@ impl WindowQueue {
         deadline: Instant,
     ) -> Result<TestWindow, TestClientError> {
         let window = TestWindow::create(self.objects.state(), &self.objects.handle(), request)?;
+        let surface = window.objects().surface().clone();
+        self.objects
+            .mutable_state()
+            .keyboard_mutable()
+            .watch(surface, window.key_log());
         self.objects
             .wait_until(Some(deadline), |state| {
                 state.take_error()?;
@@ -64,6 +69,10 @@ impl WindowQueue {
         window.objects().observe(queue_states);
     }
 
+    pub(crate) fn keymap_text(&self) -> Option<&str> {
+        self.objects.state().keyboard().keymap_text()
+    }
+
     pub(crate) fn dispatch_pending(&mut self) -> Result<(), TestClientError> {
         self.objects
             .dispatch_pending()
@@ -74,6 +83,7 @@ impl WindowQueue {
 
 impl Drop for WindowQueue {
     fn drop(&mut self) {
+        self.objects.state().keyboard().release();
         self.windows.iter().for_each(WindowObjects::destroy);
         if let Some(shell) = self.objects.state().shell() {
             shell.destroy();

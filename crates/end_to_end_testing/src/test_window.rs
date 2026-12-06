@@ -1,17 +1,21 @@
 use std::sync::{Arc, Mutex};
 
+use bon::Builder;
 use wayland_client::{Proxy, QueueHandle};
 
+use crate::keyboard_events::ReceivedKeys;
 use crate::test_client_error::TestClientError;
 use crate::window_configuration::WindowConfiguration;
 use crate::window_dispatch::WindowDispatch;
 use crate::window_objects::WindowObjects;
 use crate::window_request::WindowRequest;
 
-#[derive(Debug)]
+#[derive(Builder, Debug)]
+#[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
 pub struct TestWindow {
     objects: WindowObjects,
     configuration: Arc<Mutex<WindowConfiguration>>,
+    received_keys: ReceivedKeys,
 }
 
 impl TestWindow {
@@ -38,10 +42,15 @@ impl TestWindow {
             .shell_surface(shell_surface)
             .toplevel(toplevel)
             .build();
-        Ok(Self {
-            objects,
-            configuration,
-        })
+        Ok(Self::builder()
+            .objects(objects)
+            .configuration(configuration)
+            .received_keys(ReceivedKeys::default())
+            .build())
+    }
+
+    pub fn received_keys(&self) -> Vec<(u32, bool)> {
+        self.received_keys.snapshot()
     }
 
     pub fn latest_configure_size(&self) -> Option<(i32, i32)> {
@@ -50,6 +59,10 @@ impl TestWindow {
 
     pub fn close_requested(&self) -> bool {
         WindowConfiguration::lock(&self.configuration).close_requested()
+    }
+
+    pub(crate) fn key_log(&self) -> ReceivedKeys {
+        self.received_keys.clone()
     }
 
     pub(crate) fn objects(&self) -> &WindowObjects {

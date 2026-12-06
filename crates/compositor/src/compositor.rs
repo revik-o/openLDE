@@ -5,6 +5,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread::Builder as ThreadBuilder;
 
 use bon::Builder;
+use openlde_configuration::KeyboardLayout;
 use openlde_window_management::{OutputIdentifier, OutputRecord};
 use smithay::reexports::calloop::channel::{
     Channel, Event, Sender as LoopSender, channel as loop_channel,
@@ -20,7 +21,7 @@ use crate::running_compositor::CompositorLoop;
 use crate::{CompositorError, HeadlessOutput, RunningCompositor};
 
 type ThreadChannels = (Sender<LoopSender<()>>, Channel<CompositorRequest>);
-type Screens = (OffscreenOutput, Vec<OutputRecord>);
+type Devices = (OffscreenOutput, Vec<OutputRecord>, KeyboardLayout);
 type Served = (EventLoop<'static, HeadlessState>, HeadlessState);
 
 #[derive(Builder)]
@@ -32,6 +33,8 @@ pub struct Compositor {
     headless_output: Option<HeadlessOutput>,
     #[builder(default = [0, 0, 0, 255])]
     background_colour: [u8; 4],
+    #[builder(default)]
+    keyboard_layout: KeyboardLayout,
 }
 
 impl Compositor {
@@ -43,12 +46,13 @@ impl Compositor {
             .maybe_output(self.headless_output)
             .background_colour(self.background_colour)
             .build();
+        let devices = (offscreen, outputs, self.keyboard_layout);
         let (socket_path, socket) = bind_socket(self.runtime_directory.join(self.socket_name))?;
         let (sender, receiver) = channel();
         let (request_sender, request_receiver) = loop_channel();
         let thread = ThreadBuilder::new()
             .name("openlde-compositor".into())
-            .spawn(move || run(socket, (offscreen, outputs), (sender, request_receiver)))
+            .spawn(move || run(socket, devices, (sender, request_receiver)))
             .map_err(|_| CompositorError::Unavailable)?;
         let signal = receiver.recv().map_err(|_| CompositorError::Unavailable)?;
         Ok(RunningCompositor::builder()
@@ -63,7 +67,7 @@ impl Compositor {
             .background_colour(self.background_colour)
             .build();
         let (socket_path, socket) = bind_socket(self.runtime_directory.join(self.socket_name))?;
-        let parked = NestedBackend::start(socket, offscreen)?.park();
+        let parked = NestedBackend::start(socket, offscreen, &self.keyboard_layout)?.park();
         let (request_sender, _) = loop_channel();
         Ok(RunningCompositor::builder()
             .socket_path(socket_path)
@@ -98,10 +102,11 @@ fn default_output(headless_output: Option<HeadlessOutput>) -> OutputRecord {
 
 fn run(
     socket: ListeningSocket,
-    (offscreen, outputs): Screens,
+    (offscreen, outputs, keyboard_layout): Devices,
     (ready, requests): ThreadChannels,
 ) -> Result<(), CompositorError> {
     let (mut event_loop, mut state) = serve_clients(socket, offscreen, || {})?;
+    state.add_keyboard(&keyboard_layout)?;
     outputs
         .into_iter()
         .try_for_each(|record| state.connect_output(record))?;

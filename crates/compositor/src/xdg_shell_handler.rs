@@ -34,7 +34,7 @@ impl XdgShellHandler for HeadlessState {
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
-        self.windows.remove(surface.wl_surface());
+        self.leave_window_list(surface.wl_surface());
     }
 
     fn title_changed(&mut self, surface: ToplevelSurface) {
@@ -79,9 +79,14 @@ impl HeadlessState {
         let listed = self.windows.identifier_of(committed).is_some();
         match (committed_size(committed).is_some(), listed) {
             (true, false) => self.enter_window_list(committed),
-            (false, true) => self.windows.remove(committed),
+            (false, true) => self.leave_window_list(committed),
             _ => {}
         }
+    }
+
+    pub(crate) fn leave_window_list(&mut self, surface: &WlSurface) {
+        self.windows.remove(surface);
+        self.focus_topmost_window();
     }
 
     pub(crate) fn place_waiting_windows(&mut self) {
@@ -102,6 +107,7 @@ impl HeadlessState {
         };
         self.windows.add(toplevel.clone());
         self.place_waiting_windows();
+        self.focus_topmost_window();
     }
 
     fn send_initial_configure(&self, committed: &WlSurface) {
