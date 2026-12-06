@@ -2896,7 +2896,9 @@
       "files": [
         "crates/configuration/src/",
         "crates/configuration/Cargo.toml",
-        "docs/architecture/crates/configuration.md"
+        "docs/architecture/crates/configuration.md",
+        "crates/configuration/tests/",
+        "Cargo.lock"
       ],
       "manual_check": null,
       "status": "todo",
@@ -3163,7 +3165,9 @@
       "files": [
         "crates/application_launch/src/",
         "crates/application_launch/Cargo.toml",
-        "docs/architecture/crates/application_launch.md"
+        "docs/architecture/crates/application_launch.md",
+        "crates/application_launch/tests/",
+        "Cargo.lock"
       ],
       "manual_check": null,
       "status": "todo",
