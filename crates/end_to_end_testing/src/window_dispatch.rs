@@ -10,6 +10,7 @@ use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
 
 use crate::keyboard_events::KeyboardEvents;
+use crate::pointer_events::PointerEvents;
 use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
 use crate::window_configuration::WindowConfiguration;
@@ -24,6 +25,8 @@ pub(crate) struct WindowDispatch {
     error: Option<TestClientError>,
     #[builder(default)]
     keyboard: KeyboardEvents,
+    #[builder(default)]
+    pointer: PointerEvents,
 }
 
 impl WindowDispatch {
@@ -44,6 +47,14 @@ impl WindowDispatch {
 
     pub(crate) fn keyboard_mutable(&mut self) -> &mut KeyboardEvents {
         &mut self.keyboard
+    }
+
+    pub(crate) fn pointer(&self) -> &PointerEvents {
+        &self.pointer
+    }
+
+    pub(crate) fn pointer_mutable(&mut self) -> &mut PointerEvents {
+        &mut self.pointer
     }
 
     pub(crate) fn take_error(&mut self) -> Result<(), TestClientError> {

@@ -1,0 +1,99 @@
+use std::mem::take;
+
+use smithay::backend::input::{ButtonState, InputTime};
+use smithay::desktop::WindowSurfaceType;
+use smithay::desktop::utils::under_from_surface_tree;
+use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent, PointerHandle};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::{Logical, Point, SERIAL_COUNTER};
+
+use crate::compositor_state::HeadlessState;
+
+pub(crate) type Focus = (WlSurface, Point<f64, Logical>);
+
+impl HeadlessState {
+    pub(crate) fn move_pointer(&mut self, location: Point<f64, Logical>, time: InputTime) {
+        self.pointer_location = Some(location);
+        let focus = self.surface_under(location);
+        if self.pressed_buttons.is_empty() {
+            self.pointer_focus.clone_from(&focus);
+        }
+        let event = MotionEvent {
+            location,
+            serial: SERIAL_COUNTER.next_serial(),
+            time,
+        };
+        self.with_pointer(|state, pointer| pointer.motion(state, focus, &event));
+    }
+
+    pub(crate) fn send_button(&mut self, (button, state): (u32, ButtonState), time: InputTime) {
+        match state {
+            ButtonState::Pressed => self.pressed_buttons.insert(button),
+            ButtonState::Released => self.pressed_buttons.remove(&button),
+        };
+        let event = ButtonEvent {
+            serial: SERIAL_COUNTER.next_serial(),
+            time,
+            button,
+            state,
+        };
+        self.with_pointer(|compositor, pointer| pointer.button(compositor, &event));
+        if self.pressed_buttons.is_empty() {
+            self.refresh_pointer_focus();
+        }
+    }
+
+    pub(crate) fn send_axis(&mut self, frame: AxisFrame) {
+        self.with_pointer(|state, pointer| pointer.axis(state, frame));
+    }
+
+    pub(crate) fn release_buttons(&mut self) {
+        take(&mut self.pressed_buttons)
+            .into_iter()
+            .for_each(|button| {
+                self.send_button((button, ButtonState::Released), InputTime::now());
+            });
+    }
+
+    pub(crate) fn clear_pointer_focus(&mut self) {
+        self.release_buttons();
+        self.pointer_focus = None;
+        self.with_pointer(|state, pointer| {
+            let event = MotionEvent {
+                location: pointer.current_location(),
+                serial: SERIAL_COUNTER.next_serial(),
+                time: InputTime::now(),
+            };
+            pointer.motion(state, None, &event);
+        });
+    }
+
+    pub(crate) fn refresh_pointer_focus(&mut self) {
+        let Some(location) = self.pointer_location else {
+            return;
+        };
+        if self.pressed_buttons.is_empty() && self.surface_under(location) != self.pointer_focus {
+            self.move_pointer(location, InputTime::now());
+        }
+    }
+
+    fn surface_under(&self, location: Point<f64, Logical>) -> Option<Focus> {
+        if !self.outputs.covers(location.x, location.y) {
+            return None;
+        }
+        self.windows
+            .placed_top_to_bottom()
+            .find_map(|(surface, origin)| {
+                under_from_surface_tree(surface, location, origin, WindowSurfaceType::ALL)
+            })
+            .map(|(surface, origin)| (surface, origin.to_f64()))
+    }
+
+    fn with_pointer(&mut self, send: impl FnOnce(&mut Self, &PointerHandle<Self>)) {
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        send(self, &pointer);
+        pointer.frame(self);
+    }
+}

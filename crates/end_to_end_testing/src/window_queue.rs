@@ -44,10 +44,15 @@ impl WindowQueue {
     ) -> Result<TestWindow, TestClientError> {
         let window = TestWindow::create(self.objects.state(), &self.objects.handle(), request)?;
         let surface = window.objects().surface().clone();
-        self.objects
-            .mutable_state()
+        let state = self.objects.mutable_state();
+        state
             .keyboard_mutable()
-            .watch(surface, window.key_log());
+            .logs_mutable()
+            .watch(surface.clone(), window.key_log());
+        state
+            .pointer_mutable()
+            .logs_mutable()
+            .watch(surface, window.pointer_log());
         self.objects
             .wait_until(Some(deadline), |state| {
                 state.take_error()?;
@@ -83,6 +88,7 @@ impl WindowQueue {
 
 impl Drop for WindowQueue {
     fn drop(&mut self) {
+        self.objects.state().pointer().release();
         self.objects.state().keyboard().release();
         self.windows.iter().for_each(WindowObjects::destroy);
         if let Some(shell) = self.objects.state().shell() {

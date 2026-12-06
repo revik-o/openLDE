@@ -57,5 +57,6 @@ impl HeadlessState {
 impl Drop for HeadlessState {
     fn drop(&mut self) {
         self.set_keyboard_focus(None);
+        self.clear_pointer_focus();
     }
 }

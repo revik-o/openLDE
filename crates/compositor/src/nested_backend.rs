@@ -20,6 +20,7 @@ use smithay::utils::{Physical, Rectangle, Size, Transform};
 use crate::CompositorError;
 use crate::compositor::serve_clients;
 use crate::compositor_state::HeadlessState;
+use crate::host_view::{HostView, Shown};
 use crate::input_action::InputAction;
 use crate::offscreen_output::OffscreenOutput;
 use crate::render_list::render_list;
@@ -32,9 +33,8 @@ const WINDOW_HEIGHT: f64 = 800.0;
 
 type HostBackend = WinitGraphicsBackend<GlesRenderer>;
 type Tracked = (OutputDamageTracker, Size<i32, Physical>);
-type Shown = (Size<i32, Physical>, f64);
 type Damage = Option<Vec<Rectangle<i32, Physical>>>;
-type Fitted = (Rectangle<i32, Physical>, f64);
+type HostSource = (WinitEventLoop, HostView);
 
 thread_local! {
     static WAITING: RefCell<Option<NestedBackend>> = const { RefCell::new(None) };
@@ -93,7 +93,7 @@ impl NestedBackend {
         })?;
         state.add_keyboard(keyboard_layout)?;
         state.connect_output(record)?;
-        follow_host(&event_loop, host_events, sender)?;
+        follow_host(&event_loop, (host_events, window.view()), sender)?;
         Ok(Self::builder()
             .event_loop(event_loop)
             .state(state)
@@ -156,14 +156,11 @@ impl HostWindow {
             .build())
     }
 
-    fn fitted_output(&self) -> Fitted {
-        let window = self.backend.window_size();
-        let (output, scale) = self.output;
-        let horizontal = f64::from(window.w) / f64::from(output.w);
-        let vertical = f64::from(window.h) / f64::from(output.h);
-        let fit = horizontal.min(vertical);
-        let bounds = Rectangle::from_size(output.to_f64().upscale(fit).to_i32_round());
-        (bounds, scale * fit)
+    fn view(&self) -> HostView {
+        HostView {
+            window: self.backend.window_size(),
+            output: self.output,
+        }
     }
 
     fn handle(
@@ -182,7 +179,7 @@ impl HostWindow {
 
     fn draw(&mut self, windows: &WindowRegistry) -> Result<(), CompositorError> {
         let size = self.backend.window_size();
-        let (_, scale) = self.fitted_output();
+        let scale = self.view().render_scale();
         let (mut tracker, age) = self
             .tracked
             .take()
@@ -206,7 +203,8 @@ impl HostWindow {
         (tracker, age): (&mut OutputDamageTracker, usize),
         windows: &WindowRegistry,
     ) -> Result<Damage, CompositorError> {
-        let (bounds, scale) = self.fitted_output();
+        let view = self.view();
+        let (bounds, scale) = (view.output_bounds(), view.render_scale());
         let (renderer, mut target) = self
             .backend
             .bind()
@@ -239,7 +237,7 @@ fn open_window(background: Color32F) -> Result<(HostWindow, WinitEventLoop), Com
 
 fn follow_host(
     event_loop: &EventLoop<'static, HeadlessState>,
-    host_events: WinitEventLoop,
+    (host_events, mut view): HostSource,
     messages: Sender<HostMessage>,
 ) -> Result<(), CompositorError> {
     let stop = StopOnDrop(event_loop.get_signal());
@@ -250,15 +248,34 @@ fn follow_host(
             WinitEvent::Redraw => {
                 let _ = messages.send(HostMessage::RedrawDue);
             }
-            WinitEvent::Resized { .. } => {
+            WinitEvent::Resized { size, .. } => {
+                view = keep_pointer_on_host_pixel(state, view, size);
                 let _ = messages.send(HostMessage::ContentChanged);
             }
-            WinitEvent::Input(input) => forward(state, InputAction::from_backend(&input)),
-            WinitEvent::Focus(false) => forward(state, Some(InputAction::ReleaseKeys)),
+            WinitEvent::Input(input) => forward(state, InputAction::from_backend(&input, view)),
+            WinitEvent::Focus(false) => forward(state, Some(InputAction::ReleaseHeld)),
             WinitEvent::Focus(true) => {}
         })
         .map_err(|_| CompositorError::Unavailable)?;
     Ok(())
+}
+
+fn keep_pointer_on_host_pixel(
+    state: &mut HeadlessState,
+    view: HostView,
+    size: Size<i32, Physical>,
+) -> HostView {
+    let resized = HostView {
+        window: size,
+        ..view
+    };
+    let moved = state
+        .pointer_location
+        .map(|location| location.upscale(view.render_scale()))
+        .map(|host_pixel| resized.output_location(host_pixel))
+        .map(|location| InputAction::motion_to(location.x, location.y));
+    forward(state, moved);
+    resized
 }
 
 fn forward(state: &mut HeadlessState, action: Option<InputAction>) {

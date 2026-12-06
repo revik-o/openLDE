@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::mpsc::Sender;
 
 use bon::Builder;
@@ -10,6 +10,7 @@ use smithay::input::{Seat, SeatState};
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientData;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::{Logical, Point};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
 use smithay::wayland::shell::xdg::XdgShellState;
@@ -18,6 +19,7 @@ use smithay::wayland::shm::ShmState;
 use crate::input_action::InputAction;
 use crate::offscreen_output::OffscreenOutput;
 use crate::output_registry::OutputRegistry;
+use crate::pointer_handling::Focus;
 use crate::window_registry::WindowRegistry;
 use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot, ToplevelSnapshot};
 
@@ -44,6 +46,10 @@ pub(crate) struct HeadlessState {
     pub(crate) display: DisplayHandle,
     pub(crate) seat_state: SeatState<Self>,
     pub(crate) seat: Seat<Self>,
+    pub(crate) pointer_location: Option<Point<f64, Logical>>,
+    pub(crate) pointer_focus: Option<Focus>,
+    #[builder(default)]
+    pub(crate) pressed_buttons: BTreeSet<u32>,
     #[builder(default)]
     pub(crate) outputs: OutputRegistry,
     pub(crate) windows: WindowRegistry,
@@ -53,7 +59,8 @@ impl HeadlessState {
     pub(crate) fn new(display: &DisplayHandle, offscreen: OffscreenOutput) -> Self {
         OutputManagerState::new_with_xdg_output::<Self>(display);
         let mut seat_state = SeatState::new();
-        let seat = seat_state.new_wl_seat(display, SEAT_NAME);
+        let mut seat = seat_state.new_wl_seat(display, SEAT_NAME);
+        seat.add_pointer();
         Self::builder()
             .display(display.clone())
             .seat_state(seat_state)
@@ -78,6 +85,7 @@ impl HeadlessState {
         }
         self.outputs.connect(&self.display, record)?;
         self.place_waiting_windows();
+        self.refresh_pointer_focus();
         self.display
             .flush_clients()
             .map_err(|_| CompositorError::Unavailable)

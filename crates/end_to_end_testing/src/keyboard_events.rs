@@ -1,40 +1,20 @@
 use std::fs::File;
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::FileExt;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use bon::Builder;
+use wayland_client::WEnum;
 use wayland_client::protocol::wl_keyboard::{Event as KeyboardEvent, KeyState, WlKeyboard};
-use wayland_client::protocol::wl_seat::{Capability, Event as SeatEvent, WlSeat};
-use wayland_client::protocol::wl_surface::WlSurface;
-use wayland_client::{Connection, Dispatch, QueueHandle, WEnum};
+use wayland_client::protocol::wl_seat::WlSeat;
 
-use crate::window_dispatch::WindowDispatch;
-
-type Keys = Vec<(u32, bool)>;
-
-#[derive(Clone, Debug, Default)]
-pub(crate) struct ReceivedKeys {
-    keys: Arc<Mutex<Keys>>,
-}
-
-impl ReceivedKeys {
-    pub(crate) fn snapshot(&self) -> Keys {
-        self.lock().clone()
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Keys> {
-        self.keys.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
+use crate::surface_logs::SurfaceLogs;
 
 #[derive(Builder, Debug, Default)]
 pub(crate) struct KeyboardEvents {
     seat: Option<WlSeat>,
     keyboard: Option<WlKeyboard>,
     #[builder(default)]
-    surfaces: Vec<(WlSurface, ReceivedKeys)>,
-    focused: Option<ReceivedKeys>,
+    logs: SurfaceLogs<(u32, bool)>,
     keymap_text: Option<String>,
 }
 
@@ -47,8 +27,12 @@ impl KeyboardEvents {
         self.keymap_text.as_deref()
     }
 
-    pub(crate) fn watch(&mut self, surface: WlSurface, keys: ReceivedKeys) {
-        self.surfaces.push((surface, keys));
+    pub(crate) fn logs_mutable(&mut self) -> &mut SurfaceLogs<(u32, bool)> {
+        &mut self.logs
+    }
+
+    pub(crate) fn take_keyboard(&mut self, create: impl FnOnce() -> WlKeyboard) {
+        self.keyboard.get_or_insert_with(create);
     }
 
     pub(crate) fn release(&self) {
@@ -60,34 +44,23 @@ impl KeyboardEvents {
         }
     }
 
-    fn apply(&mut self, event: KeyboardEvent) {
+    pub(crate) fn apply(&mut self, event: KeyboardEvent) {
         match event {
             KeyboardEvent::Keymap {
                 fd: descriptor,
                 size,
                 ..
             } => self.keymap_text = read_keymap(descriptor, size),
-            KeyboardEvent::Enter { surface, .. } => {
-                self.focused = self.keys_of(&surface);
-            }
-            KeyboardEvent::Leave { .. } => self.focused = None,
+            KeyboardEvent::Enter { surface, .. } => self.logs.enter(&surface),
+            KeyboardEvent::Leave { .. } => self.logs.leave(),
             KeyboardEvent::Key { key, state, .. } => self.record(key, state),
             _ => {}
         }
     }
 
-    fn keys_of(&self, surface: &WlSurface) -> Option<ReceivedKeys> {
-        self.surfaces
-            .iter()
-            .find(|(watched, _)| watched == surface)
-            .map(|(_, keys)| keys.clone())
-    }
-
     fn record(&self, key: u32, state: WEnum<KeyState>) {
-        if let Some(focused) = &self.focused {
-            let pressed = state == WEnum::Value(KeyState::Pressed);
-            focused.lock().push((key, pressed));
-        }
+        let pressed = state == WEnum::Value(KeyState::Pressed);
+        self.logs.record((key, pressed));
     }
 }
 
@@ -96,39 +69,4 @@ fn read_keymap(descriptor: OwnedFd, size: u32) -> Option<String> {
     File::from(descriptor).read_exact_at(&mut bytes, 0).ok()?;
     let text = String::from_utf8(bytes).ok()?;
     Some(text.trim_end_matches('\0').to_owned())
-}
-
-impl Dispatch<WlSeat, ()> for WindowDispatch {
-    fn event(
-        state: &mut Self,
-        seat: &WlSeat,
-        event: SeatEvent,
-        _data: &(),
-        _connection: &Connection,
-        queue: &QueueHandle<Self>,
-    ) {
-        if let SeatEvent::Capabilities {
-            capabilities: WEnum::Value(capabilities),
-        } = event
-            && capabilities.contains(Capability::Keyboard)
-        {
-            state
-                .keyboard_mutable()
-                .keyboard
-                .get_or_insert_with(|| seat.get_keyboard(queue, ()));
-        }
-    }
-}
-
-impl Dispatch<WlKeyboard, ()> for WindowDispatch {
-    fn event(
-        state: &mut Self,
-        _keyboard: &WlKeyboard,
-        event: KeyboardEvent,
-        _data: &(),
-        _connection: &Connection,
-        _queue: &QueueHandle<Self>,
-    ) {
-        state.keyboard_mutable().apply(event);
-    }
 }

@@ -34,6 +34,8 @@ pressed for every key event received while that window had keyboard focus. Both 
 dispatched, by `open_window` or `dispatch_pending`. Dropping the client releases the keyboard and the seat
 before it destroys its windows.
 
+The window queue likewise takes a `wl_pointer` once the seat announces the pointer capability. `TestWindow::pointer_events` lists, in order, the `PointerEvent` values received while that window had pointer focus: `Enter` and `Motion` with surface-local coordinates, `Leave`, `Button` with the evdev button code and whether it was pressed, and one `Axis` per pointer frame that carried a scroll value, with the horizontal and vertical values of that frame summed. Like the keys, the list changes only when events are dispatched, and the pointer is released with the keyboard.
+
 `SharedMemoryBuffer` uses a memfd created through `rustix` and fills it with ARGB8888
 pixels in little-endian byte order. Accordingly, `Colour` stores each pixel's bytes in
 blue, green, red, alpha order.
@@ -163,6 +165,7 @@ lib.rs: use image_buffer::ImageBuffer
 lib.rs: use image_comparison::ImageComparison
 lib.rs: use image_comparison_error::ImageComparisonError
 lib.rs: use output_description::OutputDescription
+lib.rs: use pointer_event::PointerEvent
 lib.rs: use rectangle::Rectangle
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
 lib.rs: use surface_session::SurfaceSession
@@ -178,6 +181,7 @@ output_description.rs: impl OutputDescription: fn mode(&self) ->(i32, i32, i32)
 output_description.rs: impl OutputDescription: fn name(&self) -> &str
 output_description.rs: impl OutputDescription: fn scale(&self) -> i32
 output_description.rs: struct OutputDescription
+pointer_event.rs: enum PointerEvent { Enter{ x: f64, y: f64 }, Leave, Motion{ x: f64, y: f64 }, Button{ button: u32, pressed: bool }, Axis{ horizontal: f64, vertical: f64 } }
 rectangle.rs: struct Rectangle
 rectangle.rs: struct Rectangle.height: u32
 rectangle.rs: struct Rectangle.width: u32
@@ -208,6 +212,7 @@ test_surface.rs: impl TestSurface: fn commit(&self)
 test_surface.rs: struct TestSurface
 test_window.rs: impl TestWindow: fn close_requested(&self) -> bool
 test_window.rs: impl TestWindow: fn latest_configure_size(&self) -> Option<(i32, i32)>
+test_window.rs: impl TestWindow: fn pointer_events(&self) -> Vec<PointerEvent>
 test_window.rs: impl TestWindow: fn received_keys(&self) -> Vec<(u32, bool)>
 test_window.rs: struct TestWindow
 window_request.rs: impl WindowRequest: fn application_identifier(&self) -> &str

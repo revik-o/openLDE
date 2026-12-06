@@ -4,7 +4,7 @@ use std::thread::JoinHandle;
 
 use bon::Builder;
 use openlde_window_management::{OutputRecord, Rectangle, WindowIdentifier, WindowRecord};
-use smithay::backend::input::KeyState;
+use smithay::backend::input::{ButtonState, KeyState};
 use smithay::reexports::calloop::EventSource;
 use smithay::reexports::calloop::channel::Sender;
 
@@ -41,6 +41,22 @@ impl RunningCompositor {
 
     pub fn release_key(&self, keycode: u32) -> Result<(), CompositorError> {
         self.send_input(InputAction::evdev_key(keycode, KeyState::Released))
+    }
+
+    pub fn move_pointer_to(&self, x: f64, y: f64) -> Result<(), CompositorError> {
+        self.send_input(InputAction::motion_to(x, y))
+    }
+
+    pub fn press_pointer_button(&self, button: u32) -> Result<(), CompositorError> {
+        self.send_input(InputAction::button(button, ButtonState::Pressed))
+    }
+
+    pub fn release_pointer_button(&self, button: u32) -> Result<(), CompositorError> {
+        self.send_input(InputAction::button(button, ButtonState::Released))
+    }
+
+    pub fn scroll(&self, horizontal: f64, vertical: f64) -> Result<(), CompositorError> {
+        self.send_input(InputAction::scroll(horizontal, vertical))
     }
 
     fn send_input(&self, action: InputAction) -> Result<(), CompositorError> {

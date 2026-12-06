@@ -1,0 +1,11 @@
+changes required:
+
+1. `crates/compositor/examples/probe_focus.rs:48` breaks the brief’s file scope and fails the `scripts/check` format stage on this checkout. The probe helpers at `crates/end_to_end_testing/src/test_window.rs:55` and `crates/end_to_end_testing/src/test_subsurface.rs:16` also fail the crate interface check under rule 10. Remove the probe and its temporary helpers. Both acceptance tests passed when run directly.
+2. `crates/compositor/src/input_action.rs:57` breaks the brief’s nested pointer routing on scaled displays. When a user moves the mouse over a nested window at 2× host scale, winit already supplies physical coordinates and `HostView::host_pixel` doubles them again. Hit testing uses the wrong point and can miss the visible window entirely. Map the raw physical coordinates through the render scale once while preserving negative positions during drags.
+3. `crates/compositor/src/compositor.rs:142` breaks the brief’s requirement to recompute focus after every commit. When a client moves a subsurface away from a stationary pointer and back in two commits queued in one flush, the dispatch callback only sees the final position. A Wayland probe received neither of the two focus transitions.
+4. `crates/compositor/src/pointer_handling.rs:75` breaks the brief’s requirement to recompute surface-local coordinates after every commit. When a client repositions a subsurface during a held click and the user then drags outside it, the grab still uses the old origin. A Wayland probe received motion at `(60, 20)` for a point at `(90, 40)` in the moved surface.
+5. `crates/compositor/src/pointer_handling.rs:51` breaks the brief’s requirement to refresh focus when a grab ends. When the nested host loses keyboard focus during a two-button drag across windows, releasing the first button can cache the window under the cursor while Smithay still routes to the grab target. The last release then skips the refresh because the cache already matches the hit test.
+
+follow-up:
+
+1. `crates/end_to_end_testing/src/surface_logs.rs:30` can misattribute events in the test client. When the pointer enters an unwatched subsurface of the second window, `TestWindow::pointer_events` for the first window records the event. Associate watched subsurfaces with their own window.

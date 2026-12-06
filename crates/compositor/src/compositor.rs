@@ -139,6 +139,7 @@ pub(crate) fn serve_clients(
             Generic::new(descriptor, Interest::READ, Mode::Level),
             move |_, _, state| {
                 display.dispatch_clients(state)?;
+                state.refresh_pointer_focus();
                 display.flush_clients()?;
                 after_dispatch();
                 Ok(PostAction::Continue)

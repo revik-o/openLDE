@@ -53,6 +53,10 @@ impl OutputRegistry {
             .and_then(|identifier| area_of(&self.layout, identifier))
     }
 
+    pub(crate) fn covers(&self, x: f64, y: f64) -> bool {
+        self.layout.output_at(x, y).is_some()
+    }
+
     fn accepts_name(&self, name: &str) -> bool {
         is_protocol_name(name) && self.outputs.keys().all(|output| output.name() != name)
     }
