@@ -93,3 +93,27 @@ fn syntax_error_loses_only_its_line() {
     assert!(!configuration.dock.auto_hide);
     assert_eq!(configuration.appearance.theme, ThemeChoice::Light);
 }
+
+#[test]
+#[ignore = "T-2004: failing until implemented"]
+fn duplicated_section_keeps_the_keys_of_both_copies() {
+    let text = lines(&[
+        "[keyboard]",
+        "layout = \"de\"",
+        "[keyboard]",
+        "variant = \"nodeadkeys\"",
+    ]);
+
+    let loaded = Configuration::from_toml(&text);
+
+    assert!(
+        matches!(
+            loaded.problems.as_slice(),
+            [ConfigurationProblem::Syntax { line: 3, .. }]
+        ),
+        "problems were {:?}",
+        loaded.problems
+    );
+    assert_eq!(loaded.configuration.keyboard.layout, "de");
+    assert_eq!(loaded.configuration.keyboard.variant, "nodeadkeys");
+}
