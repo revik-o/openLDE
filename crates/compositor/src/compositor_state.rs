@@ -2,6 +2,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::mpsc::Sender;
 
 use bon::Builder;
+use openlde_input::SessionShortcut;
 use openlde_window_management::{
     OutputLayout, OutputRecord, Rectangle, WindowIdentifier, WindowRecord,
 };
@@ -41,6 +42,8 @@ pub(crate) enum CompositorRequest {
     WindowListSnapshot(Sender<Vec<WindowRecord>>),
     WindowGeometry(WindowIdentifier, Sender<Option<Rectangle>>),
     ResizeToplevel(String, (i32, i32), Sender<Result<(), CompositorError>>),
+    PauseSession(Sender<Result<(), CompositorError>>),
+    ActivateSession(Sender<Result<(), CompositorError>>),
 }
 
 #[derive(Builder)]
@@ -74,6 +77,9 @@ pub(crate) struct HeadlessState {
     pub(crate) outputs: OutputRegistry,
     pub(crate) windows: WindowRegistry,
     pub(crate) clock: Clock<Monotonic>,
+    #[builder(default)]
+    pub(crate) session_paused: bool,
+    pub(crate) requested_shortcut: Option<SessionShortcut>,
 }
 
 impl HeadlessState {
@@ -144,13 +150,7 @@ impl HeadlessState {
                 let _ = reply.send(self.toplevel_snapshots());
             }
             CompositorRequest::RenderFrame(reply) => {
-                let advertised = self.outputs.primary_area(OutputLayout::logical_geometry);
-                let rendered = self.offscreen.render(&self.windows, advertised);
-                let captured = rendered.map(|(frame, states)| {
-                    self.send_frame_feedback(&states);
-                    frame
-                });
-                let _ = reply.send(captured);
+                let _ = reply.send(self.render_offscreen());
             }
             CompositorRequest::WindowListSnapshot(reply) => {
                 let _ = reply.send(self.windows.snapshot());
@@ -161,7 +161,20 @@ impl HeadlessState {
             CompositorRequest::ResizeToplevel(title, size, reply) => {
                 let _ = reply.send(self.resize_toplevel(&title, size));
             }
+            CompositorRequest::PauseSession(reply) => {
+                let _ = reply.send(self.pause_session());
+            }
+            CompositorRequest::ActivateSession(reply) => {
+                let _ = reply.send(self.activate_session());
+            }
         }
+    }
+
+    fn render_offscreen(&mut self) -> Result<CapturedFrame, CompositorError> {
+        let advertised = self.outputs.primary_area(OutputLayout::logical_geometry);
+        let (frame, states) = self.offscreen.render(&self.windows, advertised)?;
+        self.send_frame_feedback(&states);
+        Ok(frame)
     }
 }
 

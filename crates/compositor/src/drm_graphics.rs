@@ -151,14 +151,16 @@ fn forward_session_events(
     (messages, mut devices): (Sender<DrmMessage>, Libinput),
 ) -> Result<(), CompositorError> {
     loop_handle
-        .insert_source(session_events, move |event, (), _state| {
+        .insert_source(session_events, move |event, (), state| {
             let message = match event {
                 SessionEvent::PauseSession => {
                     devices.suspend();
+                    let _ = state.pause_session();
                     DrmMessage::SessionPaused
                 }
                 SessionEvent::ActivateSession => {
                     let _ = devices.resume();
+                    let _ = state.activate_session();
                     DrmMessage::SessionActivated
                 }
             };

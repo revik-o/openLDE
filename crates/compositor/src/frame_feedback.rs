@@ -18,6 +18,9 @@ const NANOSECONDS_PER_MILLIHERTZ_SECOND: u64 = 1_000_000_000_000;
 
 impl HeadlessState {
     pub(crate) fn send_frame_feedback(&mut self, states: &RenderElementStates) {
+        if self.session_paused {
+            return;
+        }
         if let Some(output) = self.outputs.primary_output().cloned() {
             let time = Duration::from(self.clock.now());
             let mut feedback = OutputPresentationFeedback::new(&output);
