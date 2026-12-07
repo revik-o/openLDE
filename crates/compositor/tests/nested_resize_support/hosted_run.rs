@@ -51,6 +51,7 @@ impl HostedRun {
             .env("XDG_RUNTIME_DIR", directory)
             .env("WAYLAND_DISPLAY", host.socket_path())
             .env("LIBGL_ALWAYS_SOFTWARE", "1")
+            .env("MESA_SHADER_CACHE_DISABLE", "true")
             .env_remove("WAYLAND_SOCKET")
             .env_remove("DISPLAY")
             .stdin(Stdio::piped())

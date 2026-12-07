@@ -48,6 +48,7 @@ fn run_under_headless_host(runtime_directory: &Path) -> Result<ExitStatus, Box<d
         .env("XDG_RUNTIME_DIR", runtime_directory)
         .env("WAYLAND_DISPLAY", host.socket_path())
         .env("LIBGL_ALWAYS_SOFTWARE", "1")
+        .env("MESA_SHADER_CACHE_DISABLE", "true")
         .env_remove("WAYLAND_SOCKET")
         .env_remove("DISPLAY")
         .status();

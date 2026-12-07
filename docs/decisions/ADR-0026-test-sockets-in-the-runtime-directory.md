@@ -26,3 +26,13 @@ that removes itself.
 ## Alternatives
 Accept rare misses while builds run in parallel (Q-0034 B): `scripts/check` stays flaky. Raise
 the deadline (C): hides the cause and lets a real regression through.
+
+## Amendment (2026-12-07, Q-0035)
+T-1093 found the same journal wait in Mesa's shader cache under
+`~/.cache/mesa_shader_cache_db`: a cache hit rewrites its index on the build disk, and a read
+of it waited up to 9 s while a parallel build wrote, which made `openlde --nested` miss its
+startup and exit deadlines. Every test that spawns `openlde --nested` sets
+`MESA_SHADER_CACHE_DISABLE=true` on the child next to `LIBGL_ALWAYS_SOFTWARE=1`
+(`crates/session/tests/nested_startup.rs`, `crates/end_to_end_testing/src/nested_session.rs`,
+`crates/compositor/tests/nested_drop.rs`, `crates/compositor/tests/nested_resize_support/`).
+A real session keeps its shader cache. Assertions and deadlines stay.

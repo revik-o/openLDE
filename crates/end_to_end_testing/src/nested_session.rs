@@ -45,6 +45,7 @@ impl NestedSession {
             .env("XDG_STATE_HOME", self.runtime_directory.join("state"))
             .env("WAYLAND_DISPLAY", &self.host_socket)
             .env("LIBGL_ALWAYS_SOFTWARE", "1")
+            .env("MESA_SHADER_CACHE_DISABLE", "true")
             .env_remove("WAYLAND_SOCKET")
             .env_remove("DISPLAY")
             .stdout(Stdio::piped());

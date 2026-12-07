@@ -836,3 +836,36 @@ sockets.
 
 Answer: (lead, nothing needed from the human) A, recorded in ADR-0026: the headless tests bind
 their sockets under a tmpfs directory; assertions and the one-second deadline stay.
+
+## Q-0035 (2026-12-07) The nested tests share Mesa's shader cache on the build disk (T-1093)
+
+For the lead (a test change, so the test author). T-1093 measured `openlde --nested` in
+`nested_session_serves_a_client_and_exits_cleanly_on_sigterm` while a parallel `scripts/check`
+built from a clean target directory (numbers on the session crate page): 9 failures in 1259
+runs, one a missed 2 s exit, eight at startup (no answer to the client within 5 s, or no mapped
+window). A `/proc` sampler caught the stalled threads in uninterruptible sleep on the ext4 build
+disk, almost always in Mesa's shader cache under `~/.cache/mesa_shader_cache_db`. A read of
+`mesa_cache.idx` waited up to 9 s for the filesystem journal, because a cache hit rewrites the
+index. The other nested process waited for the cache's file lock. Mesa finishes its cache
+writes when the process exits, which fits the exit that ended 20 ms after SIGTERM in `main` and
+still took more than 2 s. It is the journal wait of ADR-0026 again, but through a file Mesa
+picks, not the socket; the socket in `/tmp` never stalled. In 483 runs alternated with those
+under the same load, the test process had `MESA_SHADER_CACHE_DISABLE=true` (the child inherits
+it): 0 failures, 483 passes in a row. The session cannot set the variable for itself: `set_var`
+is `unsafe` in edition 2024 and the workspace forbids `unsafe`. A real nested session should
+keep its shader cache anyway.
+
+- A (recommended): every test that spawns `openlde --nested` sets
+  `MESA_SHADER_CACHE_DISABLE=true` on the child, next to `LIBGL_ALWAYS_SOFTWARE=1`:
+  `crates/session/tests/nested_startup.rs`, `crates/end_to_end_testing/src/nested_session.rs`,
+  `crates/compositor/tests/nested_drop.rs` and `nested_resize_support/hosted_run.rs`. An
+  amendment to ADR-0026 covers it; assertions and deadlines stay.
+- B: point `MESA_SHADER_CACHE_DIR` at the test's runtime directory instead. Tests would no
+  longer share a cache file, but each run fills a cold cache on a nearly full `/tmp`.
+- C: export the variable for the whole test run from `scripts/test` and `scripts/check`
+  (protected, needs the human). This also covers in-process EGL but not a bare `cargo test`.
+
+Recommendation: A, as a test-author step of T-1093; the implementation needs no change.
+
+Answer: (lead, nothing needed from the human) A, recorded as an amendment to ADR-0026: tests that
+spawn `openlde --nested` set `MESA_SHADER_CACHE_DISABLE=true` on the child.
