@@ -7,7 +7,8 @@ Design tokens taken from the exports in `app-refs/`: colours, spacing, radii and
 - One token set per scheme, chosen at runtime; switching announces the colour scheme to apps through the portal backend.
 - Tokens are data, not code paths: shell code asks for `surface_background`, never for a hex value.
 - `Colour` stores four RGBA byte channels constructed from `[red, green, blue, alpha]` and exposes each channel as a `u8`.
-- `TitleBarTokens::for_scheme` provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `icon/default`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (40 px height, 24 px button diameter, 28 px button spacing, 12 px corner radius, per ADR-0020). The provisional button glyphs use a 10 px square and a 1.5 px stroke. The title is set at 13 px in weight 500 (Medium).
+- `ColourToken` has one variant per Figma colour variable (30 per scheme). `design_name` returns the variable path such as `surface/dock`; `colour(scheme)` returns its light or dark value, written as constants with channels `round(value * 255)` and alpha kept. The tests in `crates/theme/tests/colours.rs` compare every token with `app-refs/json/Theme Light.json` and `Theme Dark.json`, so a variable added to the export fails them until a token exists. The values live in the private `colour_palette_values.rs`.
+- `TitleBarTokens::for_scheme` takes its colours from `ColourToken` and provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `icon/default`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (40 px height, 24 px button diameter, 28 px button spacing, 12 px corner radius, per ADR-0020). The provisional button glyphs use a 10 px square and a 1.5 px stroke. The title is set at 13 px in weight 500 (Medium).
 
 ## Main types and data flow
 
@@ -30,8 +31,13 @@ colour.rs: impl Colour: const fn green(&self) -> u8
 colour.rs: impl Colour: const fn red(&self) -> u8
 colour.rs: struct Colour
 colour_scheme.rs: enum ColourScheme { Light, Dark }
+colour_token.rs: enum ColourToken { SurfaceDock, SurfacePopover, SurfaceRaised, SurfaceHover, SurfaceSelected, SurfaceInput, SurfaceWindow, TextPrimary, TextSecondary, TextTertiary, TextOnAccent, TextAccent, IconDefault, IconStrong, IconOnAccent, IconAccent, BorderDivider, BorderPopover, AccentPrimary, AccentPrimaryHover, ControlTrack, ControlKnob, StatusSuccess, StatusDanger, StatusWarning, DockIconLine, DockIndicator, DockTile, SurfaceTitlebar, SurfaceScrim }
+colour_token.rs: impl ColourToken: const ALL: [ColourToken ; 30]
+colour_token.rs: impl ColourToken: const fn colour(&self, scheme: ColourScheme) -> Colour
+colour_token.rs: impl ColourToken: const fn design_name(&self) -> &'static str
 lib.rs: use colour::Colour
 lib.rs: use colour_scheme::ColourScheme
+lib.rs: use colour_token::ColourToken
 lib.rs: use title_bar_tokens::TitleBarTokens
 title_bar_tokens.rs: impl TitleBarTokens: const fn background(&self) -> Colour
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_diameter(&self) -> u32
