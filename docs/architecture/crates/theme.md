@@ -37,8 +37,19 @@ colour_token.rs: impl ColourToken: const fn colour(&self, scheme: ColourScheme) 
 colour_token.rs: impl ColourToken: const fn design_name(&self) -> &'static str
 lib.rs: use colour::Colour
 lib.rs: use colour_scheme::ColourScheme
+dock_metrics.rs: impl DockMetrics: const DEFAULT: DockMetrics
+dock_metrics.rs: struct DockMetrics
+dock_metrics.rs: struct DockMetrics.corner_radius: u32
+dock_metrics.rs: struct DockMetrics.height: u32
+dock_metrics.rs: struct DockMetrics.outer_margin: u32
 lib.rs: use colour_token::ColourToken
+lib.rs: use dock_metrics::DockMetrics
+lib.rs: use metric_token::MetricToken
 lib.rs: use title_bar_tokens::TitleBarTokens
+metric_token.rs: enum MetricToken { RadiusSmall, RadiusMedium, RadiusLarge, RadiusExtraLarge, RadiusFull, SpaceTwoExtraSmall, SpaceExtraSmall, SpaceSmall, SpaceMedium, SpaceLarge, SpaceExtraLarge }
+metric_token.rs: impl MetricToken: const ALL: [MetricToken ; 11]
+metric_token.rs: impl MetricToken: const fn design_name(&self) -> &'static str
+metric_token.rs: impl MetricToken: const fn logical_pixels(&self) -> u32
 title_bar_tokens.rs: impl TitleBarTokens: const fn background(&self) -> Colour
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_diameter(&self) -> u32
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_glyph(&self) -> Colour
