@@ -1190,6 +1190,7 @@ dependencies = [
  "smithay",
  "wayland-client",
  "wayland-protocols",
+ "xcursor",
 ]
 
 [[package]]

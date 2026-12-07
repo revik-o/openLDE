@@ -16,7 +16,7 @@ use crate::compositor_state::HeadlessState;
 use crate::host_following::follow_host;
 use crate::host_view::HostView;
 use crate::render_list::render_list;
-use crate::window_registry::WindowRegistry;
+use crate::scene::Scene;
 
 const WINDOW_TITLE: &str = "openLDE";
 const WINDOW_WIDTH: f64 = 1280.0;
@@ -97,7 +97,7 @@ impl HostWindow {
                 },
                 |(tracker, _)| (tracker, self.backend.buffer_age().unwrap_or(0)),
             );
-        let (damage, states) = self.paint((&mut tracker, age), &state.windows)?;
+        let (damage, states) = self.paint((&mut tracker, age), &state.scene())?;
         self.tracked = Some((tracker, size));
         self.backend
             .submit(damage.as_deref())
@@ -109,14 +109,14 @@ impl HostWindow {
     fn paint(
         &mut self,
         (tracker, age): (&mut OutputDamageTracker, usize),
-        windows: &WindowRegistry,
+        scene: &Scene,
     ) -> Result<Painted, CompositorError> {
         let scale = self.view.scale;
         let (renderer, mut target) = self
             .backend
             .bind()
             .map_err(|_| CompositorError::Unavailable)?;
-        let elements = render_list(renderer, windows, scale);
+        let elements = render_list(renderer, scene, scale);
         let drawn = tracker
             .render_output(renderer, &mut target, age, &elements, self.background)
             .map_err(|_| CompositorError::Unavailable)?;
@@ -130,6 +130,7 @@ fn open_window(background: Color32F) -> Result<(HostWindow, WinitEventLoop), Com
         .with_title(WINDOW_TITLE);
     let (backend, host_events) = init_from_attributes::<GlesRenderer>(attributes)
         .map_err(|_| CompositorError::Unavailable)?;
+    backend.window().set_cursor_visible(false);
     let view = HostView {
         scale: backend.scale_factor(),
     };

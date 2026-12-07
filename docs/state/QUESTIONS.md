@@ -771,3 +771,7 @@ properties `frame_uniform_colour`, `frame_size`, `process_exit_code` and `consol
 - B: the lead renames them in the file when the runner's vocabulary is fixed.
 
 Answer: (lead, nothing needed from the human) A: the scenario runner adopts these step names.
+
+## 2026-12-07: pointer at the output centre in nested mode (T-1020)
+
+Review round 1 follow-up 2 asks for the pointer at the output centre at startup. In nested mode the arrow then covers 155 pixels of the 400x300 window and `crates/compositor/tests/nested_resize.rs` (`window_stays_visible_after_the_host_window_shrinks`) fails on its exact pixel count. Options: (a) keep the centre only for DRM, as done now; (b) let the test exclude the cursor, which needs a lead or test author change. Recommendation: (a) now, since the nested host reports the pointer on the first motion anyway.

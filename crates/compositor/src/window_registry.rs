@@ -12,6 +12,8 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 use crate::popup_placement::{PlacedSurface, popup_parent, popup_placements};
 use crate::xdg_shell_handler::names;
 
+pub(crate) type Arrangement = (Option<WindowIdentifier>, Vec<WindowIdentifier>);
+
 const CASCADE_STEP: i32 = 32;
 
 struct ListedToplevel {
@@ -146,7 +148,7 @@ impl WindowRegistry {
         }
     }
 
-    pub(crate) fn arrangement(&self) -> (Option<WindowIdentifier>, Vec<WindowIdentifier>) {
+    pub(crate) fn arrangement(&self) -> Arrangement {
         (self.windows.focused(), self.stacking())
     }
 

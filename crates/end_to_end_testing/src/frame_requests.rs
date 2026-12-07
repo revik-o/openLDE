@@ -13,7 +13,7 @@ use crate::presentation_feedback::PresentationFeedback;
 use crate::presentation_log::PresentationLog;
 use crate::synchronize_flag::SynchronizeFlag;
 
-#[derive(Builder, Debug)]
+#[derive(Builder, Debug, Default)]
 pub(crate) struct FrameRequests {
     presentation: Option<WpPresentation>,
     #[builder(default)]

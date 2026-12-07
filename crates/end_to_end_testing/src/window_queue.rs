@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use crate::connection_wait::{ClientConnection, synchronize};
+use crate::cursor_shape::CursorShape;
 use crate::object_queue::ObjectQueue;
 use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
@@ -85,6 +86,27 @@ impl WindowQueue {
 
     pub(crate) fn keyboard_leave_count(&self) -> usize {
         self.objects.state().keyboard().leave_count()
+    }
+
+    pub(crate) fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError> {
+        let handle = self.objects.handle();
+        self.objects.state().request_cursor_shape(shape, &handle)?;
+        self.objects.roundtrip()
+    }
+
+    pub(crate) fn hide_cursor(&mut self) -> Result<(), TestClientError> {
+        self.objects.state().request_hidden_cursor()?;
+        self.objects.roundtrip()
+    }
+
+    pub(crate) fn set_cursor_surface(&mut self) -> Result<(), TestClientError> {
+        let handle = self.objects.handle();
+        self.objects.state().request_cursor_surface(&handle)?;
+        self.objects.roundtrip()
+    }
+
+    pub(crate) fn cursor_frame_callback_done(&self) -> bool {
+        self.objects.state().cursor_frames().callback_done()
     }
 
     pub(crate) fn dispatch_pending(&mut self) -> Result<(), TestClientError> {

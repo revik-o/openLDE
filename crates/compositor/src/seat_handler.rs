@@ -1,5 +1,7 @@
 use openlde_configuration::KeyboardLayout;
 use smithay::input::keyboard::XkbConfig;
+use smithay::input::pointer::CursorImageStatus;
+use smithay::input::tablet::TabletSeatHandler;
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::SERIAL_COUNTER;
@@ -23,9 +25,17 @@ impl SeatHandler for HeadlessState {
     fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {
         self.follow_selection_focus(seat, focused);
     }
+
+    fn cursor_image(&mut self, _seat: &Seat<Self>, image: CursorImageStatus) {
+        self.cursor.show(image);
+    }
 }
 
 impl PointerConstraintsHandler for HeadlessState {}
+
+impl TabletSeatHandler for HeadlessState {
+    type ToolFocus = WlSurface;
+}
 
 impl HeadlessState {
     pub(crate) fn add_keyboard(&mut self, layout: &KeyboardLayout) -> Result<(), CompositorError> {

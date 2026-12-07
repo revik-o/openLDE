@@ -37,12 +37,12 @@ pub(crate) fn listen_to_devices(
         .insert_source(
             LibinputInputBackend::new(devices.clone()),
             move |event, (), state| {
-                let arrangement = state.windows.arrangement();
+                let before = state.visible_state();
                 if let Some(action) = translate(event, state) {
                     let _ = state.apply_input(action);
                 }
                 switch_terminal(&mut session, state);
-                if state.windows.arrangement() != arrangement {
+                if state.visible_state() != before {
                     let _ = messages.send(DrmMessage::ContentChanged);
                 }
             },

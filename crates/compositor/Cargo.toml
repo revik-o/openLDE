@@ -15,6 +15,7 @@ openlde_shell_interface.workspace = true
 openlde_application_launch.workspace = true
 openlde_theme.workspace = true
 openlde_configuration.workspace = true
+xcursor.workspace = true
 smithay = { workspace = true, features = ["backend_drm", "backend_gbm", "backend_libinput", "backend_session_libseat", "backend_udev", "renderer_gl", "renderer_multi"] }
 
 [dev-dependencies]

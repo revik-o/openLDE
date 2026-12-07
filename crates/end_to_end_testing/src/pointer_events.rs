@@ -17,6 +17,10 @@ pub(crate) struct PointerEvents {
 }
 
 impl PointerEvents {
+    pub(crate) fn wire_pointer(&self) -> Option<&WlPointer> {
+        self.pointer.as_ref()
+    }
+
     pub(crate) fn serials(&self) -> &LatestSerial {
         &self.serials
     }

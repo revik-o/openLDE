@@ -1,5 +1,6 @@
 use std::mem::take;
 
+use openlde_window_management::OutputLayout;
 use smithay::backend::input::{ButtonState, InputTime};
 use smithay::desktop::WindowSurfaceType;
 use smithay::desktop::utils::under_from_surface_tree;
@@ -24,6 +25,19 @@ impl HeadlessState {
             time,
         };
         self.with_pointer(|state, pointer| pointer.motion(state, focus, &event));
+    }
+
+    pub(crate) fn centre_pointer(&mut self) {
+        let centre = self
+            .outputs
+            .primary_area(OutputLayout::logical_geometry)
+            .map(|area| {
+                Point::from((
+                    f64::from(area.x) + f64::from(area.width) / 2.0,
+                    f64::from(area.y) + f64::from(area.height) / 2.0,
+                ))
+            });
+        self.pointer_location = self.pointer_location.or(centre);
     }
 
     pub(crate) fn move_pointer_by(&mut self, delta: Point<f64, Logical>, time: InputTime) {

@@ -138,7 +138,7 @@ impl DrmScreen {
             .unwrap_or_default();
         let offset = Point::from((-origin.0, -origin.1));
         let mut renderer = graphics.renderer()?;
-        let elements: Vec<_> = render_list(&mut renderer, &state.windows, 1.0)
+        let elements: Vec<_> = render_list(&mut renderer, &state.scene(), 1.0)
             .into_iter()
             .map(|element| RelocateRenderElement::from_element(element, offset, Relocate::Relative))
             .collect();

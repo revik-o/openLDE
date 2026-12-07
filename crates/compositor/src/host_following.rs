@@ -39,9 +39,9 @@ pub(crate) fn follow_host(
                 let _ = messages.send(HostMessage::ContentChanged);
             }
             WinitEvent::Input(input) => {
-                let arrangement = state.windows.arrangement();
+                let before = state.visible_state();
                 forward(state, InputAction::from_backend(&input, view));
-                if state.windows.arrangement() != arrangement {
+                if state.visible_state() != before {
                     let _ = messages.send(HostMessage::ContentChanged);
                 }
             }

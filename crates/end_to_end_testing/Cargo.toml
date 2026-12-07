@@ -12,7 +12,7 @@ bon.workspace = true
 png.workspace = true
 rustix = { workspace = true, features = ["event", "process"] }
 wayland-client.workspace = true
-wayland-protocols = { workspace = true, features = ["client", "unstable"] }
+wayland-protocols = { workspace = true, features = ["client", "staging", "unstable"] }
 openlde_configuration.workspace = true
 
 [dev-dependencies]

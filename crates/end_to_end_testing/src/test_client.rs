@@ -9,12 +9,14 @@ use wayland_client::Connection;
 
 use crate::OutputDescription;
 use crate::connection_wait::ClientConnection;
+use crate::cursor_shape::CursorShape;
 use crate::output_events::OutputEvents;
 use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
 use crate::surface_session::SurfaceSession;
 use crate::test_client_error::TestClientError;
 use crate::test_window::TestWindow;
+use crate::window_dispatch::missing_global;
 use crate::window_queue::WindowQueue;
 use crate::window_request::WindowRequest;
 
@@ -84,6 +86,22 @@ impl TestClient {
         Ok(())
     }
 
+    pub fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError> {
+        self.pointer_queue()?.set_cursor_shape(shape)
+    }
+
+    pub fn hide_cursor(&mut self) -> Result<(), TestClientError> {
+        self.pointer_queue()?.hide_cursor()
+    }
+
+    pub fn set_cursor_surface(&mut self) -> Result<(), TestClientError> {
+        self.pointer_queue()?.set_cursor_surface()
+    }
+
+    pub fn cursor_frame_callback_done(&self) -> bool {
+        matches!(&self.window_queue, Some(queue) if queue.cursor_frame_callback_done())
+    }
+
     pub fn keymap_text(&self) -> Option<String> {
         let queue = self.window_queue.as_ref()?;
         queue.keymap_text().map(str::to_owned)
@@ -93,6 +111,13 @@ impl TestClient {
         self.window_queue
             .as_ref()
             .map_or(0, WindowQueue::keyboard_leave_count)
+    }
+
+    fn pointer_queue(&mut self) -> Result<&mut WindowQueue, TestClientError> {
+        match &mut self.window_queue {
+            Some(queue) => Ok(queue),
+            None => Err(missing_global("wl_pointer")),
+        }
     }
 
     fn with_observed_registry<Answer>(

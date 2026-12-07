@@ -15,6 +15,7 @@ use smithay::reexports::wayland_server::{Client, DisplayHandle};
 use smithay::utils::{Clock, ClockSource, Monotonic};
 use smithay::utils::{Logical, Point};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
+use smithay::wayland::cursor_shape::CursorShapeManagerState;
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
 use smithay::wayland::presentation::PresentationState;
 use smithay::wayland::selection::data_device::DataDeviceState;
@@ -27,7 +28,9 @@ use smithay::wayland::shm::ShmState;
 use crate::input_action::InputAction;
 use crate::offscreen_output::OffscreenOutput;
 use crate::output_registry::OutputRegistry;
+use crate::pointer_cursor::PointerCursor;
 use crate::pointer_handling::Focus;
+use crate::scene::Scene;
 use crate::window_registry::WindowRegistry;
 use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot, ToplevelSnapshot};
 
@@ -63,6 +66,7 @@ pub(crate) struct HeadlessState {
     pub(crate) seat_state: SeatState<Self>,
     pub(crate) seat: Seat<Self>,
     pub(crate) pointer_location: Option<Point<f64, Logical>>,
+    pub(crate) cursor: PointerCursor,
     pub(crate) pointer_focus: Option<Focus>,
     pub(crate) selection_focus: Option<Client>,
     #[builder(default)]
@@ -89,11 +93,13 @@ impl HeadlessState {
         let mut seat = seat_state.new_wl_seat(display, SEAT_NAME);
         seat.add_pointer();
         PresentationState::new::<Self>(display, Monotonic::ID as u32);
+        CursorShapeManagerState::new::<Self>(display);
         XdgDecorationState::new::<Self>(display);
         Self::builder()
             .display(display.clone())
             .seat_state(seat_state)
             .seat(seat)
+            .cursor(PointerCursor::load())
             .compositor(CompositorState::new::<Self>(display))
             .shell(XdgShellState::new_with_capabilities::<Self>(display, []))
             .shared_memory(ShmState::new::<Self>(display, vec![]))
@@ -172,7 +178,8 @@ impl HeadlessState {
 
     fn render_offscreen(&mut self) -> Result<CapturedFrame, CompositorError> {
         let advertised = self.outputs.primary_area(OutputLayout::logical_geometry);
-        let (frame, states) = self.offscreen.render(&self.windows, advertised)?;
+        let scene = Scene::assemble(&self.windows, &self.cursor, self.pointer_location);
+        let (frame, states) = self.offscreen.render(&scene, advertised)?;
         self.send_frame_feedback(&states);
         Ok(frame)
     }

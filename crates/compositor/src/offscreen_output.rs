@@ -9,7 +9,7 @@ use smithay::reexports::pixman::Image;
 use smithay::utils::{Physical, Rectangle as SmithayRectangle, Size, Transform};
 
 use crate::render_list::render_list;
-use crate::window_registry::WindowRegistry;
+use crate::scene::Scene;
 use crate::{CapturedFrame, CompositorError, HeadlessOutput};
 
 const RGBA_BYTE_ORDER: Fourcc = Fourcc::Abgr8888;
@@ -48,7 +48,7 @@ impl OffscreenOutput {
 
     pub(crate) fn render(
         &mut self,
-        windows: &WindowRegistry,
+        scene: &Scene,
         advertised: Option<Rectangle>,
     ) -> Result<RenderedFrame, CompositorError> {
         let output = self
@@ -60,7 +60,7 @@ impl OffscreenOutput {
             Some(canvas) => canvas,
             None => Canvas::new(size, output.scale, self.background())?,
         };
-        let (mapping, damage, states) = canvas.draw(windows)?;
+        let (mapping, damage, states) = canvas.draw(scene)?;
         let pixels = canvas.pixels(&mapping)?;
         self.canvas = Some(canvas);
         let frame = CapturedFrame::builder()
@@ -100,8 +100,8 @@ impl Canvas {
             .build())
     }
 
-    fn draw(&mut self, windows: &WindowRegistry) -> Result<DrawnFrame, CompositorError> {
-        let elements = render_list(&mut self.renderer, windows, self.scale);
+    fn draw(&mut self, scene: &Scene) -> Result<DrawnFrame, CompositorError> {
+        let elements = render_list(&mut self.renderer, scene, self.scale);
         let mut target = self
             .renderer
             .bind(&mut self.image)

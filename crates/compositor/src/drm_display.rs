@@ -49,6 +49,7 @@ impl DrmDisplay {
         if screens.is_empty() {
             return Err(CompositorError::Unavailable);
         }
+        state.centre_pointer();
         Ok(Self::builder()
             .screens(screens)
             .graphics(graphics)

@@ -184,6 +184,10 @@ one image in magenta.
 
 `TestWindow` also speaks the clipboard and the primary selection. When the client binds the seat it binds `wl_data_device_manager` and `zwp_primary_selection_device_manager_v1` too and creates one device for each; a missing global makes that selection silently inert. `set_selection` and `set_primary_selection` create a source that offers one mime type and set it with serial 0 (Smithay checks the keyboard focus, not the serial). The devices keep the latest offer in a `SelectionSlot` and the offered types are read back with `offered_mime_types` and `offered_primary_mime_types`. `receive_selection` and `receive_primary_selection` never block, because the source client is usually dispatched by the same thread: the first call sends the `receive` request with a pipe, and each call polls the pipe and returns `None` until the source has written and closed it, then returns the bytes once.
 
+`TestClient::set_cursor_shape` and `hide_cursor` drive the pointer cursor of the window queue's seat (T-1020). The first creates a `wp_cursor_shape_device_v1` for the client's `wl_pointer`, sends `set_shape` with the latest pointer serial and destroys the device; the second sends `wl_pointer.set_cursor` with a null surface. Both end in a roundtrip, so the compositor has handled the request when the call returns, and both fail with `InputOutput` (a missing global) before a window was opened or when the compositor lacks `wp_cursor_shape_manager_v1`. The pointer must have entered a window first, because the compositor ignores cursor requests from clients without pointer focus. `CursorShape` lists only the shapes the tests use.
+
+`TestClient::set_cursor_surface` gives the pointer a cursor surface of its own (T-1020, review round 1): it creates a `wl_surface`, attaches an 8 by 8 opaque white `Argb8888` buffer, sends `wl_pointer.set_cursor` with the latest pointer serial, requests `wl_surface.frame` and commits, then ends in a roundtrip. `cursor_frame_callback_done` reports whether the compositor has fired that frame callback; the flag is shared with no window, so it stays `false` when no cursor surface was set. The same preconditions as `set_cursor_shape` apply.
+
 ## Nested session harness
 
 `NestedSession` starts `openlde --nested` for tests. `NestedSession::builder()` takes the binary path, the
@@ -212,6 +216,7 @@ colour.rs: impl Colour: fn opaque(red: u8, green: u8, blue: u8) -> Self
 colour.rs: struct Colour
 comparison_outcome.rs: enum ComparisonOutcome { Match, SizeMismatch{ actual:(u32, u32), approved:(u32, u32), }, Mismatch{ differing_region: Rectangle, differing_pixels: usize, } }
 constraint_adjustment.rs: enum ConstraintAdjustment { None, SlideX, SlideY, FlipX, FlipY, ResizeX, ResizeY }
+cursor_shape.rs: enum CursorShape { Default, Text }
 decoration_mode.rs: enum DecorationMode { ServerSide, ClientSide }
 decoration_preference.rs: enum DecorationPreference { ServerSide, ClientSide, NoPreference, NotNegotiated }
 gravity.rs: enum Gravity { None, Top, Bottom, Left, Right, TopLeft, BottomLeft, TopRight, BottomRight }
@@ -225,6 +230,7 @@ lib.rs: use anchor::Anchor
 lib.rs: use colour::Colour
 lib.rs: use comparison_outcome::ComparisonOutcome
 lib.rs: use constraint_adjustment::ConstraintAdjustment
+lib.rs: use cursor_shape::CursorShape
 lib.rs: use decoration_mode::DecorationMode
 lib.rs: use decoration_preference::DecorationPreference
 lib.rs: use gravity::Gravity
@@ -282,13 +288,17 @@ surface_session.rs: impl SurfaceSession: fn create_surface(&self) -> TestSurface
 surface_session.rs: impl SurfaceSession: fn roundtrip(&mut self) -> Result<(), TestClientError>
 surface_session.rs: struct SurfaceSession
 test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
+test_client.rs: impl TestClient: fn cursor_frame_callback_done(&self) -> bool
 test_client.rs: impl TestClient: fn dispatch_pending(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn global_interfaces(&self) -> Result<Vec<String>, TestClientError>
+test_client.rs: impl TestClient: fn hide_cursor(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn keyboard_leave_count(&self) -> usize
 test_client.rs: impl TestClient: fn keymap_text(&self) -> Option<String>
 test_client.rs: impl TestClient: fn open_window(&mut self, request: &WindowRequest) -> Result<TestWindow, TestClientError>
 test_client.rs: impl TestClient: fn outputs(&self) -> Result<Vec<OutputDescription>, TestClientError>
 test_client.rs: impl TestClient: fn registry_states(&self) -> Vec<Weak<dyn Any + Send + Sync>>
+test_client.rs: impl TestClient: fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError>
+test_client.rs: impl TestClient: fn set_cursor_surface(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn surface_session(&self) -> Result<SurfaceSession, TestClientError>
 test_client.rs: struct TestClient
 test_client_error.rs: enum TestClientError { InputOutput(InputOutputError), Connection(ConnectError), Registry(GlobalError), InvalidDimensions, Binding(BindError), Dispatch(DispatchError) }

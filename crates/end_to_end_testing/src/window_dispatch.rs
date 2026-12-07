@@ -6,6 +6,7 @@ use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::{Connection, Dispatch, QueueHandle};
+use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_manager_v1::WpCursorShapeManagerV1;
 use wayland_protocols::wp::presentation_time::client::wp_presentation::WpPresentation;
 use wayland_protocols::xdg::decoration::zv1::client::zxdg_decoration_manager_v1::ZxdgDecorationManagerV1;
 use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEvent, XdgSurface};
@@ -13,6 +14,7 @@ use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
 
 use crate::connection_wait::ClientConnection;
+use crate::frame_requests::FrameRequests;
 use crate::keyboard_events::KeyboardEvents;
 use crate::pointer_events::PointerEvents;
 use crate::popup_site::PopupSite;
@@ -30,6 +32,7 @@ pub(crate) struct WindowDispatch {
     shared_memory: Option<WlShm>,
     presentation: Option<WpPresentation>,
     decoration_manager: Option<ZxdgDecorationManagerV1>,
+    cursor_shape_manager: Option<WpCursorShapeManagerV1>,
     error: Option<TestClientError>,
     connection: Option<ClientConnection>,
     #[builder(default)]
@@ -38,6 +41,8 @@ pub(crate) struct WindowDispatch {
     pointer: PointerEvents,
     #[builder(default)]
     selections: Selections,
+    #[builder(default)]
+    cursor_frames: FrameRequests,
 }
 
 impl WindowDispatch {
@@ -51,6 +56,7 @@ impl WindowDispatch {
         self.shell = registry_watch.bind(handle, 1..=1).ok();
         self.presentation = registry_watch.bind(handle, 1..=1).ok();
         self.decoration_manager = registry_watch.bind(handle, 1..=1).ok();
+        self.cursor_shape_manager = registry_watch.bind(handle, 1..=1).ok();
         let seat: Option<WlSeat> = registry_watch.bind(handle, 5..=7).ok();
         self.selections = seat
             .as_ref()
@@ -80,6 +86,10 @@ impl WindowDispatch {
         &self.selections
     }
 
+    pub(crate) fn cursor_frames(&self) -> &FrameRequests {
+        &self.cursor_frames
+    }
+
     pub(crate) fn keyboard(&self) -> &KeyboardEvents {
         &self.keyboard
     }
@@ -106,6 +116,10 @@ impl WindowDispatch {
 
     pub(crate) fn decoration_manager(&self) -> Option<&ZxdgDecorationManagerV1> {
         self.decoration_manager.as_ref()
+    }
+
+    pub(crate) fn cursor_shape_manager(&self) -> Option<&WpCursorShapeManagerV1> {
+        self.cursor_shape_manager.as_ref()
     }
 
     pub(crate) fn shell(&self) -> Option<&XdgWmBase> {
