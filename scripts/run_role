@@ -248,6 +248,12 @@ def guard(role, start_commit):
     return completed.returncode, completed.stdout.strip()
 
 
+def tool_path():
+    cargo_bin = str(Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "bin")
+    entries = os.environ.get("PATH", "").split(os.pathsep)
+    return os.pathsep.join([cargo_bin] + [entry for entry in entries if entry != cargo_bin])
+
+
 def attempt(role, role_configuration, task, options):
     run_id = options.run_id or f"{now():%Y%m%d-%H%M%S}-{role}"
     SESSIONS_DIRECTORY.mkdir(parents=True, exist_ok=True)
@@ -255,7 +261,7 @@ def attempt(role, role_configuration, task, options):
     prompt = compose_prompt(role, role_configuration, task)
     task_ids = TASK_PATTERN.findall(task)
     for tool, model in candidates(role_configuration, task_ids[0] if task_ids else "", options.candidate):
-        environment = dict(os.environ, OPENLDE_ROLE=role, OPENLDE_TASK=task_ids[0] if task_ids else "none",
+        environment = dict(os.environ, PATH=tool_path(), OPENLDE_ROLE=role, OPENLDE_TASK=task_ids[0] if task_ids else "none",
                            OPENLDE_VENDOR=vendor_of(model), OPENLDE_MODEL=model, OPENLDE_RUN_ID=run_id)
         log_path = SESSIONS_DIRECTORY / f"{run_id}-{tool}.log"
         started = time.monotonic()
