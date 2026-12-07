@@ -2955,6 +2955,11 @@
           "vendor": "anthropic",
           "model": "claude-sonnet-5-5",
           "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
         }
       }
     },
