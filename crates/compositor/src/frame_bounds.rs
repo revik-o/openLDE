@@ -1,0 +1,27 @@
+use openlde_window_management::Rectangle;
+
+pub(crate) fn inside(window: Rectangle, area: Rectangle) -> Rectangle {
+    let place = |position: i32, length: i32, start: i32, available: i32| {
+        position
+            .min(start.saturating_add(available).saturating_sub(length))
+            .max(start)
+    };
+    Rectangle {
+        x: place(window.x, window.width, area.x, area.width),
+        y: place(window.y, window.height, area.y, area.height),
+        ..window
+    }
+}
+
+pub(crate) fn union(first: Rectangle, second: Rectangle) -> Rectangle {
+    let left = first.x.min(second.x);
+    let top = first.y.min(second.y);
+    let right = (first.x + first.width).max(second.x + second.width);
+    let bottom = (first.y + first.height).max(second.y + second.height);
+    Rectangle::builder()
+        .x(left)
+        .y(top)
+        .width(right - left)
+        .height(bottom - top)
+        .build()
+}

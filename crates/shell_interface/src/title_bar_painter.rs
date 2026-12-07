@@ -133,6 +133,13 @@ fn paint_button(canvas: &mut Pixmap, layout: &TitleBarLayout, part: TitleBarPart
             position(left) + scalar(width) / 2.0,
             position(top) + scalar(height) / 2.0,
         );
+        if layout.hovered() == Some(part) {
+            paint_hover(
+                canvas,
+                hover_colour(layout, part),
+                (centre, scalar(width) / 2.0),
+            );
+        }
         let size =
             scalar(layout.tokens().button_glyph_size()) - layout.tokens().button_glyph_stroke();
         if let Some(path) = glyph_path(part, centre, size) {
@@ -148,6 +155,26 @@ fn paint_button(canvas: &mut Pixmap, layout: &TitleBarLayout, part: TitleBarPart
                 None,
             );
         }
+    }
+}
+
+fn hover_colour(layout: &TitleBarLayout, part: TitleBarPart) -> Colour {
+    match part {
+        TitleBarPart::Close => layout.tokens().close_hover_background(),
+        _ => layout.tokens().button_hover_background(),
+    }
+}
+
+fn paint_hover(canvas: &mut Pixmap, colour: Colour, circle: ((f32, f32), f32)) {
+    let ((horizontal, vertical), radius) = circle;
+    if let Some(shape) = PathBuilder::from_circle(horizontal, vertical, radius) {
+        canvas.fill_path(
+            &shape,
+            &paint_for(colour),
+            FillRule::default(),
+            Transform::identity(),
+            None,
+        );
     }
 }
 

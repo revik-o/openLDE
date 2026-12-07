@@ -4,7 +4,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::Builder as ThreadBuilder;
 
 use bon::Builder;
-use openlde_shell_interface::{PanicBoundary, ShellImage, TitleBarLayout, TitleBarPainter};
+use openlde_shell_interface::{
+    PanicBoundary, ShellImage, TitleBarLayout, TitleBarPainter, TitleBarPart,
+};
 use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::WindowIdentifier;
 use smithay::reexports::calloop::channel::Sender as LoopSender;
@@ -17,6 +19,7 @@ pub(crate) struct TitleBarKey {
     title: String,
     width: u32,
     scheme: ColourScheme,
+    hovered: Option<TitleBarPart>,
 }
 
 impl TitleBarKey {
@@ -32,6 +35,7 @@ impl TitleBarKey {
         let layout = TitleBarLayout::builder()
             .window_width(self.width)
             .tokens(self.tokens())
+            .maybe_hovered(self.hovered)
             .build();
         TitleBarPainter::paint_with_title(&layout, &self.title)
     }

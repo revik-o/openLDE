@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::iter::{once, successors};
 
 use bon::Builder;
+use openlde_shell_interface::TitleBarPart;
 use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::{
     Placement, Rectangle, Size, WindowIdentifier, WindowList, WindowRecord,
@@ -11,15 +12,17 @@ use smithay::wayland::compositor::get_parent;
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::DecorationMode;
+use crate::frame_bounds::inside;
 use crate::popup_placement::{PlacedSurface, popup_parent, popup_placements};
 use crate::title_bar_worker::TitleBarKey;
 use crate::window_layer::WindowLayer;
 use crate::xdg_shell_handler::{decoration_mode, names};
 
 pub(crate) type Arrangement = (Option<WindowIdentifier>, Vec<WindowIdentifier>);
+pub(crate) type TitleBarTarget = (WindowIdentifier, TitleBarPart);
 
 const CASCADE_STEP: i32 = 32;
-const TITLE_BAR_SCHEME: ColourScheme = ColourScheme::Light;
+pub(crate) const TITLE_BAR_SCHEME: ColourScheme = ColourScheme::Light;
 
 #[derive(Builder)]
 struct ListedToplevel {
@@ -110,12 +113,36 @@ impl WindowRegistry {
                 Some((record.identifier, inside(geometry, area)))
             })
             .collect();
-        moved.into_iter().for_each(|(identifier, geometry)| {
-            self.windows.set_geometry(identifier, geometry);
-            if let Some(listed) = self.toplevels.get_mut(&identifier) {
-                listed.origin = Some((geometry.x, geometry.y));
-            }
-        });
+        moved
+            .into_iter()
+            .for_each(|(identifier, geometry)| self.set_frame(identifier, geometry));
+    }
+
+    pub(crate) fn move_frame(
+        &mut self,
+        (identifier, x, y): (WindowIdentifier, i32, i32),
+        area: Rectangle,
+    ) {
+        if let Some(frame) = self.windows.geometry(identifier) {
+            self.set_frame(identifier, inside(Rectangle { x, y, ..frame }, area));
+        }
+    }
+
+    fn set_frame(&mut self, identifier: WindowIdentifier, geometry: Rectangle) {
+        self.windows.set_geometry(identifier, geometry);
+        if let Some(listed) = self.toplevels.get_mut(&identifier) {
+            listed.origin = Some((geometry.x, geometry.y));
+        }
+    }
+
+    pub(crate) fn frame(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
+        self.windows.geometry(identifier)
+    }
+
+    pub(crate) fn toplevel(&self, identifier: WindowIdentifier) -> Option<&ToplevelSurface> {
+        self.toplevels
+            .get(&identifier)
+            .map(|listed| &listed.toplevel)
     }
 
     pub(crate) fn layers_top_to_bottom(&self) -> impl Iterator<Item = WindowLayer> {
@@ -147,16 +174,23 @@ impl WindowRegistry {
             .and_then(|record| self.windows.geometry(record.identifier))
     }
 
-    pub(crate) fn title_bar_keys(&self) -> BTreeMap<WindowIdentifier, TitleBarKey> {
+    pub(crate) fn title_bar_keys(
+        &self,
+        hovered: Option<TitleBarTarget>,
+    ) -> BTreeMap<WindowIdentifier, TitleBarKey> {
         self.windows
             .bottom_to_top()
             .filter_map(|record| {
                 let bar = self.title_bar(record.identifier)?;
-                let key = TitleBarKey::builder()
-                    .title(record.title.clone())
-                    .width(bar.width.cast_unsigned())
-                    .scheme(TITLE_BAR_SCHEME)
-                    .build();
+                let key =
+                    TitleBarKey::builder()
+                        .title(record.title.clone())
+                        .width(bar.width.cast_unsigned())
+                        .scheme(TITLE_BAR_SCHEME)
+                        .maybe_hovered(hovered.and_then(|(window, part)| {
+                            (window == record.identifier).then_some(part)
+                        }))
+                        .build();
                 Some((record.identifier, key))
             })
             .collect()
@@ -254,18 +288,5 @@ impl WindowRegistry {
                 let geometry = self.windows.geometry(*identifier);
                 listed.origin = geometry.map(|geometry| (geometry.x, geometry.y));
             });
-    }
-}
-
-fn inside(window: Rectangle, area: Rectangle) -> Rectangle {
-    let place = |position: i32, length: i32, start: i32, available: i32| {
-        position
-            .min(start.saturating_add(available).saturating_sub(length))
-            .max(start)
-    };
-    Rectangle {
-        x: place(window.x, window.width, area.x, area.width),
-        y: place(window.y, window.height, area.y, area.height),
-        ..window
     }
 }

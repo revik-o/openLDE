@@ -7,6 +7,7 @@ use smithay::utils::{Logical, Point, Transform};
 
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
+use crate::frame_bounds::union;
 
 const REFRESH_MILLIHERTZ: i32 = 60_000;
 const MAXIMUM_STRING_BYTES: usize = 4083;
@@ -99,6 +100,13 @@ impl OutputRegistry {
             .min_by(|first, second| {
                 distance(*first, location).total_cmp(&distance(*second, location))
             })
+    }
+
+    pub(crate) fn bounds(&self) -> Option<Rectangle> {
+        self.outputs
+            .values()
+            .filter_map(|identifier| self.layout.logical_geometry(*identifier))
+            .reduce(union)
     }
 
     fn output_of(&self, identifier: OutputIdentifier) -> Option<&Output> {

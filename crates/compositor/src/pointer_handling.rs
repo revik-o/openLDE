@@ -1,21 +1,23 @@
 use std::mem::take;
 
-use openlde_window_management::{OutputLayout, WindowIdentifier};
+use openlde_window_management::OutputLayout;
 use smithay::backend::input::{ButtonState, InputTime};
 use smithay::desktop::WindowSurfaceType;
 use smithay::desktop::utils::under_from_surface_tree;
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent, PointerHandle};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Point, Rectangle as SmithayRectangle, SERIAL_COUNTER};
+use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 
 use crate::compositor_state::HeadlessState;
+use crate::title_bar_actions::part_at;
 use crate::window_layer::WindowLayer;
+use crate::window_registry::TitleBarTarget;
 
 pub(crate) type Focus = (WlSurface, Point<f64, Logical>);
 
 enum Hit {
     Surface(Focus),
-    TitleBar(WindowIdentifier),
+    TitleBar(TitleBarTarget),
 }
 
 impl Hit {
@@ -26,10 +28,10 @@ impl Hit {
         }
     }
 
-    fn title_bar(self) -> Option<WindowIdentifier> {
+    fn title_bar(self) -> Option<TitleBarTarget> {
         match self {
             Self::Surface(_) => None,
-            Self::TitleBar(identifier) => Some(identifier),
+            Self::TitleBar(target) => Some(target),
         }
     }
 }
@@ -47,6 +49,7 @@ impl HeadlessState {
             time,
         };
         self.with_pointer(|state, pointer| pointer.motion(state, focus, &event));
+        self.follow_title_bar_hover();
     }
 
     pub(crate) fn centre_pointer(&mut self) {
@@ -74,18 +77,23 @@ impl HeadlessState {
             ButtonState::Pressed => self.pressed_buttons.insert(button),
             ButtonState::Released => self.pressed_buttons.remove(&button),
         };
+        let serial = SERIAL_COUNTER.next_serial();
         if state == ButtonState::Pressed && self.focus_is_outside_popup_grab() {
             self.leave_pointer_focus();
         } else if state == ButtonState::Pressed && !self.pointer_is_grabbed() {
             self.focus_window_under_pointer();
+            self.press_title_bar((button, serial));
         }
         let event = ButtonEvent {
-            serial: SERIAL_COUNTER.next_serial(),
+            serial,
             time,
             button,
             state,
         };
         self.with_pointer(|compositor, pointer| pointer.button(compositor, &event));
+        if state == ButtonState::Released {
+            self.release_title_bar();
+        }
         if self.pressed_buttons.is_empty() {
             self.refresh_pointer_focus();
         }
@@ -101,7 +109,8 @@ impl HeadlessState {
         let on_title_bar = self
             .pointer_location
             .and_then(|location| self.hit_at(location))
-            .and_then(Hit::title_bar);
+            .and_then(Hit::title_bar)
+            .map(|(identifier, _)| identifier);
         let clicked = self
             .pointer_focus
             .as_ref()
@@ -150,6 +159,12 @@ impl HeadlessState {
         }
     }
 
+    pub(crate) fn title_bar_under_pointer(&self) -> Option<TitleBarTarget> {
+        self.pointer_location
+            .and_then(|location| self.hit_at(location))
+            .and_then(Hit::title_bar)
+    }
+
     fn surface_under(&self, location: Point<f64, Logical>) -> Option<Focus> {
         self.hit_at(location).and_then(Hit::surface)
     }
@@ -165,13 +180,9 @@ impl HeadlessState {
                     under_from_surface_tree(&surface, location, origin, WindowSurfaceType::ALL)
                         .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64())))
                 }
-                WindowLayer::TitleBar(identifier, bar) => SmithayRectangle::<i32, Logical>::new(
-                    (bar.x, bar.y).into(),
-                    (bar.width, bar.height).into(),
-                )
-                .to_f64()
-                .contains(location)
-                .then_some(Hit::TitleBar(identifier)),
+                WindowLayer::TitleBar(identifier, bar) => {
+                    part_at(bar, location).map(|part| Hit::TitleBar((identifier, part)))
+                }
             })
     }
 

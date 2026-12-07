@@ -34,7 +34,7 @@ use crate::pointer_handling::Focus;
 use crate::scene::Scene;
 use crate::title_bar_worker::PaintedTitleBar;
 use crate::title_bars::TitleBars;
-use crate::window_registry::WindowRegistry;
+use crate::window_registry::{TitleBarTarget, WindowRegistry};
 use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot, ToplevelSnapshot};
 
 const SEAT_NAME: &str = "seat0";
@@ -81,6 +81,8 @@ pub(crate) struct HeadlessState {
     pub(crate) due_initial_configures: Vec<WlSurface>,
     #[builder(default)]
     pub(crate) pressed_buttons: BTreeSet<u32>,
+    pub(crate) title_bar_hover: Option<TitleBarTarget>,
+    pub(crate) title_bar_press: Option<TitleBarTarget>,
     #[builder(default)]
     pub(crate) outputs: OutputRegistry,
     pub(crate) windows: WindowRegistry,
@@ -196,7 +198,8 @@ impl HeadlessState {
         painted
             .into_iter()
             .for_each(|painted| self.title_bars.receive(painted));
-        self.title_bars.request(self.windows.title_bar_keys());
+        self.title_bars
+            .request(self.windows.title_bar_keys(self.title_bar_hover));
         self.answer_waiting_renders();
     }
 

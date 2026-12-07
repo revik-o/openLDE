@@ -58,6 +58,10 @@ impl XdgShellHandler for HeadlessState {
         answer_after_initial_configure(&surface);
     }
 
+    fn move_request(&mut self, surface: ToplevelSurface, _seat: WlSeat, serial: Serial) {
+        self.move_on_request(&surface, serial);
+    }
+
     fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {
         self.constrain_popup(&surface, positioner);
         let _ = self.popups.track_popup(PopupKind::Xdg(surface));

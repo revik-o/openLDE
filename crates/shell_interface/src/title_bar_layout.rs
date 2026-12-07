@@ -7,11 +7,16 @@ use crate::TitleBarPart;
 pub struct TitleBarLayout {
     window_width: u32,
     tokens: TitleBarTokens,
+    hovered: Option<TitleBarPart>,
 }
 
 impl TitleBarLayout {
     pub(crate) fn tokens(&self) -> TitleBarTokens {
         self.tokens
+    }
+
+    pub(crate) fn hovered(&self) -> Option<TitleBarPart> {
+        self.hovered
     }
 
     pub(crate) fn window_width(&self) -> u32 {
