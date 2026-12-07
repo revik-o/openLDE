@@ -14,6 +14,8 @@ pub(crate) struct PointerEvents {
     scrolled: Option<(f64, f64)>,
     #[builder(default)]
     serials: LatestSerial,
+    #[builder(default)]
+    press_serials: LatestSerial,
 }
 
 impl PointerEvents {
@@ -23,6 +25,10 @@ impl PointerEvents {
 
     pub(crate) fn serials(&self) -> &LatestSerial {
         &self.serials
+    }
+
+    pub(crate) fn press_serials(&self) -> &LatestSerial {
+        &self.press_serials
     }
 
     pub(crate) fn logs(&self) -> &SurfaceLogs<PointerEvent> {
@@ -70,13 +76,20 @@ impl PointerEvents {
                 state,
                 ..
             } => {
-                self.serials.record(serial);
+                self.record_serial(serial, state);
                 let pressed = state == WEnum::Value(ButtonState::Pressed);
                 self.logs.record(PointerEvent::Button { button, pressed });
             }
             Event::Axis { axis, value, .. } => self.accumulate(axis, value),
             Event::Frame => self.finish_scroll(),
             _ => {}
+        }
+    }
+
+    fn record_serial(&self, serial: u32, state: WEnum<ButtonState>) {
+        self.serials.record(serial);
+        if state == WEnum::Value(ButtonState::Pressed) {
+            self.press_serials.record(serial);
         }
     }
 

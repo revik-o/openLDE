@@ -192,6 +192,8 @@ one image in magenta.
 
 `TestClient::set_cursor_surface` gives the pointer a cursor surface of its own (T-1020, review round 1): it creates a `wl_surface`, attaches an 8 by 8 opaque white `Argb8888` buffer, sends `wl_pointer.set_cursor` with the latest pointer serial, requests `wl_surface.frame` and commits, then ends in a roundtrip. `cursor_frame_callback_done` reports whether the compositor has fired that frame callback; the flag is shared with no window, so it stays `false` when no cursor surface was set. The same preconditions as `set_cursor_shape` apply.
 
+`TestClient::request_move` sends `xdg_toplevel.move` for a window with the client's seat and a serial the caller chooses, then ends in a roundtrip, so the compositor has handled the request when the call returns (T-1092). `latest_press_serial` returns the serial of the latest `wl_pointer.button` press the client received on any of its windows; it is kept apart from the shared latest serial because a press that raises a window is followed by a `wl_keyboard.enter` with a newer serial. Tests pass a current, a released or another window's press serial to check which move requests the compositor honours. `request_move` fails with `InputOutput` (a missing global) before a window was opened.
+
 ## Nested session harness
 
 `NestedSession` starts `openlde --nested` for tests. `NestedSession::builder()` takes the binary path, the
@@ -299,9 +301,11 @@ test_client.rs: impl TestClient: fn global_interfaces(&self) -> Result<Vec<Strin
 test_client.rs: impl TestClient: fn hide_cursor(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn keyboard_leave_count(&self) -> usize
 test_client.rs: impl TestClient: fn keymap_text(&self) -> Option<String>
+test_client.rs: impl TestClient: fn latest_press_serial(&self) -> u32
 test_client.rs: impl TestClient: fn open_window(&mut self, request: &WindowRequest) -> Result<TestWindow, TestClientError>
 test_client.rs: impl TestClient: fn outputs(&self) -> Result<Vec<OutputDescription>, TestClientError>
 test_client.rs: impl TestClient: fn registry_states(&self) -> Vec<Weak<dyn Any + Send + Sync>>
+test_client.rs: impl TestClient: fn request_move(&mut self, window: &TestWindow, serial: u32,) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_surface(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn surface_session(&self) -> Result<SurfaceSession, TestClientError>

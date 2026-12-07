@@ -97,6 +97,18 @@ impl TestClient {
         Ok(())
     }
 
+    pub fn request_move(
+        &mut self,
+        window: &TestWindow,
+        serial: u32,
+    ) -> Result<(), TestClientError> {
+        self.pointer_queue()?.request_move(window, serial)
+    }
+
+    pub fn latest_press_serial(&self) -> u32 {
+        self.read_queue(WindowQueue::latest_press_serial)
+    }
+
     pub fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError> {
         self.pointer_queue()?.set_cursor_shape(shape)
     }
@@ -119,9 +131,11 @@ impl TestClient {
     }
 
     pub fn keyboard_leave_count(&self) -> usize {
-        self.window_queue
-            .as_ref()
-            .map_or(0, WindowQueue::keyboard_leave_count)
+        self.read_queue(WindowQueue::keyboard_leave_count)
+    }
+
+    fn read_queue<Value: Default>(&self, read: impl FnOnce(&WindowQueue) -> Value) -> Value {
+        self.window_queue.as_ref().map(read).unwrap_or_default()
     }
 
     fn pointer_queue(&mut self) -> Result<&mut WindowQueue, TestClientError> {

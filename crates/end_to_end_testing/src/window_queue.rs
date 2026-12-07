@@ -7,7 +7,7 @@ use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
 use crate::test_window::TestWindow;
-use crate::window_dispatch::WindowDispatch;
+use crate::window_dispatch::{WindowDispatch, missing_global};
 use crate::window_objects::WindowObjects;
 use crate::window_request::WindowRequest;
 
@@ -118,6 +118,25 @@ impl WindowQueue {
         let handle = self.objects.handle();
         self.objects.state().request_cursor_surface(&handle)?;
         self.objects.roundtrip()
+    }
+
+    pub(crate) fn request_move(
+        &mut self,
+        window: &TestWindow,
+        serial: u32,
+    ) -> Result<(), TestClientError> {
+        let seat = self
+            .objects
+            .state()
+            .keyboard()
+            .seat()
+            .ok_or_else(|| missing_global("wl_seat"))?;
+        window.objects().toplevel()._move(seat, serial);
+        self.objects.roundtrip()
+    }
+
+    pub(crate) fn latest_press_serial(&self) -> u32 {
+        self.objects.state().pointer().press_serials().get()
     }
 
     pub(crate) fn cursor_frame_callback_done(&self) -> bool {

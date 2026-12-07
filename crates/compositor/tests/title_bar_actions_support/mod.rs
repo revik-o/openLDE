@@ -15,8 +15,17 @@ use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::Rectangle;
 use tempfile::{Builder as TemporaryDirectoryBuilder, TempDir};
 
+mod hover_colours;
+
+pub use hover_colours::{
+    bounded_pixels, close_hover_count, colours_at, is_lit, lower_right_inside, settled_close_hover,
+};
+
 pub const KEY_CODE: u32 = 30;
 pub const TYPED: [(u32, bool); 2] = [(KEY_CODE, true), (KEY_CODE, false)];
+pub const DRAG_RIGHT: i32 = 120;
+pub const DRAG_DOWN: i32 = 80;
+pub const RIGHT_BUTTON: u32 = 0x111;
 const LEFT_BUTTON: u32 = 0x110;
 const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
@@ -127,11 +136,28 @@ pub fn point_beside(frame: Rectangle) -> (i32, i32) {
     )
 }
 
+pub fn shifted(frame: Rectangle) -> Rectangle {
+    Rectangle::builder()
+        .x(frame.x + DRAG_RIGHT)
+        .y(frame.y + DRAG_DOWN)
+        .width(frame.width)
+        .height(frame.height)
+        .build()
+}
+
+pub fn press_count(window: &TestWindow) -> usize {
+    buttons_where(window, |pressed| pressed)
+}
+
 pub fn button_event_count(window: &TestWindow) -> usize {
+    buttons_where(window, |_| true)
+}
+
+fn buttons_where(window: &TestWindow, accept: impl Fn(bool) -> bool) -> usize {
     window
         .pointer_events()
         .iter()
-        .filter(|event| matches!(event, PointerEvent::Button { .. }))
+        .filter(|event| matches!(event, PointerEvent::Button { pressed, .. } if accept(*pressed)))
         .count()
 }
 
@@ -160,6 +186,33 @@ impl TitleBarDesktop {
     pub fn release_at(&self, point: (i32, i32)) -> Result<(), CompositorError> {
         self.move_pointer(point)?;
         self.running.release_pointer_button(LEFT_BUTTON)
+    }
+
+    pub fn hold_at(&mut self, window: &TestWindow, point: (i32, i32)) -> Option<u32> {
+        let earlier = press_count(window);
+        self.press_at(point).ok()?;
+        dispatch_until(&mut self.client, || press_count(window) > earlier)
+            .then(|| self.client.latest_press_serial())
+    }
+
+    pub fn stale_press_serial(&mut self, window: &TestWindow, point: (i32, i32)) -> Option<u32> {
+        let stale = self.hold_at(window, point)?;
+        self.release_at(point).ok()?;
+        self.hold_at(window, point).map(|_| stale)
+    }
+
+    pub fn drag_held_from(&self, (x, y): (i32, i32)) -> Result<(), CompositorError> {
+        self.move_pointer((x + DRAG_RIGHT / 2, y + DRAG_DOWN / 2))?;
+        self.release_at((x + DRAG_RIGHT, y + DRAG_DOWN))
+    }
+
+    pub fn request_move_and_drag(
+        &mut self,
+        (window, serial): (&TestWindow, u32),
+        held: (i32, i32),
+    ) -> Option<()> {
+        self.client.request_move(window, serial).ok()?;
+        self.drag_held_from(held).ok()
     }
 
     pub fn click_at(&self, point: (i32, i32)) -> Result<(), CompositorError> {

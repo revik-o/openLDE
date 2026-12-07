@@ -92,7 +92,7 @@ impl HeadlessState {
         };
         self.with_pointer(|compositor, pointer| pointer.button(compositor, &event));
         if state == ButtonState::Released {
-            self.release_title_bar();
+            self.release_title_bar(button);
         }
         if self.pressed_buttons.is_empty() {
             self.refresh_pointer_focus();
@@ -157,6 +157,7 @@ impl HeadlessState {
         if self.pressed_buttons.is_empty() && self.surface_under(location) != self.pointer_focus {
             self.move_pointer(location, InputTime::now());
         }
+        self.follow_title_bar_hover();
     }
 
     pub(crate) fn title_bar_under_pointer(&self) -> Option<TitleBarTarget> {

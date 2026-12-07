@@ -35,4 +35,8 @@ impl WindowObjects {
     pub(crate) fn surface(&self) -> &WlSurface {
         &self.surface
     }
+
+    pub(crate) fn toplevel(&self) -> &XdgToplevel {
+        &self.toplevel
+    }
 }

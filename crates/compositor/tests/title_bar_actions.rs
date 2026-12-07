@@ -1,18 +1,18 @@
 mod title_bar_actions_support;
 
 use openlde_compositor::{CompositorError, RunningCompositor};
-use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::Rectangle;
 
 use title_bar_actions_support::{
-    TYPED, TitleBarDesktop, button_event_count, close_button_bounds, close_button_centre,
-    content_point, dispatch_until, drag_area_point, frame_of, point_beside, poll_until,
-    start_desktop, titles_bottom_to_top,
+    DRAG_DOWN, DRAG_RIGHT, RIGHT_BUTTON, TYPED, TitleBarDesktop, bounded_pixels,
+    button_event_count, close_button_bounds, close_button_centre, close_hover_count, colours_at,
+    content_point, dispatch_until, drag_area_point, frame_of, is_lit, lower_right_inside,
+    point_beside, poll_until, settled_close_hover, shifted, start_desktop, titles_bottom_to_top,
 };
 
-const DRAG_RIGHT: i32 = 120;
-const DRAG_DOWN: i32 = 80;
-const SCHEMES: [ColourScheme; 2] = [ColourScheme::Light, ColourScheme::Dark];
+const RESTING_WIDTH: u32 = 200;
+const RESTING_HEIGHT: u32 = 120;
+const GROWTH: u32 = 120;
 
 fn is_listed(running: &RunningCompositor, title: &str) -> bool {
     titles_bottom_to_top(running)
@@ -24,50 +24,9 @@ fn covers(frame: Rectangle, (x, y): (i32, i32)) -> bool {
     (frame.x..frame.x + frame.width).contains(&x) && (frame.y..frame.y + frame.height).contains(&y)
 }
 
-fn bounded_pixels((left, top, width, height): (i32, i32, u32, u32)) -> Vec<(u32, u32)> {
-    (0..height.cast_signed())
-        .flat_map(|row| (0..width.cast_signed()).map(move |column| (left + column, top + row)))
-        .filter_map(|(x, y)| u32::try_from(x).ok().zip(u32::try_from(y).ok()))
-        .collect()
-}
-
-fn colours_at(running: &RunningCompositor, pixels: &[(u32, u32)]) -> Option<Vec<[u8; 4]>> {
-    let frame = running.render_frame().ok()?;
-    pixels.iter().map(|&(x, y)| frame.pixel_at(x, y)).collect()
-}
-
-fn close_hover_count(colours: &[[u8; 4]]) -> usize {
-    let hover_colours = SCHEMES
-        .into_iter()
-        .map(|scheme| TitleBarTokens::for_scheme(scheme).close_hover_background())
-        .map(|colour| [colour.red(), colour.green(), colour.blue(), colour.alpha()])
-        .collect::<Vec<_>>();
-    colours
-        .iter()
-        .filter(|colour| hover_colours.contains(colour))
-        .count()
-}
-
-fn drag_from(desktop: &TitleBarDesktop, (x, y): (i32, i32)) -> Result<(), CompositorError> {
-    desktop.press_at((x, y))?;
-    desktop.move_pointer((x + DRAG_RIGHT / 2, y + DRAG_DOWN / 2))?;
-    desktop.release_at((x + DRAG_RIGHT, y + DRAG_DOWN))
-}
-
-fn shifted(frame: Rectangle) -> Rectangle {
-    Rectangle::builder()
-        .x(frame.x + DRAG_RIGHT)
-        .y(frame.y + DRAG_DOWN)
-        .width(frame.width)
-        .height(frame.height)
-        .build()
-}
-
-fn lower_right_inside((left, top, width, height): (i32, i32, u32, u32)) -> (i32, i32) {
-    (
-        left + width.cast_signed() - 2,
-        top + height.cast_signed() - 2,
-    )
+fn drag_from(desktop: &TitleBarDesktop, point: (i32, i32)) -> Result<(), CompositorError> {
+    desktop.press_at(point)?;
+    desktop.drag_held_from(point)
 }
 
 #[test]
@@ -183,5 +142,117 @@ fn hovered_button_is_repainted() {
         close_hover_count(&before),
         pixels.len(),
         after.as_ref() == Some(&before)
+    );
+}
+
+#[test]
+fn hover_follows_a_window_that_moves_under_a_resting_pointer() {
+    let mut desktop = start_desktop("title-bar-resting").expect("start the compositor and connect");
+    let window = desktop.open_window("Resting").expect("open the window");
+    let resting = frame_of(&desktop.running, "Resting").expect("read the window frame");
+    let pointer = close_button_centre(resting).expect("locate the close button");
+
+    desktop
+        .move_pointer(pointer)
+        .expect("rest the pointer on the close button");
+    let at_rest = settled_close_hover(&desktop.running, resting, true);
+    desktop
+        .client
+        .commit_window_size(&window, (RESTING_WIDTH + GROWTH, RESTING_HEIGHT))
+        .expect("grow the window so its close button moves away from the pointer");
+    let grown = frame_of(&desktop.running, "Resting").expect("read the grown frame");
+    let moved_away = settled_close_hover(&desktop.running, grown, false);
+    desktop
+        .client
+        .commit_window_size(&window, (RESTING_WIDTH, RESTING_HEIGHT))
+        .expect("shrink the window so its close button returns under the pointer");
+    let returned = settled_close_hover(&desktop.running, resting, true);
+
+    let lit = |settled: Option<(usize, usize)>| settled.map(|(count, total)| is_lit(count, total));
+    assert_eq!(
+        (
+            lit(at_rest),
+            moved_away.map(|(count, _)| count),
+            lit(returned)
+        ),
+        (Some(true), Some(0), Some(true)),
+        "with the pointer resting at {pointer:?}, the close button of the window framed at {resting:?} must be lit ({at_rest:?} as hover and total pixels), must lose the close hover colour once the window grows to {grown:?} and moves its close button away from the pointer ({moved_away:?}), and must be lit again once it shrinks back ({returned:?}), all without pointer motion"
+    );
+}
+
+#[test]
+fn only_the_pressing_button_releases_the_close_button() {
+    let mut desktop = start_desktop("title-bar-buttons").expect("start the compositor and connect");
+    let window = desktop.open_window("Pressed").expect("open the window");
+    let frame = frame_of(&desktop.running, "Pressed").expect("read the window frame");
+    let close = close_button_centre(frame).expect("locate the close button");
+
+    desktop
+        .press_at(close)
+        .expect("press the left button on the close button");
+    desktop
+        .running
+        .press_pointer_button(RIGHT_BUTTON)
+        .expect("press the right button");
+    desktop
+        .running
+        .release_pointer_button(RIGHT_BUTTON)
+        .expect("release the right button");
+    let closed_by_second_button = dispatch_until(&mut desktop.client, || window.close_requested());
+    desktop
+        .release_at(close)
+        .expect("release the left button on the close button");
+    let closed_by_pressing_button =
+        dispatch_until(&mut desktop.client, || window.close_requested());
+
+    assert_eq!(
+        (closed_by_second_button, closed_by_pressing_button),
+        (false, true),
+        "with the left button held on the close button at {close:?}, a right click there must not send xdg_toplevel.close (sent: {closed_by_second_button}), and releasing the left button there must send it (sent: {closed_by_pressing_button})"
+    );
+}
+
+#[test]
+fn move_request_needs_a_current_press_serial() {
+    let mut desktop =
+        start_desktop("title-bar-move-request").expect("start the compositor and connect");
+    let moving = desktop
+        .open_window("Moving")
+        .expect("open the moving window");
+    let other = desktop.open_window("Other").expect("open the other window");
+    let before = frame_of(&desktop.running, "Moving").expect("read the moving frame");
+    let other_point =
+        content_point(frame_of(&desktop.running, "Other").expect("read the other frame"));
+    let moving_point = content_point(before);
+
+    let foreign = desktop
+        .hold_at(&other, other_point)
+        .expect("press on the other window");
+    desktop
+        .request_move_and_drag((&moving, foreign), other_point)
+        .expect("request a move with the other window's serial and drag");
+    let after_foreign = frame_of(&desktop.running, "Moving");
+    let stale = desktop
+        .stale_press_serial(&moving, moving_point)
+        .expect("press, release and press again on the moving window");
+    desktop
+        .request_move_and_drag((&moving, stale), moving_point)
+        .expect("request a move with the stale serial and drag");
+    let after_stale = frame_of(&desktop.running, "Moving");
+    let current = desktop
+        .hold_at(&moving, moving_point)
+        .expect("press and hold on the moving window");
+    desktop
+        .request_move_and_drag((&moving, current), moving_point)
+        .expect("request a move with the current serial and drag");
+    let after_current = poll_until(
+        || frame_of(&desktop.running, "Moving"),
+        |frame| *frame == shifted(before),
+    );
+
+    assert_eq!(
+        (after_foreign, after_stale, after_current),
+        (Some(before), Some(before), Some(shifted(before))),
+        "xdg_toplevel.move on the window framed at {before:?} followed by a drag of ({DRAG_RIGHT}, {DRAG_DOWN}) must leave it in place with another window's press serial {foreign} or a released press serial {stale}, and move it by the drag with the serial {current} of the press still held on it"
     );
 }

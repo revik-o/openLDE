@@ -38,7 +38,10 @@ impl HeadlessState {
         self.start_move((window, start_data), serial);
     }
 
-    pub(crate) fn release_title_bar(&mut self) {
+    pub(crate) fn release_title_bar(&mut self, button: u32) {
+        if button != LEFT_BUTTON {
+            return;
+        }
         let pressed = self
             .title_bar_press
             .take()
