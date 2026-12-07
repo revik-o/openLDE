@@ -30,8 +30,13 @@ colour.rs: impl Colour: const fn green(&self) -> u8
 colour.rs: impl Colour: const fn red(&self) -> u8
 colour.rs: struct Colour
 colour_scheme.rs: enum ColourScheme { Light, Dark }
+colour_token.rs: enum ColourToken { SurfaceDock, SurfacePopover, SurfaceRaised, SurfaceHover, SurfaceSelected, SurfaceInput, SurfaceWindow, TextPrimary, TextSecondary, TextTertiary, TextOnAccent, TextAccent, IconDefault, IconStrong, IconOnAccent, IconAccent, BorderDivider, BorderPopover, AccentPrimary, AccentPrimaryHover, ControlTrack, ControlKnob, StatusSuccess, StatusDanger, StatusWarning, DockIconLine, DockIndicator, DockTile, SurfaceTitlebar, SurfaceScrim }
+colour_token.rs: impl ColourToken: const ALL: [ColourToken ; 30]
+colour_token.rs: impl ColourToken: const fn colour(&self, scheme: ColourScheme) -> Colour
+colour_token.rs: impl ColourToken: const fn design_name(&self) -> &'static str
 lib.rs: use colour::Colour
 lib.rs: use colour_scheme::ColourScheme
+lib.rs: use colour_token::ColourToken
 lib.rs: use title_bar_tokens::TitleBarTokens
 title_bar_tokens.rs: impl TitleBarTokens: const fn background(&self) -> Colour
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_diameter(&self) -> u32
