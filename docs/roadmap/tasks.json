@@ -997,7 +997,8 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/cursor.rs::default_cursor_is_drawn_on_the_output",
-        "crates/compositor/tests/cursor.rs::cursor_shape_request_changes_the_cursor"
+        "crates/compositor/tests/cursor.rs::cursor_shape_request_changes_the_cursor",
+        "crates/compositor/tests/cursor.rs::client_cursor_surface_gets_frame_callbacks"
       ],
       "files": [
         "crates/compositor/src/",
