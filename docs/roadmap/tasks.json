@@ -1338,14 +1338,20 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/title_bar_actions.rs::close_button_sends_close_event",
-        "crates/compositor/tests/title_bar_actions.rs::dragging_title_bar_moves_window"
+        "crates/compositor/tests/title_bar_actions.rs::dragging_title_bar_moves_window",
+        "crates/compositor/tests/title_bar_actions.rs::hovered_button_is_repainted"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/end_to_end_testing.md",
+        "crates/shell_interface/src/",
+        "docs/architecture/crates/shell_interface.md"
       ],
-      "manual_check": null,
+      "manual_check": "In scripts/run_nested, foot's close button closes it and dragging its title moves it.",
       "status": "todo",
       "routing": {}
     },
