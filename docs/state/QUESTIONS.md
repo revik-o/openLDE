@@ -775,3 +775,22 @@ Answer: (lead, nothing needed from the human) A: the scenario runner adopts thes
 ## 2026-12-07: pointer at the output centre in nested mode (T-1020)
 
 Review round 1 follow-up 2 asks for the pointer at the output centre at startup. In nested mode the arrow then covers 155 pixels of the 400x300 window and `crates/compositor/tests/nested_resize.rs` (`window_stays_visible_after_the_host_window_shrinks`) fails on its exact pixel count. Options: (a) keep the centre only for DRM, as done now; (b) let the test exclude the cursor, which needs a lead or test author change. Recommendation: (a) now, since the nested host reports the pointer on the first motion anyway.
+
+## Q-0032 (2026-12-07) Text styles: the UI kit export has no text, only outlines
+
+For the human. T-2003 (text styles: families, sizes and weights) was to read them from
+`app-refs/svg/UI Kit/Components.svg`, but that export turns every text into paths: it holds
+no `<text>` element, font size or weight. `app-refs/json` has no text styles either.
+
+- A (recommended): export the Figma text styles once more, either as a variables or styles
+  JSON, or as an SVG with "Outline text" switched off, and put it in `app-refs/`. The test then
+  compares tokens with the export, as for colours and metrics.
+- B: the lead measures sizes from the outlined glyphs in the SVG (cap height of the Inter
+  outlines) and records them in a research note; the test pins those values. Weights are
+  guessed from stroke width, so medium and semibold could be confused.
+- C: keep the sizes already used for title bars (13 px, weight 500) and define the rest as
+  the implementation needs them, with no test against the design.
+
+Recommendation: A; until then T-2003 waits and the other theme work goes on.
+
+Answer:
