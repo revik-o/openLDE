@@ -1,0 +1,11 @@
+approve
+
+follow-up:
+1. docs/architecture/crates/compositor.md:22 breaks the definition of done ("the crate page is current"): the window list paragraph still says "later size changes do not update the geometry", which this round made false and which the Title bars section of the same page contradicts. Nothing a client or user does reaches it, so it does not block; the lead should replace the clause with "a later commit of another size keeps the frame origin and resizes the frame (see Title bars)" before the squash commit.
+2. crates/compositor/src/window_registry.rs:89 (`follow_size`): the resized frame is not passed through `keep_inside`, so a window that grows past the usable area's right or bottom edge stays partly off screen, while placement and output changes keep frames inside. The brief does not ask for it; the lead may file it with the interactive resize work.
+
+Round 1 item 1 is fixed. `follow_mapping` (crates/compositor/src/xdg_shell_handler.rs:108) now handles a commit of a listed toplevel through `WindowRegistry::follow_size`. That call keeps the frame origin, sets the frame to the committed size plus the bar height, and returns whether anything changed. Only then does it run `refresh_title_bars`, so the bar is repainted only when the width changes, and `refresh_pointer_focus`. Waiting windows that have no geometry are skipped and still get placed from their committed size.
+
+Acceptance test 4 (`title_bar_follows_a_window_that_resizes_itself`) uses the test client's new `commit_window_size`, which commits a real new shm buffer and waits until the compositor has processed it. The test then checks three things: the frame's origin and new size, `surface/titlebar` pixels above the added width, and painted close button pixels at the new right edge from `TitleBarLayout` at 320 px. A bar left at the old width fails all three. Round 1 follow-up 4 is fixed: `Hit` is now an enum with `Surface` and `TitleBar` variants. The helpers moved to `decorations_support` without changing what tests 1 to 3 assert. The crate pages document `commit_window_size` and the resize behaviour, and their `public-interface` blocks are current.
+
+Checks: `scripts/check` green on 57bf7c4 (tests 62 s). All four acceptance tests are enabled and pass.

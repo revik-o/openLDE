@@ -1,16 +1,38 @@
 use std::mem::take;
 
-use openlde_window_management::OutputLayout;
+use openlde_window_management::{OutputLayout, WindowIdentifier};
 use smithay::backend::input::{ButtonState, InputTime};
 use smithay::desktop::WindowSurfaceType;
 use smithay::desktop::utils::under_from_surface_tree;
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent, PointerHandle};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Point, SERIAL_COUNTER};
+use smithay::utils::{Logical, Point, Rectangle as SmithayRectangle, SERIAL_COUNTER};
 
 use crate::compositor_state::HeadlessState;
+use crate::window_layer::WindowLayer;
 
 pub(crate) type Focus = (WlSurface, Point<f64, Logical>);
+
+enum Hit {
+    Surface(Focus),
+    TitleBar(WindowIdentifier),
+}
+
+impl Hit {
+    fn surface(self) -> Option<Focus> {
+        match self {
+            Self::Surface(focus) => Some(focus),
+            Self::TitleBar(_) => None,
+        }
+    }
+
+    fn title_bar(self) -> Option<WindowIdentifier> {
+        match self {
+            Self::Surface(_) => None,
+            Self::TitleBar(identifier) => Some(identifier),
+        }
+    }
+}
 
 impl HeadlessState {
     pub(crate) fn move_pointer(&mut self, location: Point<f64, Logical>, time: InputTime) {
@@ -76,10 +98,15 @@ impl HeadlessState {
     }
 
     fn focus_window_under_pointer(&mut self) {
+        let on_title_bar = self
+            .pointer_location
+            .and_then(|location| self.hit_at(location))
+            .and_then(Hit::title_bar);
         let clicked = self
             .pointer_focus
             .as_ref()
-            .and_then(|(surface, _)| self.windows.identifier_of_tree(surface));
+            .and_then(|(surface, _)| self.windows.identifier_of_tree(surface))
+            .or(on_title_bar);
         if clicked.is_some_and(|identifier| self.windows.focus(identifier)) {
             self.synchronize_keyboard_focus();
         }
@@ -124,15 +151,28 @@ impl HeadlessState {
     }
 
     fn surface_under(&self, location: Point<f64, Logical>) -> Option<Focus> {
+        self.hit_at(location).and_then(Hit::surface)
+    }
+
+    fn hit_at(&self, location: Point<f64, Logical>) -> Option<Hit> {
         if !self.outputs.covers(location.x, location.y) {
             return None;
         }
         self.windows
-            .placed_top_to_bottom()
-            .find_map(|(surface, origin)| {
-                under_from_surface_tree(&surface, location, origin, WindowSurfaceType::ALL)
+            .layers_top_to_bottom()
+            .find_map(|layer| match layer {
+                WindowLayer::Surface(surface, origin) => {
+                    under_from_surface_tree(&surface, location, origin, WindowSurfaceType::ALL)
+                        .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64())))
+                }
+                WindowLayer::TitleBar(identifier, bar) => SmithayRectangle::<i32, Logical>::new(
+                    (bar.x, bar.y).into(),
+                    (bar.width, bar.height).into(),
+                )
+                .to_f64()
+                .contains(location)
+                .then_some(Hit::TitleBar(identifier)),
             })
-            .map(|(surface, origin)| (surface, origin.to_f64()))
     }
 
     fn with_pointer(&mut self, send: impl FnOnce(&mut Self, &PointerHandle<Self>)) {

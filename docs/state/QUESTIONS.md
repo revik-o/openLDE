@@ -794,3 +794,19 @@ no `<text>` element, font size or weight. `app-refs/json` has no text styles eit
 Recommendation: A; until then T-2003 waits and the other theme work goes on.
 
 Answer: (Human answer) C.
+
+## Q-0033 (2026-12-07) Implementer sessions without cargo on PATH
+
+For the human. The T-1026 round 2 implementer session (claude-opus-5-5 through
+`scripts/run_role`) had `CARGO_HOME=/home/oleg/.cargo` but no `/home/oleg/.cargo/bin` in
+`PATH`, and calling `/home/oleg/.cargo/bin/cargo` directly or prefixing `PATH=` needed a
+permission nobody could grant. `scripts/check` failed at the `tools` stage ("install Rust with
+rustup"), so no build or test ran and the change stays uncommitted.
+
+- A (recommended): `scripts/run_role` prepends `$CARGO_HOME/bin` to `PATH` before starting a
+  role, so every adapter finds cargo the same way.
+- B: allow `/home/oleg/.cargo/bin/cargo` in the Claude adapter's permission settings.
+
+Recommendation: A, because it does not depend on one adapter's permission rules.
+
+Answer:

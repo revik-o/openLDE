@@ -15,7 +15,7 @@ use crate::selection_endpoint::SelectionEndpoint;
 use crate::selections::Selections;
 use crate::test_client_error::TestClientError;
 use crate::test_popup::TestPopup;
-use crate::window_configuration::WindowConfiguration;
+use crate::window_configuration::{BufferGlobals, WindowConfiguration};
 use crate::window_dispatch::WindowDispatch;
 use crate::window_objects::WindowObjects;
 use crate::window_request::WindowRequest;
@@ -169,6 +169,14 @@ impl TestWindow {
 
     pub(crate) fn objects(&self) -> &WindowObjects {
         &self.objects
+    }
+
+    pub(crate) fn commit_size(
+        &self,
+        size: (u32, u32),
+        globals: BufferGlobals<'_>,
+    ) -> Result<(), TestClientError> {
+        WindowConfiguration::lock(&self.configuration).commit_size(size, globals)
     }
 
     pub(crate) fn is_mapped(&self) -> bool {

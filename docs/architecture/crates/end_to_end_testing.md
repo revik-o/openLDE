@@ -24,6 +24,10 @@ the first xdg configure and attaches a coloured shared-memory buffer. A two-seco
 deadline covers registry discovery, the first configure and the compositor's
 confirmation that it processed the buffer commit. `dispatch_pending` handles later
 configures, pings and close requests without waiting for socket activity.
+`commit_window_size` makes a mapped window resize itself, as a client does on its own
+initiative: it attaches and commits a new buffer of the given size, keeps that size for
+later configures and waits, with a two-second deadline, until the compositor has
+processed the commit.
 `TestWindow` owns the surface and destroys it when dropped.
 
 The window queue also binds `wl_seat`, at version 5 to 7, when the compositor advertises it, and takes its
@@ -287,6 +291,7 @@ surface_session.rs: impl SurfaceSession: fn create_subsurface(&self, parent: &Te
 surface_session.rs: impl SurfaceSession: fn create_surface(&self) -> TestSurface
 surface_session.rs: impl SurfaceSession: fn roundtrip(&mut self) -> Result<(), TestClientError>
 surface_session.rs: struct SurfaceSession
+test_client.rs: impl TestClient: fn commit_window_size(&mut self, window: &TestWindow, size:(u32, u32),) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
 test_client.rs: impl TestClient: fn cursor_frame_callback_done(&self) -> bool
 test_client.rs: impl TestClient: fn dispatch_pending(&mut self) -> Result<(), TestClientError>

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::iter::{once, successors};
 
 use bon::Builder;
+use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::{
     Placement, Rectangle, Size, WindowIdentifier, WindowList, WindowRecord,
 };
@@ -9,16 +10,22 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::wayland::compositor::get_parent;
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
+use crate::DecorationMode;
 use crate::popup_placement::{PlacedSurface, popup_parent, popup_placements};
-use crate::xdg_shell_handler::names;
+use crate::title_bar_worker::TitleBarKey;
+use crate::window_layer::WindowLayer;
+use crate::xdg_shell_handler::{decoration_mode, names};
 
 pub(crate) type Arrangement = (Option<WindowIdentifier>, Vec<WindowIdentifier>);
 
 const CASCADE_STEP: i32 = 32;
+const TITLE_BAR_SCHEME: ColourScheme = ColourScheme::Light;
 
+#[derive(Builder)]
 struct ListedToplevel {
     toplevel: ToplevelSurface,
     origin: Option<(i32, i32)>,
+    title_bar_height: i32,
 }
 
 #[derive(Builder)]
@@ -49,10 +56,16 @@ impl WindowRegistry {
             .application_identifier(application_identifier)
             .build();
         self.windows.add(record);
-        let listed = ListedToplevel {
-            toplevel,
-            origin: None,
+        let title_bar_height = match decoration_mode(&toplevel) {
+            DecorationMode::ServerSide => TitleBarTokens::for_scheme(TITLE_BAR_SCHEME)
+                .height()
+                .cast_signed(),
+            DecorationMode::ClientSide => 0,
         };
+        let listed = ListedToplevel::builder()
+            .toplevel(toplevel)
+            .title_bar_height(title_bar_height)
+            .build();
         self.toplevels.insert(identifier, listed);
     }
 
@@ -66,9 +79,26 @@ impl WindowRegistry {
             .cascade_step(CASCADE_STEP)
             .build();
         self.windows.place_waiting(&placement, |identifier| {
-            committed_size(self.toplevels.get(&identifier)?.toplevel.wl_surface())
+            let listed = self.toplevels.get(&identifier)?;
+            committed_size(listed.toplevel.wl_surface())
+                .map(|size| Size::new(size.width, size.height + listed.title_bar_height))
         });
         self.remember_origins();
+    }
+
+    pub(crate) fn follow_size(&mut self, surface: &WlSurface, content: Size) -> bool {
+        let Some(identifier) = self.identifier_of(surface) else {
+            return false;
+        };
+        let Some(frame) = self.windows.geometry(identifier) else {
+            return false;
+        };
+        let resized = Rectangle {
+            width: content.width,
+            height: content.height + self.title_bar_height(identifier),
+            ..frame
+        };
+        resized != frame && self.windows.set_geometry(identifier, resized)
     }
 
     pub(crate) fn keep_inside(&mut self, area: Rectangle) {
@@ -88,15 +118,60 @@ impl WindowRegistry {
         });
     }
 
-    pub(crate) fn placed_top_to_bottom(&self) -> impl Iterator<Item = (WlSurface, (i32, i32))> {
+    pub(crate) fn layers_top_to_bottom(&self) -> impl Iterator<Item = WindowLayer> {
         self.stacking().into_iter().rev().flat_map(|identifier| {
+            let title_bar = self
+                .title_bar(identifier)
+                .map(|bar| WindowLayer::TitleBar(identifier, bar));
             let placed = self.placed_window(identifier);
-            placed.into_iter().flat_map(|(surface, origin)| {
-                let mut popups = popup_placements(&surface, origin);
-                popups.reverse();
-                popups.into_iter().chain(once((surface, origin)))
-            })
+            placed
+                .into_iter()
+                .flat_map(|(surface, origin)| {
+                    let mut popups = popup_placements(&surface, origin);
+                    popups.reverse();
+                    popups.into_iter().chain(once((surface, origin)))
+                })
+                .map(|(surface, origin)| WindowLayer::Surface(surface, origin))
+                .chain(title_bar)
         })
+    }
+
+    pub(crate) fn placed_top_to_bottom(&self) -> impl Iterator<Item = PlacedSurface> {
+        self.layers_top_to_bottom().filter_map(WindowLayer::surface)
+    }
+
+    pub(crate) fn frame_titled(&self, title: &str) -> Option<Rectangle> {
+        self.windows
+            .bottom_to_top()
+            .find(|record| record.title == title)
+            .and_then(|record| self.windows.geometry(record.identifier))
+    }
+
+    pub(crate) fn title_bar_keys(&self) -> BTreeMap<WindowIdentifier, TitleBarKey> {
+        self.windows
+            .bottom_to_top()
+            .filter_map(|record| {
+                let bar = self.title_bar(record.identifier)?;
+                let key = TitleBarKey::builder()
+                    .title(record.title.clone())
+                    .width(bar.width.cast_unsigned())
+                    .scheme(TITLE_BAR_SCHEME)
+                    .build();
+                Some((record.identifier, key))
+            })
+            .collect()
+    }
+
+    fn title_bar(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
+        let height = self.title_bar_height(identifier);
+        let frame = self.windows.geometry(identifier)?;
+        (height > 0).then_some(Rectangle { height, ..frame })
+    }
+
+    fn title_bar_height(&self, identifier: WindowIdentifier) -> i32 {
+        self.toplevels
+            .get(&identifier)
+            .map_or(0, |listed| listed.title_bar_height)
     }
 
     pub(crate) fn surface_origin(&self, surface: &WlSurface) -> Option<(i32, i32)> {
@@ -107,7 +182,9 @@ impl WindowRegistry {
 
     fn placed_window(&self, identifier: WindowIdentifier) -> Option<PlacedSurface> {
         let listed = self.toplevels.get(&identifier)?;
-        Some((listed.toplevel.wl_surface().clone(), listed.origin?))
+        let (horizontal, vertical) = listed.origin?;
+        let content_origin = (horizontal, vertical + listed.title_bar_height);
+        Some((listed.toplevel.wl_surface().clone(), content_origin))
     }
 
     pub(crate) fn focused_surface(&self) -> Option<&WlSurface> {
@@ -139,7 +216,13 @@ impl WindowRegistry {
     }
 
     pub(crate) fn geometry(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
-        self.windows.geometry(identifier)
+        let frame = self.windows.geometry(identifier)?;
+        let height = self.title_bar_height(identifier);
+        Some(Rectangle {
+            y: frame.y + height,
+            height: frame.height - height,
+            ..frame
+        })
     }
 
     pub(crate) fn rename(&mut self, surface: &WlSurface) {

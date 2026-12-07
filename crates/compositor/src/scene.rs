@@ -3,23 +3,26 @@ use smithay::utils::{Logical, Point};
 
 use crate::compositor_state::HeadlessState;
 use crate::pointer_cursor::PointerCursor;
+use crate::title_bars::TitleBars;
 use crate::window_registry::WindowRegistry;
 
 #[derive(Builder)]
 pub(crate) struct Scene<'state> {
     pub(crate) windows: &'state WindowRegistry,
+    pub(crate) title_bars: &'state TitleBars,
     pub(crate) cursor: &'state PointerCursor,
     pub(crate) pointer: Option<Point<f64, Logical>>,
 }
 
 impl<'state> Scene<'state> {
     pub(crate) fn assemble(
-        windows: &'state WindowRegistry,
+        (windows, title_bars): (&'state WindowRegistry, &'state TitleBars),
         cursor: &'state PointerCursor,
         pointer: Option<Point<f64, Logical>>,
     ) -> Self {
         Self::builder()
             .windows(windows)
+            .title_bars(title_bars)
             .cursor(cursor)
             .maybe_pointer(pointer)
             .build()
@@ -28,6 +31,10 @@ impl<'state> Scene<'state> {
 
 impl HeadlessState {
     pub(crate) fn scene(&self) -> Scene<'_> {
-        Scene::assemble(&self.windows, &self.cursor, self.pointer_location)
+        Scene::assemble(
+            (&self.windows, &self.title_bars),
+            &self.cursor,
+            self.pointer_location,
+        )
     }
 }

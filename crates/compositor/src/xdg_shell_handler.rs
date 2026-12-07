@@ -107,10 +107,18 @@ impl HeadlessState {
 
     pub(crate) fn follow_mapping(&mut self, committed: &WlSurface) {
         let listed = self.windows.identifier_of(committed).is_some();
-        match (committed_size(committed).is_some(), listed) {
-            (true, false) => self.enter_window_list(committed),
-            (false, true) => self.leave_window_list(committed),
-            _ => {}
+        match (committed_size(committed), listed) {
+            (Some(_), false) => self.enter_window_list(committed),
+            (None, true) => self.leave_window_list(committed),
+            (Some(size), true) => self.follow_size(committed, size),
+            (None, false) => {}
+        }
+    }
+
+    fn follow_size(&mut self, committed: &WlSurface, size: Size) {
+        if self.windows.follow_size(committed, size) {
+            self.refresh_title_bars(None);
+            self.refresh_pointer_focus();
         }
     }
 
@@ -124,6 +132,7 @@ impl HeadlessState {
             return;
         };
         self.windows.place_waiting(usable_area, committed_size);
+        self.refresh_title_bars(None);
     }
 
     fn enter_window_list(&mut self, committed: &WlSurface) {
@@ -185,7 +194,7 @@ fn describe(toplevel: &ToplevelSurface) -> ToplevelSnapshot {
         .build()
 }
 
-fn decoration_mode(toplevel: &ToplevelSurface) -> DecorationMode {
+pub(crate) fn decoration_mode(toplevel: &ToplevelSurface) -> DecorationMode {
     let committed =
         toplevel.with_committed_state(|state| state.and_then(|state| state.decoration_mode));
     match committed {

@@ -22,6 +22,7 @@ use crate::nested_backend::NestedBackend;
 use crate::offscreen_output::OffscreenOutput;
 use crate::parked_backend::ParkedBackend;
 use crate::running_compositor::CompositorLoop;
+use crate::title_bars::TitleBars;
 use crate::{CompositorError, HeadlessOutput, RunningCompositor};
 
 type ThreadChannels = (Sender<LoopSender<()>>, Channel<CompositorRequest>);
@@ -153,12 +154,13 @@ fn run(
 pub(crate) fn serve_clients(
     socket: ListeningSocket,
     offscreen: OffscreenOutput,
-    mut after_dispatch: impl FnMut() + 'static,
+    after_dispatch: impl Fn() + Clone + 'static,
 ) -> Result<Served, CompositorError> {
     let display = Display::<HeadlessState>::new().map_err(|_| CompositorError::Unavailable)?;
-    let state = HeadlessState::new(&display.handle(), offscreen);
     let event_loop = EventLoop::try_new().map_err(|_| CompositorError::Unavailable)?;
     let loop_handle = event_loop.handle();
+    let title_bars = title_bar_channel(&loop_handle, after_dispatch.clone())?;
+    let state = HeadlessState::new(&display.handle(), offscreen, title_bars);
     client_listener(&loop_handle, socket, display.handle())?;
     let descriptor = display
         .as_fd()
@@ -179,12 +181,29 @@ pub(crate) fn serve_clients(
     Ok((event_loop, state, shared))
 }
 
+fn title_bar_channel(
+    loop_handle: &LoopHandle<HeadlessState>,
+    after_painting: impl Fn() + 'static,
+) -> Result<TitleBars, CompositorError> {
+    let (sender, receiver) = loop_channel();
+    loop_handle
+        .insert_source(receiver, move |event, (), state| {
+            if let Event::Msg(painted) = event {
+                state.refresh_title_bars(Some(painted));
+                after_painting();
+            }
+        })
+        .map_err(|_| CompositorError::Unavailable)?;
+    Ok(TitleBars::start(sender))
+}
+
 fn serve_pending_clients(
     display: &SharedDisplay,
     state: &mut HeadlessState,
 ) -> InputOutputResult<()> {
     with_display(display, |display| display.dispatch_clients(state))?;
     state.popups.cleanup();
+    state.refresh_title_bars(None);
     state.send_due_initial_configures();
     state.refresh_pointer_focus();
     state.refresh_selection_offers();

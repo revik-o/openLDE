@@ -97,6 +97,10 @@ impl RunningCompositor {
         self.request(|reply| CompositorRequest::WindowGeometry(identifier, reply))
     }
 
+    pub fn window_frame(&self, title: &str) -> Result<Option<Rectangle>, CompositorError> {
+        self.request(|reply| CompositorRequest::WindowFrame(title.to_owned(), reply))
+    }
+
     pub fn resize_toplevel(&self, title: &str, size: (i32, i32)) -> Result<(), CompositorError> {
         self.request(|reply| CompositorRequest::ResizeToplevel(title.to_owned(), size, reply))?
     }

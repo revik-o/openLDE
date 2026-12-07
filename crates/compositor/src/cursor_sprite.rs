@@ -1,11 +1,11 @@
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::memory::{
     MemoryRenderBuffer, MemoryRenderBufferRenderElement,
 };
 use smithay::backend::renderer::{ImportMem, Renderer};
-use smithay::utils::{Logical, Point, Transform};
+use smithay::utils::{Logical, Point};
 use xcursor::parser::Image;
+
+use crate::memory_image::{memory_element, rgba_buffer};
 
 const BYTES_PER_PIXEL: i32 = 4;
 
@@ -27,14 +27,7 @@ impl CursorSprite {
             i32::try_from(image.yhot).ok()? / divisor,
         ));
         long_enough.then(|| Self {
-            buffer: MemoryRenderBuffer::from_slice(
-                &image.pixels_rgba,
-                Fourcc::Abgr8888,
-                (width, height),
-                divisor,
-                Transform::Normal,
-                None,
-            ),
+            buffer: rgba_buffer(&image.pixels_rgba, (width, height), divisor),
             hotspot,
         })
     }
@@ -49,15 +42,6 @@ impl CursorSprite {
         Backend::TextureId: Send + Clone + 'static,
     {
         let origin = (location - self.hotspot.to_f64()).to_physical(scale);
-        MemoryRenderBufferRenderElement::from_buffer(
-            renderer,
-            origin,
-            &self.buffer,
-            None,
-            None,
-            None,
-            Kind::Unspecified,
-        )
-        .ok()
+        memory_element(renderer, origin, &self.buffer)
     }
 }

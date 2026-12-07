@@ -79,6 +79,17 @@ impl TestClient {
         Ok(window)
     }
 
+    pub fn commit_window_size(
+        &mut self,
+        window: &TestWindow,
+        size: (u32, u32),
+    ) -> Result<(), TestClientError> {
+        match &mut self.window_queue {
+            Some(queue) => queue.commit_window_size(window, size),
+            None => Err(missing_global("xdg_wm_base")),
+        }
+    }
+
     pub fn dispatch_pending(&mut self) -> Result<(), TestClientError> {
         if let Some(queue) = &mut self.window_queue {
             queue.dispatch_pending()?;

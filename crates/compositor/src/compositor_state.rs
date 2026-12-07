@@ -1,4 +1,5 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::mem::take;
 use std::sync::mpsc::Sender;
 
 use bon::Builder;
@@ -31,6 +32,8 @@ use crate::output_registry::OutputRegistry;
 use crate::pointer_cursor::PointerCursor;
 use crate::pointer_handling::Focus;
 use crate::scene::Scene;
+use crate::title_bar_worker::PaintedTitleBar;
+use crate::title_bars::TitleBars;
 use crate::window_registry::WindowRegistry;
 use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot, ToplevelSnapshot};
 
@@ -44,6 +47,7 @@ pub(crate) enum CompositorRequest {
     ConnectOutput(OutputRecord, Sender<Result<(), CompositorError>>),
     WindowListSnapshot(Sender<Vec<WindowRecord>>),
     WindowGeometry(WindowIdentifier, Sender<Option<Rectangle>>),
+    WindowFrame(String, Sender<Option<Rectangle>>),
     ResizeToplevel(String, (i32, i32), Sender<Result<(), CompositorError>>),
     PauseSession(Sender<Result<(), CompositorError>>),
     ActivateSession(Sender<Result<(), CompositorError>>),
@@ -80,6 +84,9 @@ pub(crate) struct HeadlessState {
     #[builder(default)]
     pub(crate) outputs: OutputRegistry,
     pub(crate) windows: WindowRegistry,
+    pub(crate) title_bars: TitleBars,
+    #[builder(default)]
+    waiting_renders: Vec<Sender<Result<CapturedFrame, CompositorError>>>,
     pub(crate) clock: Clock<Monotonic>,
     #[builder(default)]
     pub(crate) session_paused: bool,
@@ -87,7 +94,11 @@ pub(crate) struct HeadlessState {
 }
 
 impl HeadlessState {
-    pub(crate) fn new(display: &DisplayHandle, offscreen: OffscreenOutput) -> Self {
+    pub(crate) fn new(
+        display: &DisplayHandle,
+        offscreen: OffscreenOutput,
+        title_bars: TitleBars,
+    ) -> Self {
         OutputManagerState::new_with_xdg_output::<Self>(display);
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(display, SEAT_NAME);
@@ -108,6 +119,7 @@ impl HeadlessState {
             .surfaces(HashMap::new())
             .next_identifier(0)
             .windows(WindowRegistry::builder().build())
+            .title_bars(title_bars)
             .offscreen(offscreen)
             .clock(Clock::new())
             .build()
@@ -156,13 +168,17 @@ impl HeadlessState {
                 let _ = reply.send(self.toplevel_snapshots());
             }
             CompositorRequest::RenderFrame(reply) => {
-                let _ = reply.send(self.render_offscreen());
+                self.waiting_renders.push(reply);
+                self.answer_waiting_renders();
             }
             CompositorRequest::WindowListSnapshot(reply) => {
                 let _ = reply.send(self.windows.snapshot());
             }
             CompositorRequest::WindowGeometry(identifier, reply) => {
                 let _ = reply.send(self.windows.geometry(identifier));
+            }
+            CompositorRequest::WindowFrame(title, reply) => {
+                let _ = reply.send(self.windows.frame_titled(&title));
             }
             CompositorRequest::ResizeToplevel(title, size, reply) => {
                 let _ = reply.send(self.resize_toplevel(&title, size));
@@ -176,9 +192,31 @@ impl HeadlessState {
         }
     }
 
+    pub(crate) fn refresh_title_bars(&mut self, painted: Option<PaintedTitleBar>) {
+        painted
+            .into_iter()
+            .for_each(|painted| self.title_bars.receive(painted));
+        self.title_bars.request(self.windows.title_bar_keys());
+        self.answer_waiting_renders();
+    }
+
+    fn answer_waiting_renders(&mut self) {
+        if self.title_bars.settled() {
+            take(&mut self.waiting_renders)
+                .into_iter()
+                .for_each(|reply| {
+                    let _ = reply.send(self.render_offscreen());
+                });
+        }
+    }
+
     fn render_offscreen(&mut self) -> Result<CapturedFrame, CompositorError> {
         let advertised = self.outputs.primary_area(OutputLayout::logical_geometry);
-        let scene = Scene::assemble(&self.windows, &self.cursor, self.pointer_location);
+        let scene = Scene::assemble(
+            (&self.windows, &self.title_bars),
+            &self.cursor,
+            self.pointer_location,
+        );
         let (frame, states) = self.offscreen.render(&scene, advertised)?;
         self.send_frame_feedback(&states);
         Ok(frame)

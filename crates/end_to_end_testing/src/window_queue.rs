@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::connection_wait::{ClientConnection, synchronize};
 use crate::cursor_shape::CursorShape;
@@ -10,6 +10,8 @@ use crate::test_window::TestWindow;
 use crate::window_dispatch::WindowDispatch;
 use crate::window_objects::WindowObjects;
 use crate::window_request::WindowRequest;
+
+const COMMIT_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug)]
 pub(crate) struct WindowQueue {
@@ -71,6 +73,19 @@ impl WindowQueue {
         self.objects.mutable_state().take_error()?;
         self.windows.push(window.objects().clone());
         Ok(window)
+    }
+
+    pub(crate) fn commit_window_size(
+        &mut self,
+        window: &TestWindow,
+        size: (u32, u32),
+    ) -> Result<(), TestClientError> {
+        let handle = self.objects.handle();
+        window.commit_size(size, (self.objects.state().shared_memory()?, &handle))?;
+        self.objects
+            .synchronize(Some(Instant::now() + COMMIT_TIMEOUT))
+            .map_err(TestClientError::for_window_queue)?;
+        self.objects.mutable_state().take_error()
     }
 
     pub(crate) fn observe(&self, window: &TestWindow, queue_states: &QueueStates) {

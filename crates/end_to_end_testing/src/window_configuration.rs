@@ -12,6 +12,7 @@ use crate::test_client_error::TestClientError;
 use crate::window_dispatch::WindowDispatch;
 
 type BufferLayout = (i32, i32, i32, i32);
+pub(crate) type BufferGlobals<'globals> = (&'globals WlShm, &'globals QueueHandle<WindowDispatch>);
 pub(crate) type PopupPlacement = ((i32, i32), (i32, i32));
 
 #[derive(Debug, Builder)]
@@ -20,6 +21,7 @@ pub(crate) struct WindowConfiguration {
     colour: Colour,
     opaque_buffer: bool,
     requested_size: (u32, u32),
+    chosen_size: Option<(u32, u32)>,
     buffer_size: Option<(u32, u32)>,
     pending_size: Option<(i32, i32)>,
     latest_size: Option<(i32, i32)>,
@@ -83,7 +85,24 @@ impl WindowConfiguration {
         if let Some(origin) = self.pending_origin.take() {
             self.latest_origin = Some(origin);
         }
-        let (width, height) = self.effective_size();
+        let size = self.effective_size();
+        self.attach_buffer(size, (shared_memory, queue))
+    }
+
+    pub(crate) fn commit_size(
+        &mut self,
+        size: (u32, u32),
+        globals: BufferGlobals<'_>,
+    ) -> Result<(), TestClientError> {
+        self.chosen_size = Some(size);
+        self.attach_buffer(size, globals)
+    }
+
+    fn attach_buffer(
+        &mut self,
+        (width, height): (u32, u32),
+        (shared_memory, queue): BufferGlobals<'_>,
+    ) -> Result<(), TestClientError> {
         if self.buffer_size == Some((width, height)) {
             self.surface.commit();
             return Ok(());
@@ -115,6 +134,9 @@ impl WindowConfiguration {
     }
 
     fn effective_size(&self) -> (u32, u32) {
+        if let Some(size) = self.chosen_size {
+            return size;
+        }
         let (fallback_width, fallback_height) = self.buffer_size.unwrap_or(self.requested_size);
         let (width, height) = self.latest_size.unwrap_or_default();
         (
