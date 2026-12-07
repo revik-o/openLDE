@@ -809,7 +809,7 @@ rustup"), so no build or test ran and the change stays uncommitted.
 
 Recommendation: A, because it does not depend on one adapter's permission rules.
 
-Answer:
+Answer: (Human answer) A.
 
 ## Q-0034 (2026-12-07) The headless stop test binds its socket on the build disk (T-1073)
 
