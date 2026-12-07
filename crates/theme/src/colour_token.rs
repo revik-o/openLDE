@@ -1,3 +1,4 @@
+use crate::colour_palette_values::palette_of;
 use crate::{Colour, ColourScheme};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,11 +70,41 @@ impl ColourToken {
     ];
 
     pub const fn design_name(&self) -> &'static str {
-        ""
+        match self {
+            ColourToken::SurfaceDock => "surface/dock",
+            ColourToken::SurfacePopover => "surface/popover",
+            ColourToken::SurfaceRaised => "surface/raised",
+            ColourToken::SurfaceHover => "surface/hover",
+            ColourToken::SurfaceSelected => "surface/selected",
+            ColourToken::SurfaceInput => "surface/input",
+            ColourToken::SurfaceWindow => "surface/window",
+            ColourToken::TextPrimary => "text/primary",
+            ColourToken::TextSecondary => "text/secondary",
+            ColourToken::TextTertiary => "text/tertiary",
+            ColourToken::TextOnAccent => "text/on-accent",
+            ColourToken::TextAccent => "text/accent",
+            ColourToken::IconDefault => "icon/default",
+            ColourToken::IconStrong => "icon/strong",
+            ColourToken::IconOnAccent => "icon/on-accent",
+            ColourToken::IconAccent => "icon/accent",
+            ColourToken::BorderDivider => "border/divider",
+            ColourToken::BorderPopover => "border/popover",
+            ColourToken::AccentPrimary => "accent/primary",
+            ColourToken::AccentPrimaryHover => "accent/primary-hover",
+            ColourToken::ControlTrack => "control/track",
+            ColourToken::ControlKnob => "control/knob",
+            ColourToken::StatusSuccess => "status/success",
+            ColourToken::StatusDanger => "status/danger",
+            ColourToken::StatusWarning => "status/warning",
+            ColourToken::DockIconLine => "dock/icon-line",
+            ColourToken::DockIndicator => "dock/indicator",
+            ColourToken::DockTile => "dock/tile",
+            ColourToken::SurfaceTitlebar => "surface/titlebar",
+            ColourToken::SurfaceScrim => "surface/scrim",
+        }
     }
 
     pub const fn colour(&self, scheme: ColourScheme) -> Colour {
-        let _ = scheme;
-        Colour::from_rgba([0, 0, 0, 0])
+        palette_of(*self).for_scheme(scheme)
     }
 }

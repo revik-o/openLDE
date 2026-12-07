@@ -7,7 +7,8 @@ Design tokens taken from the exports in `app-refs/`: colours, spacing, radii and
 - One token set per scheme, chosen at runtime; switching announces the colour scheme to apps through the portal backend.
 - Tokens are data, not code paths: shell code asks for `surface_background`, never for a hex value.
 - `Colour` stores four RGBA byte channels constructed from `[red, green, blue, alpha]` and exposes each channel as a `u8`.
-- `TitleBarTokens::for_scheme` provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `icon/default`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (40 px height, 24 px button diameter, 28 px button spacing, 12 px corner radius, per ADR-0020). The provisional button glyphs use a 10 px square and a 1.5 px stroke. The title is set at 13 px in weight 500 (Medium).
+- `ColourToken` has one variant per Figma colour variable (30 per scheme). `design_name` returns the variable path such as `surface/dock`; `colour(scheme)` returns its light or dark value, written as constants with channels `round(value * 255)` and alpha kept. The tests in `crates/theme/tests/colours.rs` compare every token with `app-refs/json/Theme Light.json` and `Theme Dark.json`, so a variable added to the export fails them until a token exists. The values live in the private `colour_palette_values.rs`.
+- `TitleBarTokens::for_scheme` takes its colours from `ColourToken` and provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `icon/default`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (40 px height, 24 px button diameter, 28 px button spacing, 12 px corner radius, per ADR-0020). The provisional button glyphs use a 10 px square and a 1.5 px stroke. The title is set at 13 px in weight 500 (Medium).
 
 ## Main types and data flow
 
