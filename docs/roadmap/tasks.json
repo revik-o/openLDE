@@ -8747,7 +8747,8 @@
         "crates/end_to_end_testing/tests/",
         "crates/session/tests/",
         "crates/compositor/tests/",
-        "docs/architecture/crates/end_to_end_testing.md"
+        "docs/architecture/crates/end_to_end_testing.md",
+        "crates/end_to_end_testing/Cargo.toml"
       ],
       "manual_check": null,
       "status": "todo",
