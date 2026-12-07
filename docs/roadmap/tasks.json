@@ -8664,6 +8664,31 @@
           "rounds": 1
         }
       }
+    },
+    {
+      "id": "T-1094",
+      "title": "Session tests keep their runtime directories off the full /tmp; headless exit under load",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1093",
+        "T-1049"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/backend_choice.rs::headless_when_requested"
+      ],
+      "files": [
+        "crates/session/src/",
+        "crates/compositor/src/",
+        "crates/session/tests/",
+        "docs/architecture/crates/session.md",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
