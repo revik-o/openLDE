@@ -1294,7 +1294,8 @@
       "acceptance_tests": [
         "crates/compositor/tests/decorations.rs::decorated_window_has_title_bar_above_it",
         "crates/compositor/tests/decorations.rs::client_side_window_has_no_title_bar",
-        "crates/compositor/tests/decorations.rs::window_without_decoration_negotiation_has_no_title_bar"
+        "crates/compositor/tests/decorations.rs::window_without_decoration_negotiation_has_no_title_bar",
+        "crates/compositor/tests/decorations.rs::title_bar_follows_a_window_that_resizes_itself"
       ],
       "files": [
         "crates/compositor/src/",

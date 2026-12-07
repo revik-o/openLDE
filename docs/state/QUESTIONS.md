@@ -793,4 +793,4 @@ no `<text>` element, font size or weight. `app-refs/json` has no text styles eit
 
 Recommendation: A; until then T-2003 waits and the other theme work goes on.
 
-Answer:
+Answer: (Human answer) C.
