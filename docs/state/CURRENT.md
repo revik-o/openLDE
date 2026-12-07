@@ -1,7 +1,7 @@
-Task: T-1020 Cursor images from the cursor theme and the cursor-shape protocol
+Task: T-1049 The session binary chooses the DRM, nested or headless backend
 Branch: main
 Step: 4 of 4, merged
-Last green commit: 3a08a0f
+Last green commit: 0d2ef58
 Next action: pick the next task
 Blockers: none
-Updated: 2026-12-07 03:46 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-07 04:34 UTC by lead (claude-opus-5-5)

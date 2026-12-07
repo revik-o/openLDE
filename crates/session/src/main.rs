@@ -5,13 +5,14 @@ use std::path::PathBuf;
 use std::process::{ExitCode, id};
 
 use calloop::signals::{Signal, Signals};
+use calloop::{EventLoop, LoopSignal};
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
-use openlde_configuration::{BackendChoice, CommandLine, SessionOptions};
-use openlde_session::{CrashReport, LevelFilter, Logging};
-use tracing::error;
+use openlde_configuration::{CommandLine, SessionOptions};
+use openlde_session::{CrashReport, DisplayEnvironment, LevelFilter, Logging, ResolvedBackend};
 use tracing::subscriber::set_global_default;
+use tracing::{error, info};
 
-type Launch = (BackendChoice, SessionOptions, Signals);
+type Launch = (ResolvedBackend, SessionOptions, Signals);
 
 fn state_directory() -> PathBuf {
     var_os("XDG_STATE_HOME")
@@ -25,24 +26,18 @@ fn state_directory() -> PathBuf {
         })
 }
 
-fn graphical_backend(options: &SessionOptions) -> Option<BackendChoice> {
-    let display_set = var_os("WAYLAND_DISPLAY").is_some() || var_os("DISPLAY").is_some();
-    match options.backend() {
-        BackendChoice::Nested => Some(BackendChoice::Nested),
-        BackendChoice::Drm => Some(BackendChoice::Drm),
-        BackendChoice::Automatic if !display_set => Some(BackendChoice::Drm),
-        BackendChoice::Automatic | BackendChoice::Headless => None,
-    }
-}
-
-fn launch_options(command_line: &CommandLine) -> Option<(BackendChoice, SessionOptions)> {
+fn launch_options(command_line: &CommandLine) -> Option<(ResolvedBackend, SessionOptions)> {
     let informational =
         command_line.version_requested() || args().any(|argument| argument == "--help");
     command_line
         .session_options()
         .ok()
         .filter(|_| !informational)
-        .and_then(|options| graphical_backend(&options).map(|backend| (backend, options)))
+        .map(|options| {
+            let backend =
+                ResolvedBackend::choose(options.backend(), &DisplayEnvironment::from_process());
+            (backend, options)
+        })
 }
 
 fn launch(command_line: &CommandLine) -> Result<Option<Launch>, String> {
@@ -55,24 +50,27 @@ fn launch(command_line: &CommandLine) -> Result<Option<Launch>, String> {
         .transpose()
 }
 
-fn backend_name(backend: BackendChoice) -> &'static str {
+fn backend_name(backend: ResolvedBackend) -> &'static str {
     match backend {
-        BackendChoice::Drm => "DRM",
-        BackendChoice::Automatic | BackendChoice::Nested | BackendChoice::Headless => "nested",
+        ResolvedBackend::Drm => "DRM",
+        ResolvedBackend::Nested => "nested",
+        ResolvedBackend::Headless => "headless",
     }
 }
 
-fn start(backend: BackendChoice, compositor: Compositor) -> Result<RunningCompositor, String> {
+fn start(backend: ResolvedBackend, compositor: Compositor) -> Result<RunningCompositor, String> {
     let started = match backend {
-        BackendChoice::Drm => compositor.start_drm(),
-        BackendChoice::Automatic | BackendChoice::Nested | BackendChoice::Headless => {
-            compositor.start_nested()
-        }
+        ResolvedBackend::Drm => compositor.start_drm(),
+        ResolvedBackend::Nested => compositor.start_nested(),
+        ResolvedBackend::Headless => compositor.start_headless(),
     };
     started.map_err(failure(backend, "cannot start"))
 }
 
-fn failure(backend: BackendChoice, action: &'static str) -> impl FnOnce(CompositorError) -> String {
+fn failure(
+    backend: ResolvedBackend,
+    action: &'static str,
+) -> impl FnOnce(CompositorError) -> String {
     move |error| {
         format!(
             "{action} the {} compositor: {error:?}",
@@ -92,12 +90,35 @@ fn run_compositor((backend, options, termination): Launch) -> Result<(), String>
         .runtime_directory(runtime_directory)
         .socket_name(socket_name.as_str())
         .build();
+    info!("starting the {} backend", backend_name(backend));
     let running = start(backend, compositor)?;
     writeln!(stdout(), "WAYLAND_DISPLAY={socket_name}")
         .map_err(|error| format!("cannot print the socket name: {error}"))?;
-    running
-        .run_until(termination)
-        .map_err(failure(backend, "failure while running"))
+    serve(backend, running, termination).map_err(failure(backend, "failure while running"))
+}
+
+fn serve(
+    backend: ResolvedBackend,
+    running: RunningCompositor,
+    termination: Signals,
+) -> Result<(), CompositorError> {
+    match backend {
+        ResolvedBackend::Headless => wait_for(termination).and_then(|()| running.stop()),
+        ResolvedBackend::Drm | ResolvedBackend::Nested => running.run_until(termination),
+    }
+}
+
+fn wait_for(termination: Signals) -> Result<(), CompositorError> {
+    let mut event_loop: EventLoop<'_, LoopSignal> =
+        EventLoop::try_new().map_err(|_| CompositorError::Unavailable)?;
+    event_loop
+        .handle()
+        .insert_source(termination, |_, (), signal| signal.stop())
+        .map_err(|_| CompositorError::Unavailable)?;
+    let mut signal = event_loop.get_signal();
+    event_loop
+        .run(None, &mut signal, |_| {})
+        .map_err(|_| CompositorError::Unavailable)
 }
 
 fn report_failure(message: &str) -> ExitCode {

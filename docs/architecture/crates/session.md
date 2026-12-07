@@ -4,7 +4,7 @@ The `openlde` binary. Starts the process, builds the calloop event loop, the ser
 
 ## Responsibilities
 
-- Parse the command line and the configuration, choose the backend (DRM/KMS on a TTY, nested inside a running session).
+- Parse the command line and the configuration, choose the backend (DRM/KMS on a TTY, nested inside a running session, headless on request).
 - Own the two thread groups: the compositor thread (calloop) and the services runtime (tokio), connected by calloop channels.
 - Translate between `system_services` events and `shell_interface` view models, so neither crate depends on the other.
 - Install the panic hook that writes a crash report; after two crashes within a minute restart in safe mode without the shell UI.
@@ -13,7 +13,11 @@ The `openlde` binary. Starts the process, builds the calloop event loop, the ser
 
 `openlde --nested [--socket <name>]` runs the compositor's nested backend on the main thread. The socket is `$XDG_RUNTIME_DIR/<name>`, by default `openlde-<process id>`; without `XDG_RUNTIME_DIR` it fails. Once the window is open and the socket bound it prints `WAYLAND_DISPLAY=<name>` on stdout and serves clients until SIGTERM or the host window closes, then exits with 0. A failure is logged and exits with 1. `--help` and `--version` are answered first.
 
-Without `--nested`, and with neither `WAYLAND_DISPLAY` nor `DISPLAY` set (a text console), or with the DRM backend chosen explicitly, `openlde` starts the compositor's DRM backend (`Compositor::start_drm`) the same way: same socket, same `WAYLAND_DISPLAY=<name>` line, same exit on SIGTERM with 0. It must run on a seat libseat can open (logind or seatd). Started without `--nested` inside a graphical session, and for the headless choice, it still reports that there is nothing to run. Failures read `cannot start the <DRM|nested> compositor: <error>` and `failure while running the <DRM|nested> compositor: <error>`.
+## Backend choice
+
+`ResolvedBackend::choose(choice, &DisplayEnvironment)` turns the command line's `BackendChoice` into `Drm`, `Nested` or `Headless`. An explicit `--drm`, `--nested` or `--headless` always wins. `Automatic` is `Nested` when `WAYLAND_DISPLAY` or `DISPLAY` is set (a running desktop) and `Drm` when neither is (a text console). `DisplayEnvironment::from_process` reads both variables and treats an empty value as unset; tests build one with the builder. `main` logs the chosen backend at info level as `starting the <DRM|nested|headless> backend`.
+
+The DRM backend (`Compositor::start_drm`) behaves like the nested one: same socket, same `WAYLAND_DISPLAY=<name>` line, same exit on SIGTERM with 0. It must run on a seat libseat can open (logind or seatd). `--headless` starts `Compositor::start_headless`, which renders offscreen on its own thread; it prints the same line, serves clients, and on SIGTERM stops the compositor thread and exits with 0. Failures read `cannot start the <DRM|nested|headless> compositor: <error>` and `failure while running the <DRM|nested|headless> compositor: <error>`.
 
 SIGTERM arrives through calloop's `Signals` source, which blocks the signal and reads it from a signalfd. `main` therefore creates it before anything starts a thread, so every thread inherits the mask. Two consequences: a SIGTERM during startup waits until the loop runs, so a start that hangs on an unresponsive host needs SIGKILL; and child processes would inherit the blocked signal, so whatever launches applications must restore the mask in the child. SIGINT keeps its default action.
 
@@ -116,15 +120,19 @@ crash_report.rs: impl CrashReport: fn install_panic_hook(self)
 crash_report.rs: impl CrashReport: fn write_for(&self, panic_hook_information: &PanicHookInfo<'_>,) -> Result<PathBuf, CrashReportError>
 crash_report.rs: struct CrashReport
 crash_report_error.rs: struct CrashReportError
+display_environment.rs: impl DisplayEnvironment: fn from_process() -> Self
+display_environment.rs: struct DisplayEnvironment
 level_filter.rs: impl LevelFilter: fn from_environment(name: &str) -> Self
 level_filter.rs: impl LevelFilter: fn from_text(text: &str) -> Self
 level_filter.rs: struct LevelFilter
 lib.rs: use crash_report::CrashReport
 lib.rs: use crash_report_error::CrashReportError
+lib.rs: use display_environment::DisplayEnvironment
 lib.rs: use level_filter::LevelFilter
 lib.rs: use logging::Logging
 lib.rs: use logging_error::LoggingError
 lib.rs: use logging_subscriber::LoggingSubscriber
+lib.rs: use resolved_backend::ResolvedBackend
 lib.rs: use running_services::RunningServices
 lib.rs: use services_runtime::ServicesRuntime
 lib.rs: use services_runtime_error::ServicesRuntimeError
@@ -133,6 +141,8 @@ logging.rs: impl Logging: fn subscriber(&self) -> Result<LoggingSubscriber, Logg
 logging.rs: struct Logging
 logging_error.rs: struct LoggingError
 logging_subscriber.rs: type LoggingSubscriber = Box<dyn Subscriber + Send + Sync>
+resolved_backend.rs: enum ResolvedBackend { Drm, Nested, Headless }
+resolved_backend.rs: impl ResolvedBackend: fn choose(choice: BackendChoice, environment: &DisplayEnvironment) -> Self
 running_services.rs: impl RunningServices<Message>: fn restart_count(&self, name: &str) -> u32
 running_services.rs: impl RunningServices<Message>: fn shutdown(self, timeout: Duration)
 running_services.rs: impl RunningServices<Message>: fn supervise<Task, TaskFuture>(&self, name: &str, task: Task) where Message: Send + 'static, Task: Fn(Sender<Message>) -> TaskFuture + Send + 'static, TaskFuture: Future<Output =()> + Send + 'static,
