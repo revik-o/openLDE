@@ -43,7 +43,6 @@ fn first_rectangle_attribute(source: &str, attribute: &str) -> Option<u32> {
 }
 
 #[test]
-#[ignore = "T-2002: failing until implemented"]
 fn every_variable_in_metrics_json_has_an_equal_token() {
     let variables = float_variables(METRICS_SOURCE).expect("Metrics.json must hold variables");
     assert_eq!(
@@ -73,7 +72,6 @@ fn every_variable_in_metrics_json_has_an_equal_token() {
 }
 
 #[test]
-#[ignore = "T-2002: failing until implemented"]
 fn dock_height_matches_the_dock_panel_svg() {
     let height = first_rectangle_attribute(DOCK_PANEL_SOURCE, "height")
         .expect("the first rect of the dock panel must have a height");
