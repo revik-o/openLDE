@@ -2259,12 +2259,16 @@
         "T-1041"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/dmabuf.rs::dmabuf_global_advertises_renderer_formats"
+        "crates/compositor/tests/dmabuf.rs::dmabuf_global_advertises_renderer_formats",
+        "crates/compositor/tests/dmabuf.rs::invalid_dmabuf_params_are_rejected"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "A GPU client such as vkcube or a browser renders smoothly",
       "status": "todo",
@@ -2369,12 +2373,14 @@
         "T-1049"
       ],
       "acceptance_tests": [
-        "crates/session/tests/child_environment.rs::spawned_process_sees_wayland_display"
+        "crates/session/tests/child_environment.rs::spawned_process_sees_wayland_display",
+        "crates/session/tests/child_environment.rs::nested_session_does_not_publish"
       ],
       "files": [
         "crates/session/src/",
         "crates/session/Cargo.toml",
-        "docs/architecture/crates/session.md"
+        "docs/architecture/crates/session.md",
+        "crates/session/tests/"
       ],
       "manual_check": null,
       "status": "todo",
