@@ -8705,6 +8705,31 @@
           "rounds": 1
         }
       }
+    },
+    {
+      "id": "T-1095",
+      "title": "One exit-polling and runtime-directory helper for the process tests (ADR-0027)",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1094"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/process_waiting.rs::exit_is_seen_after_a_stalled_deadline",
+        "crates/end_to_end_testing/tests/process_waiting.rs::running_child_is_reported_as_a_miss"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/",
+        "crates/session/tests/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
