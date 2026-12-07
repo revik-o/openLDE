@@ -29,10 +29,31 @@ impl MetricToken {
     ];
 
     pub const fn design_name(&self) -> &'static str {
-        ""
+        match self {
+            MetricToken::RadiusSmall => "radius/sm",
+            MetricToken::RadiusMedium => "radius/md",
+            MetricToken::RadiusLarge => "radius/lg",
+            MetricToken::RadiusExtraLarge => "radius/xl",
+            MetricToken::RadiusFull => "radius/full",
+            MetricToken::SpaceTwoExtraSmall => "space/2xs",
+            MetricToken::SpaceExtraSmall => "space/xs",
+            MetricToken::SpaceSmall => "space/sm",
+            MetricToken::SpaceMedium => "space/md",
+            MetricToken::SpaceLarge => "space/lg",
+            MetricToken::SpaceExtraLarge => "space/xl",
+        }
     }
 
     pub const fn logical_pixels(&self) -> u32 {
-        0
+        match self {
+            MetricToken::SpaceTwoExtraSmall => 2,
+            MetricToken::SpaceExtraSmall => 4,
+            MetricToken::RadiusSmall | MetricToken::SpaceSmall => 8,
+            MetricToken::RadiusMedium | MetricToken::SpaceMedium => 12,
+            MetricToken::RadiusLarge | MetricToken::SpaceLarge => 16,
+            MetricToken::RadiusExtraLarge => 20,
+            MetricToken::SpaceExtraLarge => 24,
+            MetricToken::RadiusFull => 999,
+        }
     }
 }

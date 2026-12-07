@@ -9,8 +9,8 @@ pub struct DockMetrics {
 
 impl DockMetrics {
     pub const DEFAULT: DockMetrics = DockMetrics {
-        height: 0,
-        corner_radius: 0,
-        outer_margin: 0,
+        height: 54,
+        corner_radius: 12,
+        outer_margin: 10,
     };
 }

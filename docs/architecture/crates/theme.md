@@ -12,7 +12,7 @@ Design tokens taken from the exports in `app-refs/`: colours, spacing, radii and
 
 ## Main types and data flow
 
-`ColourScheme` selects light or dark values. `TitleBarTokens::for_scheme` returns the corresponding `Colour` values and geometry; callers pass those values to title-bar rendering. The tokens are compile-time constants, so runtime code does not read design exports.
+`ColourScheme` selects light or dark values. `ColourToken` names one colour variable of the design export; `ColourToken::colour(scheme)` returns its `Colour` for the chosen scheme. `MetricToken` names one spacing or radius variable of `app-refs/json/Metrics.json` (`radius/sm` is `RadiusSmall`, `space/2xs` is `SpaceTwoExtraSmall`); `design_name` keeps the export's spelling and `logical_pixels` returns its value. `DockMetrics::DEFAULT` holds the dock panel measurements from `app-refs/svg/Dock panel.svg`: height 54, corner radius 12 (`radius/md`) and an outer margin of 10 for the shadow. `TitleBarTokens::for_scheme` combines `ColourToken` colours with the title bar geometry; callers pass those values to title-bar rendering. The tokens are compile-time constants, so runtime code does not read design exports.
 
 ## Boundaries
 
