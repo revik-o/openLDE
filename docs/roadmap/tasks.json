@@ -1299,9 +1299,12 @@
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "In scripts/run_nested, foot has openLDE's title bar; gnome-text-editor has only its own.",
       "status": "todo",
       "routing": {}
     },
