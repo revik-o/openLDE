@@ -8489,6 +8489,54 @@
       "manual_check": null,
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1090",
+      "title": "Title bars follow decoration mode changes after mapping",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-1026"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/decorations.rs::mode_change_after_mapping_adds_or_removes_the_title_bar"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1091",
+      "title": "Active and inactive title bar styles",
+      "milestone": "M1",
+      "crate": "shell_interface",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-1026"
+      ],
+      "acceptance_tests": [
+        "crates/shell_interface/tests/title_bar.rs::inactive_title_bar_dims_its_title_and_buttons",
+        "crates/compositor/tests/decorations.rs::title_bar_repaints_when_the_window_is_activated"
+      ],
+      "files": [
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/shell_interface.md",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
