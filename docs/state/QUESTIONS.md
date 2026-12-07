@@ -810,3 +810,27 @@ rustup"), so no build or test ran and the change stays uncommitted.
 Recommendation: A, because it does not depend on one adapter's permission rules.
 
 Answer:
+
+## Q-0034 (2026-12-07) The headless stop test binds its socket on the build disk (T-1073)
+
+For the lead (a test change, so the test author). T-1073 measured where `RunningCompositor::stop`
+spends its time (numbers on the compositor crate page). Every miss of the one-second deadline in
+`compositor_stops_cleanly_when_asked` came from one step: `ListeningSocket`'s drop unlinking the
+socket file under `CARGO_TARGET_TMPDIR`, which is on ext4. While other processes write and sync
+files (a parallel `scripts/check` or `scripts/smoke_test`, I/O pressure "full" above 30 %), that
+unlink waits for the filesystem journal for 87 to 615 ms and sometimes past the deadline: 3 misses
+in 250 runs under a disk-write load, 16 in 200 while the main checkout's smoke test ran. CPU load
+alone does not stretch it. The test requires the socket to be gone when `stop` returns, so no
+change in `crates/compositor/src/` can move the unlink out of the deadline.
+
+- A (recommended): the headless tests bind their sockets in a tmpfs directory, as
+  `crates/session/tests/nested_startup.rs` already does with `tempdir()` under `/tmp`, or under
+  `XDG_RUNTIME_DIR` like a session. The assertions and the one-second deadline stay.
+- B: keep the location and accept rare misses while builds run in parallel.
+- C: a decision record that raises the deadline; this does not remove the cause.
+
+Recommendation: A, in a new test-author task for the tests that use `CARGO_TARGET_TMPDIR` for
+sockets.
+
+Answer: (lead, nothing needed from the human) A, recorded in ADR-0026: the headless tests bind
+their sockets under a tmpfs directory; assertions and the one-second deadline stay.

@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use std::process::{ExitCode, id};
 
 use calloop::signals::{Signal, Signals};
-use calloop::{EventLoop, LoopSignal};
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
 use openlde_configuration::{CommandLine, SessionOptions};
 use openlde_session::{CrashReport, DisplayEnvironment, LevelFilter, Logging, ResolvedBackend};
@@ -94,31 +93,9 @@ fn run_compositor((backend, options, termination): Launch) -> Result<(), String>
     let running = start(backend, compositor)?;
     writeln!(stdout(), "WAYLAND_DISPLAY={socket_name}")
         .map_err(|error| format!("cannot print the socket name: {error}"))?;
-    serve(backend, running, termination).map_err(failure(backend, "failure while running"))
-}
-
-fn serve(
-    backend: ResolvedBackend,
-    running: RunningCompositor,
-    termination: Signals,
-) -> Result<(), CompositorError> {
-    match backend {
-        ResolvedBackend::Headless => wait_for(termination).and_then(|()| running.stop()),
-        ResolvedBackend::Drm | ResolvedBackend::Nested => running.run_until(termination),
-    }
-}
-
-fn wait_for(termination: Signals) -> Result<(), CompositorError> {
-    let mut event_loop: EventLoop<'_, LoopSignal> =
-        EventLoop::try_new().map_err(|_| CompositorError::Unavailable)?;
-    event_loop
-        .handle()
-        .insert_source(termination, |_, (), signal| signal.stop())
-        .map_err(|_| CompositorError::Unavailable)?;
-    let mut signal = event_loop.get_signal();
-    event_loop
-        .run(None, &mut signal, |_| {})
-        .map_err(|_| CompositorError::Unavailable)
+    running
+        .run_until(termination)
+        .map_err(failure(backend, "failure while running"))
 }
 
 fn report_failure(message: &str) -> ExitCode {

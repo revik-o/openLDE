@@ -1,7 +1,7 @@
-Task: T-1026 Draw title bars around decorated windows
+Task: T-1073 Compositor stop is reliable while the machine is busy
 Branch: main
 Step: 4 of 4, merged
-Last green commit: 53e7c41
+Last green commit: f2a4b3b
 Next action: pick the next task
 Blockers: none
-Updated: 2026-12-07 08:17 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-07 09:31 UTC by lead (claude-opus-5-5)

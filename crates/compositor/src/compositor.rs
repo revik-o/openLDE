@@ -17,6 +17,7 @@ use smithay::reexports::wayland_server::{Display, DisplayHandle, ListeningSocket
 
 use crate::backend_loop::{BackendStart, MessageHandler};
 use crate::compositor_state::{CompositorRequest, HeadlessClient, HeadlessState};
+use crate::compositor_thread::CompositorThread;
 use crate::drm_backend::DrmBackend;
 use crate::nested_backend::NestedBackend;
 use crate::offscreen_output::OffscreenOutput;
@@ -60,15 +61,25 @@ impl Compositor {
         let (socket_path, socket) = bind_socket(self.runtime_directory.join(self.socket_name))?;
         let (sender, receiver) = channel();
         let (request_sender, request_receiver) = loop_channel();
+        let (ended_sender, ended) = loop_channel::<()>();
         let thread = ThreadBuilder::new()
             .name("openlde-compositor".into())
-            .spawn(move || run(socket, devices, (sender, request_receiver)))
+            .spawn(move || {
+                let outcome = run(socket, devices, (sender, request_receiver));
+                drop(ended_sender);
+                outcome
+            })
             .map_err(|_| CompositorError::Unavailable)?;
-        let signal = receiver.recv().map_err(|_| CompositorError::Unavailable)?;
+        let stop_request = receiver.recv().map_err(|_| CompositorError::Unavailable)?;
+        let compositor_thread = CompositorThread::builder()
+            .stop_request(stop_request)
+            .thread(thread)
+            .ended(ended)
+            .build();
         Ok(RunningCompositor::builder()
             .socket_path(socket_path)
             .requests(request_sender)
-            .compositor_loop(CompositorLoop::Thread(signal, thread))
+            .compositor_loop(CompositorLoop::Thread(compositor_thread))
             .build())
     }
 

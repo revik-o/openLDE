@@ -1188,6 +1188,7 @@ dependencies = [
  "openlde_theme",
  "openlde_window_management",
  "smithay",
+ "tempfile",
  "wayland-client",
  "wayland-protocols",
  "xcursor",

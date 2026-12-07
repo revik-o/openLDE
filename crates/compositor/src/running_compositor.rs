@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender as ReplySender, channel};
-use std::thread::JoinHandle;
 
 use bon::Builder;
 use openlde_window_management::{OutputRecord, Rectangle, WindowIdentifier, WindowRecord};
@@ -9,6 +8,7 @@ use smithay::reexports::calloop::EventSource;
 use smithay::reexports::calloop::channel::Sender;
 
 use crate::compositor_state::CompositorRequest;
+use crate::compositor_thread::CompositorThread;
 use crate::drm_backend::DrmBackend;
 use crate::input_action::InputAction;
 use crate::nested_backend::NestedBackend;
@@ -16,7 +16,7 @@ use crate::parked_backend::ParkedBackend;
 use crate::{CapturedFrame, CompositorError, SurfaceSnapshot, ToplevelSnapshot};
 
 pub(crate) enum CompositorLoop {
-    Thread(Sender<()>, JoinHandle<Result<(), CompositorError>>),
+    Thread(CompositorThread),
     Nested(ParkedBackend),
     Drm(ParkedBackend),
 }
@@ -112,7 +112,7 @@ impl RunningCompositor {
         match self.compositor_loop {
             CompositorLoop::Nested(_) => NestedBackend::unpark()?.run_until(shutdown),
             CompositorLoop::Drm(_) => DrmBackend::unpark()?.run_until(shutdown),
-            CompositorLoop::Thread(..) => Err(CompositorError::Unavailable),
+            CompositorLoop::Thread(thread) => thread.run_until(shutdown),
         }
     }
 
@@ -120,10 +120,7 @@ impl RunningCompositor {
         match self.compositor_loop {
             CompositorLoop::Nested(_) => NestedBackend::unpark().map(drop),
             CompositorLoop::Drm(_) => DrmBackend::unpark().map(drop),
-            CompositorLoop::Thread(signal, thread) => {
-                signal.send(()).map_err(|_| CompositorError::Unavailable)?;
-                thread.join().map_err(|_| CompositorError::Unavailable)?
-            }
+            CompositorLoop::Thread(thread) => thread.stop(),
         }
     }
 

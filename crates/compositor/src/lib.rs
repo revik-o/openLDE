@@ -4,6 +4,7 @@ mod client_release;
 mod compositor;
 mod compositor_error;
 mod compositor_state;
+mod compositor_thread;
 mod connector_mode;
 mod cursor_icons;
 mod cursor_images;
