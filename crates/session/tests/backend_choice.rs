@@ -1,3 +1,5 @@
+mod runtime_directory_support;
+
 use std::io::{BufRead, BufReader, Error as IoError};
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -8,8 +10,8 @@ use std::time::{Duration, Instant};
 use openlde_configuration::BackendChoice;
 use openlde_end_to_end_testing::TestClient;
 use openlde_session::{DisplayEnvironment, ResolvedBackend};
+use runtime_directory_support::temporary_runtime_directory;
 use rustix::process::{Pid, Signal, kill_process};
-use tempfile::tempdir;
 
 const HEADLESS_SOCKET: &str = "openlde-headless-test";
 const ANNOUNCEMENT_PREFIX: &str = "WAYLAND_DISPLAY=";
@@ -114,7 +116,7 @@ fn headless_when_requested() {
         "a Headless choice must resolve to Headless"
     );
 
-    let runtime_directory = tempdir().unwrap();
+    let runtime_directory = temporary_runtime_directory().unwrap();
     let mut process = start_headless(runtime_directory.path()).unwrap();
     assert_eq!(
         announced_socket(&mut process).as_deref(),

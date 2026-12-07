@@ -1,3 +1,5 @@
+mod runtime_directory_support;
+
 use std::error::Error;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -8,8 +10,8 @@ use std::time::{Duration, Instant};
 
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor, ToplevelSnapshot};
 use openlde_end_to_end_testing::{TestClient, TestClientError};
+use runtime_directory_support::temporary_runtime_directory;
 use rustix::process::{Pid, Signal, kill_process};
-use tempfile::tempdir;
 
 const HOST_SOCKET: &str = "host";
 const NESTED_SOCKET: &str = "openlde-nested-test";
@@ -108,7 +110,7 @@ fn connect_client(socket_path: PathBuf) -> Option<ServedClient> {
 
 #[test]
 fn nested_session_serves_a_client_and_exits_cleanly_on_sigterm() {
-    let runtime_directory = tempdir().unwrap();
+    let runtime_directory = temporary_runtime_directory().unwrap();
     let host = start_host(runtime_directory.path()).unwrap();
     let mut session = NestedSession::start(runtime_directory.path()).unwrap();
 
@@ -142,7 +144,7 @@ fn nested_session_serves_a_client_and_exits_cleanly_on_sigterm() {
 
 #[test]
 fn nested_window_is_mapped_on_the_host() {
-    let runtime_directory = tempdir().unwrap();
+    let runtime_directory = temporary_runtime_directory().unwrap();
     let host = start_host(runtime_directory.path()).unwrap();
     let mut session = NestedSession::start(runtime_directory.path()).unwrap();
     assert_eq!(

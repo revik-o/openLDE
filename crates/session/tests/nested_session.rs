@@ -1,3 +1,5 @@
+mod runtime_directory_support;
+
 use std::fmt::Debug;
 use std::fs::metadata;
 use std::os::unix::fs::FileTypeExt;
@@ -11,7 +13,7 @@ use openlde_end_to_end_testing::{
     Colour, NestedSession, OutputDescription, TestClient, TestClientError, TestWindow,
     WindowRequest,
 };
-use tempfile::tempdir;
+use runtime_directory_support::temporary_runtime_directory;
 
 const HOST_SOCKET: &str = "host";
 const WINDOW_WIDTH: u32 = 200;
@@ -138,7 +140,7 @@ fn best_match_within(desktop: &mut Desktop, expected: u64, timeout: Duration) ->
 
 #[test]
 fn test_window_colour_reaches_the_host_frame() {
-    let runtime_directory = tempdir().unwrap();
+    let runtime_directory = temporary_runtime_directory().unwrap();
     let mut desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
     let expected = expected_pixels(&desktop).expect("scale the window to the host");
 
@@ -154,7 +156,7 @@ fn test_window_colour_reaches_the_host_frame() {
 
 #[test]
 fn nested_session_quits_cleanly_with_a_window_open() {
-    let runtime_directory = tempdir().unwrap();
+    let runtime_directory = temporary_runtime_directory().unwrap();
     let mut desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
     let started = Instant::now();
 
