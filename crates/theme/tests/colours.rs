@@ -97,7 +97,6 @@ fn alpha_matches(actual: Option<f64>, expected: f64) -> bool {
 }
 
 #[test]
-#[ignore = "T-2001: failing until implemented"]
 fn every_colour_variable_in_the_design_json_has_an_equal_token() {
     let mut problems: Vec<String> = Vec::new();
     for (scheme, source) in schemes() {
@@ -122,7 +121,6 @@ fn every_colour_variable_in_the_design_json_has_an_equal_token() {
 }
 
 #[test]
-#[ignore = "T-2001: failing until implemented"]
 fn every_light_token_has_a_dark_counterpart() {
     let light = design_names(LIGHT_SOURCE).expect("light theme JSON must hold colour variables");
     let dark = design_names(DARK_SOURCE).expect("dark theme JSON must hold colour variables");
@@ -142,7 +140,6 @@ fn every_light_token_has_a_dark_counterpart() {
 }
 
 #[test]
-#[ignore = "T-2001: failing until implemented"]
 fn translucent_tokens_keep_their_alpha() {
     for (scheme, source) in schemes() {
         for name in ["surface/popover", "surface/scrim"] {
