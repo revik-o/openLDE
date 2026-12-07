@@ -2296,7 +2296,8 @@
       "files": [
         "crates/session/src/",
         "crates/session/Cargo.toml",
-        "docs/architecture/crates/session.md"
+        "docs/architecture/crates/session.md",
+        "crates/session/tests/"
       ],
       "manual_check": null,
       "status": "todo",
