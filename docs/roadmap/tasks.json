@@ -3035,12 +3035,14 @@
         "T-1070"
       ],
       "acceptance_tests": [
-        "crates/theme/tests/typography.rs::text_styles_match_the_ui_kit_components_svg"
+        "crates/theme/tests/typography.rs::title_bar_title_keeps_the_title_bar_size_and_weight",
+        "crates/theme/tests/typography.rs::every_text_style_uses_a_bundled_font_weight"
       ],
       "files": [
         "crates/theme/Cargo.toml",
         "crates/theme/src/",
-        "docs/architecture/crates/theme.md"
+        "docs/architecture/crates/theme.md",
+        "crates/theme/tests/"
       ],
       "manual_check": null,
       "status": "todo",
