@@ -8595,6 +8595,56 @@
       "manual_check": null,
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1092",
+      "title": "Title bar hover and click edge cases; a test for client move requests",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1027"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/title_bar_actions.rs::hover_follows_a_window_that_moves_under_a_resting_pointer",
+        "crates/compositor/tests/title_bar_actions.rs::only_the_pressing_button_releases_the_close_button",
+        "crates/compositor/tests/title_bar_actions.rs::move_request_needs_a_current_press_serial"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1093",
+      "title": "Nested session exits within its deadline after SIGTERM while the machine is busy",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1073"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/nested_startup.rs::nested_session_serves_a_client_and_exits_cleanly_on_sigterm"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/session/src/",
+        "crates/session/tests/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
