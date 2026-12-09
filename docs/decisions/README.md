@@ -34,3 +34,4 @@
 | [ADR-0030](ADR-0030-spotlight.md) | Spotlight: Alt+Space opens a centred search line at once, for applications and arithmetic |
 | [ADR-0031](ADR-0031-noto-sans.md) | The shell draws text with bundled Noto Sans, the KDE Plasma default |
 | [ADR-0032](ADR-0032-window-corner-radius.md) | Windows have 5 px rounded corners |
+| [ADR-0033](ADR-0033-gesture-transitions.md) | Gesture transitions follow the fingers as a share of the touchpad, and every gesture has a keyboard twin |

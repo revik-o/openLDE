@@ -3072,7 +3072,8 @@
       "acceptance_tests": [
         "crates/end_to_end_testing/tests/virtual_input_script.rs::swipe_step_becomes_a_timed_event_sequence",
         "crates/end_to_end_testing/tests/virtual_input_script.rs::typed_text_becomes_key_events",
-        "tests/scenarios/type_in_terminal.toml"
+        "tests/scenarios/type_in_terminal.toml",
+        "the virtual touchpad declares its axis resolution, so libinput inside the virtual machine reports its size in millimetres"
       ],
       "files": [
         "crates/end_to_end_testing/src/",
@@ -4644,7 +4645,7 @@
     },
     {
       "id": "T-3001",
-      "title": "Touchpad swipe events from libinput with finger count and deltas",
+      "title": "Touchpad swipe events from libinput: finger count, travel in millimetres and the touchpad size",
       "milestone": "M3",
       "crate": "input",
       "type": "feature",
@@ -4654,7 +4655,8 @@
         "T-1042"
       ],
       "acceptance_tests": [
-        "crates/input/tests/gesture_events.rs::swipe_events_carry_finger_count_and_delta"
+        "crates/input/tests/gesture_events.rs::swipe_events_carry_finger_count_and_travel_in_millimetres",
+        "crates/input/tests/gesture_events.rs::touchpad_size_comes_from_libinput_or_the_default"
       ],
       "files": [
         "crates/input/src/",
@@ -4714,20 +4716,47 @@
       "routing": {}
     },
     {
+      "id": "T-3033",
+      "title": "One swipe transition model: progress as a share of the touchpad, spring release, edge resistance, keyboard twin",
+      "milestone": "M3",
+      "crate": "window_management",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [],
+      "acceptance_tests": [
+        "crates/window_management/tests/swipe_transition.rs::half_the_touchpad_is_half_the_transition",
+        "crates/window_management/tests/swipe_transition.rs::release_continues_at_the_finger_velocity",
+        "crates/window_management/tests/swipe_transition.rs::slow_release_below_half_returns",
+        "crates/window_management/tests/swipe_transition.rs::fast_flick_completes_below_half",
+        "crates/window_management/tests/swipe_transition.rs::keyboard_twin_plays_the_same_spring_from_rest",
+        "crates/window_management/tests/swipe_transition.rs::second_press_retargets_without_a_jump",
+        "crates/window_management/tests/swipe_transition.rs::fingers_catch_a_running_animation",
+        "crates/window_management/tests/swipe_transition.rs::progress_between_events_is_interpolated_for_the_frame_time"
+      ],
+      "files": [
+        "crates/window_management/src/",
+        "crates/window_management/tests/",
+        "docs/architecture/crates/window_management.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-3004",
-      "title": "Workspace strip geometry: offset follows the fingers 1:1, snapping by velocity",
+      "title": "Workspace strip geometry from the swipe transition, with edge resistance",
       "milestone": "M3",
       "crate": "window_management",
       "type": "feature",
       "tier": "mid",
       "dependencies": [
-        "T-3003"
+        "T-3003",
+        "T-3033"
       ],
       "acceptance_tests": [
-        "crates/window_management/tests/workspace_strip.rs::offset_equals_finger_distance_during_swipe",
-        "crates/window_management/tests/workspace_strip.rs::fast_flick_snaps_to_next_workspace",
-        "crates/window_management/tests/workspace_strip.rs::slow_release_below_half_returns",
-        "crates/window_management/tests/workspace_strip.rs::offset_stays_within_first_and_last_workspace"
+        "crates/window_management/tests/workspace_strip.rs::offset_is_the_progress_times_the_workspace_width",
+        "crates/window_management/tests/workspace_strip.rs::edges_follow_at_a_third_and_spring_back",
+        "crates/window_management/tests/workspace_strip.rs::completed_switch_lands_exactly_on_a_workspace"
       ],
       "files": [
         "crates/window_management/src/",
@@ -4774,7 +4803,7 @@
         "T-3001"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/workspace_swipe.rs::swipe_updates_move_strip_by_finger_distance",
+        "crates/compositor/tests/workspace_swipe.rs::swipe_over_half_the_touchpad_shows_the_strip_half_way",
         "crates/compositor/tests/workspace_swipe.rs::swipe_end_snaps_and_focuses_workspace"
       ],
       "files": [
@@ -4842,22 +4871,28 @@
     },
     {
       "id": "T-3009",
-      "title": "Shortcuts to switch workspaces and move windows between them",
+      "title": "Ctrl+Super+Left and Right switch workspaces, Ctrl+Super+Shift+Left and Right move the window, with the swipe's transition",
       "milestone": "M3",
       "crate": "input",
       "type": "feature",
       "tier": "small",
       "dependencies": [
         "T-3003",
-        "T-3008"
+        "T-3006",
+        "T-3008",
+        "T-3033"
       ],
       "acceptance_tests": [
-        "crates/input/tests/workspace_shortcuts.rs::super_page_down_switches_to_next_workspace",
-        "crates/input/tests/workspace_shortcuts.rs::super_shift_page_down_moves_window"
+        "crates/input/tests/workspace_shortcuts.rs::ctrl_super_right_switches_to_next_workspace",
+        "crates/input/tests/workspace_shortcuts.rs::ctrl_super_shift_right_moves_window",
+        "crates/compositor/tests/workspace_swipe.rs::keyboard_switch_plays_the_swipe_transition"
       ],
       "files": [
-        "crates/input/src/",
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
         "crates/input/Cargo.toml",
+        "crates/input/src/",
+        "docs/architecture/crates/compositor.md",
         "docs/architecture/crates/input.md"
       ],
       "manual_check": null,
@@ -4919,12 +4954,13 @@
       "type": "feature",
       "tier": "mid",
       "dependencies": [
-        "T-3011",
+        "T-3001",
         "T-3002",
-        "T-3001"
+        "T-3011",
+        "T-3033"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/overview_swipe.rs::half_swipe_shows_half_transition",
+        "crates/compositor/tests/overview_swipe.rs::half_the_touchpad_height_shows_half_the_overview_transition",
         "crates/compositor/tests/overview_swipe.rs::swipe_down_closes_overview"
       ],
       "files": [
@@ -4937,6 +4973,32 @@
       "routing": {}
     },
     {
+      "id": "T-3034",
+      "title": "Ctrl+Super+Up and Down open and close the overview with the swipe's transition; Escape closes it",
+      "milestone": "M3",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-3012",
+        "T-3008"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/overview_swipe.rs::ctrl_super_up_plays_the_overview_transition",
+        "crates/compositor/tests/overview_swipe.rs::ctrl_super_down_and_escape_close_the_overview"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/input/src/",
+        "crates/input/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-3013",
       "title": "The dock overview button opens the overview",
       "milestone": "M3",
@@ -4944,11 +5006,13 @@
       "type": "feature",
       "tier": "small",
       "dependencies": [
+        "T-2022",
         "T-3011",
-        "T-2022"
+        "T-3033"
       ],
       "acceptance_tests": [
-        "crates/shell_interface/tests/overview_button.rs::overview_button_toggles_overview"
+        "crates/shell_interface/tests/overview_button.rs::overview_button_toggles_overview",
+        "crates/compositor/tests/overview_swipe.rs::dock_button_plays_the_overview_transition"
       ],
       "files": [
         "crates/shell_interface/src/",
@@ -5209,7 +5273,7 @@
         "T-1060"
       ],
       "acceptance_tests": [
-        "tests/scenarios/workspace_swipe.toml"
+        "tests/scenarios/workspace_swipe.toml: the virtual touchpad swipes three fingers over half its width; the frame captured before release shows the strip half way, the frame after release shows the next workspace"
       ],
       "files": [
         "tests/scenarios/workspace_swipe.toml"
@@ -5231,7 +5295,7 @@
         "T-1060"
       ],
       "acceptance_tests": [
-        "tests/scenarios/overview_swipe.toml"
+        "tests/scenarios/overview_swipe.toml: four fingers over half the touchpad height show the overview half open; after release a click picks a window"
       ],
       "files": [
         "tests/scenarios/overview_swipe.toml"
@@ -5252,7 +5316,8 @@
         "T-1063"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/gesture_latency.rs::latency_is_recorded_per_gesture_update"
+        "crates/compositor/tests/gesture_latency.rs::latency_is_recorded_per_gesture_update",
+        "crates/compositor/tests/gesture_latency.rs::no_frame_is_dropped_during_a_scripted_swipe"
       ],
       "files": [
         "crates/compositor/src/",
