@@ -1,4 +1,6 @@
 use std::env::{var, var_os};
+use std::ffi::{OsStr, OsString};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::thread::Builder as ThreadBuilder;
 
@@ -6,6 +8,7 @@ use openlde_input::TerminalChoice;
 use openlde_session::SessionEnvironment;
 use tracing::warn;
 
+const TERMINAL_VARIABLE: &str = "TERMINAL";
 const SIGNAL_RESTORER: &str = "env";
 const RESTORE_TERMINATION: &str = "--default-signal=TERM";
 const THREAD_NAME: &str = "openlde-terminal";
@@ -20,19 +23,25 @@ pub(crate) fn terminal_launcher(environment: SessionEnvironment) -> Option<Box<d
     }))
 }
 
-fn installed_terminal() -> Option<String> {
+fn installed_terminal() -> Option<OsString> {
+    var_os(TERMINAL_VARIABLE)
+        .filter(|preferred| preferred.to_str().is_none())
+        .or_else(|| listed_terminal().map(PathBuf::into_os_string))
+}
+
+fn listed_terminal() -> Option<PathBuf> {
     TerminalChoice::builder()
-        .preferred(var("TERMINAL").ok())
+        .preferred(var(TERMINAL_VARIABLE).ok())
         .search_path(var_os("PATH").unwrap_or_default())
         .build()
         .program()
-        .and_then(|program| program.into_os_string().into_string().ok())
 }
 
-fn terminal_command(environment: &SessionEnvironment, program: &str) -> Command {
+fn terminal_command(environment: &SessionEnvironment, program: &OsStr) -> Command {
     let mut command = environment.command(SIGNAL_RESTORER);
     command
-        .args([RESTORE_TERMINATION, program])
+        .arg(RESTORE_TERMINATION)
+        .arg(program)
         .stdin(Stdio::null());
     command
 }

@@ -1189,6 +1189,8 @@ dependencies = [
  "openlde_window_management",
  "smithay",
  "tempfile",
+ "tracing",
+ "tracing-subscriber",
  "wayland-client",
  "wayland-protocols",
  "xcursor",

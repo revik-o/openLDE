@@ -1,0 +1,6 @@
+approve
+
+follow-up:
+1. crates/session/src/terminal_launcher.rs:27: a `$TERMINAL` that is not UTF-8 skips `TerminalChoice`, so it is never checked at startup and has no fallback to a terminal on `$PATH`. A user whose non-UTF-8 `$TERMINAL` names a missing file gets a Super+Return that does nothing, and only `env` reports it on standard error. The page documents this. Making `TerminalChoice::preferred` take an `OsString` (input crate) would give both kinds of value the same check.
+2. crates/compositor/src/shortcut_actions.rs:18: the fallback takes the first group whose keysym is printable ASCII, as acceptance test 1 says, but the brief's Notes say to take the first group whose keysym maps to a chord. The two differ only when a keymap has a non-Latin group followed by two Latin groups whose letters sit in different places, such as `ru,fr,us` with `ru` active: Super on the physical Q key gives `a` from `fr` and closes nothing. The lead should decide which rule applies; compositor.md describes the current one.
+3. The brief's manual check (`scripts/run_nested` with a non-Latin group active, Super+Q) has not been run; the implementer's journal entry says so. It goes on the human's M1 checklist.

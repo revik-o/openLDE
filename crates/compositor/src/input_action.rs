@@ -171,7 +171,7 @@ impl HeadlessState {
                 serial,
                 time,
                 |compositor, modifiers, keysym| {
-                    let shortcut = chord(keysym.modified_sym().raw(), *modifiers);
+                    let shortcut = chord(&keysym, *modifiers);
                     compositor.intercept_shortcut((keycode, state), shortcut)
                 },
             )

@@ -2791,8 +2791,24 @@
     {
       "type": "bug",
       "manual_check": "scripts/run_nested with a non-Latin layout active: Super+Q closes the focused window",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
       "milestone": "M1",
       "tier": "small",
       "id": "T-1107",
@@ -2875,6 +2891,56 @@
         "crates/compositor/src/",
         "crates/compositor/tests/",
         "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1110",
+      "title": "A non-UTF-8 $TERMINAL is checked at startup like any other: TerminalChoice takes an OsString",
+      "milestone": "M1",
+      "crate": "input",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1107"
+      ],
+      "acceptance_tests": [
+        "crates/input/tests/terminal_choice.rs::non_utf8_preferred_terminal_that_exists_is_chosen",
+        "crates/input/tests/terminal_choice.rs::non_utf8_preferred_terminal_that_is_missing_falls_back_to_the_search_path"
+      ],
+      "files": [
+        "crates/input/src/",
+        "crates/input/tests/",
+        "crates/session/src/",
+        "docs/architecture/crates/input.md",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1111",
+      "title": "Process tests survive a loaded machine: exit deadlines measured under load and set from the measurement",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [],
+      "acceptance_tests": [
+        "docs/research/exit-deadlines-under-load.md records the exit times of openlde --headless and the nested session after SIGTERM, idle and with every core busy (stress or a parallel cargo build), 50 runs each",
+        "crates/end_to_end_testing/tests/exit_deadline.rs::exit_deadline_comes_from_one_constant_shared_by_every_process_test",
+        "headless_when_requested and nested_session_quits_cleanly_with_a_window_open pass 50 runs in a row with every core busy"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/",
+        "crates/session/tests/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/end_to_end_testing.md",
+        "docs/research/"
       ],
       "manual_check": null,
       "status": "todo",

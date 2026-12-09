@@ -1,22 +1,25 @@
-use std::io::{Write, stderr};
-
 use openlde_input::{SessionShortcut, ShortcutModifiers};
 use smithay::backend::input::KeyState;
-use smithay::input::keyboard::{FilterResult, Keycode, ModifiersState};
+use smithay::input::keyboard::{FilterResult, Keycode, KeysymHandle, ModifiersState};
 use smithay::reexports::calloop::LoopSignal;
+use tracing::warn;
 
 use crate::compositor_state::HeadlessState;
 
 pub(crate) type TerminalLauncher = Box<dyn Fn() + Send>;
 
-pub(crate) fn chord(keysym: u32, modifiers: ModifiersState) -> Option<SessionShortcut> {
+pub(crate) fn chord(keysym: &KeysymHandle, modifiers: ModifiersState) -> Option<SessionShortcut> {
     let held = ShortcutModifiers::builder()
         .logo(modifiers.logo)
         .shift(modifiers.shift)
         .control(modifiers.ctrl)
         .alternate(modifiers.alt)
         .build();
-    SessionShortcut::from_chord(keysym, held)
+    SessionShortcut::from_chord(keysym.modified_sym().raw(), held).or_else(|| {
+        keysym
+            .raw_latin_sym_or_raw_current_sym()
+            .and_then(|latin| SessionShortcut::from_chord(latin.raw(), held))
+    })
 }
 
 impl HeadlessState {
@@ -54,10 +57,7 @@ impl HeadlessState {
         if let Some(launch) = &self.open_terminal {
             launch();
         } else {
-            let _ = writeln!(
-                stderr(),
-                "warning: cannot open a terminal: no terminal launcher is set"
-            );
+            warn!("cannot open a terminal: no terminal launcher is set");
         }
     }
 }

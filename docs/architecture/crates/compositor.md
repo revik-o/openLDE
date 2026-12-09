@@ -66,12 +66,12 @@ The keyboard filter in `input_action.rs` turns the modified keysym and the held 
 
 `HeadlessState::act_on_shortcut` (`shortcut_actions.rs`) is the one dispatch function, run by `apply_input`, so it is the same for every backend and for `RunningCompositor::press_key`:
 
-- `OpenTerminal` calls the `open_terminal` closure of the `Compositor` builder on the compositor thread, so the closure must not block. Without one, the chord is still swallowed and a warning is written to standard error (this crate has no logging dependency).
+- `OpenTerminal` calls the `open_terminal` closure of the `Compositor` builder on the compositor thread, so the closure must not block. Without one, the chord is still swallowed and a `tracing` warning is logged.
 - `CloseWindow` sends `xdg_toplevel.close` to the window list's focused window through `close_window`, the same function the title bar's close button uses.
 - `QuitSession` stops the compositor's event loop through the `LoopSignal` kept in `HeadlessState`, so `RunningCompositor::run_until` returns `Ok(())` as after its shutdown source fires. A headless compositor's thread ends, and the waiting `run_until` joins it.
 - `SwitchToVirtualTerminal` is left to the DRM input source, which gets the shortcut back from `apply_input` (see Virtual terminals).
 
-The keysym comes from the active layout group, so with a non-Latin group active Super+Q does not match; Super+Return and Super+Shift+Escape do.
+The modified keysym comes from the active layout group. When it is no chord, `chord` tries Smithay's `raw_latin_sym_or_raw_current_sym`: the unshifted keysym of the active group when that is ASCII or has no character, otherwise the key's keysym in the first group that has a printable ASCII one. So Super+Q works with a `ru` group active in a `us,ru` keymap, while a Latin group such as `fr` keeps its own letter positions. A keymap without any Latin group has no Super+Q.
 
 ## Pointer
 

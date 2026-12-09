@@ -1,5 +1,8 @@
 mod focus_support;
 
+use std::env::{current_exe, var_os};
+use std::io::Result as InputOutputResult;
+use std::process::{Command, Output};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel as reply_channel;
@@ -8,9 +11,11 @@ use std::time::Duration;
 
 use bon::Builder;
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
+use openlde_configuration::KeyboardLayout;
 use openlde_end_to_end_testing::{TestClient, TestWindow, runtime_directory};
 use smithay::reexports::calloop::channel::channel;
 use tempfile::TempDir;
+use tracing_subscriber::fmt;
 
 use focus_support::{dispatch_while, geometry_of, open_coloured_window};
 
@@ -20,10 +25,12 @@ const RETURN_KEY_CODE: u32 = 28;
 const MARKER_KEY_CODE: u32 = 30;
 const SHIFT_KEY_CODE: u32 = 42;
 const SUPER_KEY_CODE: u32 = 125;
+const CAPS_LOCK_KEY_CODE: u32 = 58;
 const LEFT_BUTTON: u32 = 0x110;
 const INSET: i32 = 4;
 const COLOUR: [u8; 3] = [60, 40, 120];
 const QUIT_TIMEOUT: Duration = Duration::from_secs(1);
+const LOGGING_CHILD: &str = "OPENLDE_SHORTCUT_LOGGING_CHILD";
 
 type Launcher = Box<dyn Fn() + Send>;
 
@@ -35,10 +42,18 @@ struct ShortcutDesktop {
 }
 
 fn start_desktop(launcher: Option<Launcher>) -> Option<ShortcutDesktop> {
+    start_desktop_with(KeyboardLayout::default(), launcher)
+}
+
+fn start_desktop_with(
+    layout: KeyboardLayout,
+    launcher: Option<Launcher>,
+) -> Option<ShortcutDesktop> {
     let directory = runtime_directory("openlde-shortcut-test-").ok()?;
     let running = Compositor::builder()
         .runtime_directory(directory.path().to_path_buf())
         .socket_name("wayland")
+        .keyboard_layout(layout)
         .maybe_open_terminal(launcher)
         .build()
         .start_headless()
@@ -78,6 +93,20 @@ fn press_return_chord(
     release_in_order(running, &released)
 }
 
+fn log_return_chord_to_standard_output() -> Option<()> {
+    fmt().with_ansi(false).try_init().ok()?;
+    let desktop = start_desktop(None)?;
+    press_return_chord(&desktop.running, [RETURN_KEY_CODE, SUPER_KEY_CODE]).ok()?;
+    desktop.running.stop().ok()
+}
+
+fn rerun_as_logging_child(test_name: &str) -> InputOutputResult<Output> {
+    Command::new(current_exe()?)
+        .args([test_name, "--exact", "--include-ignored", "--nocapture"])
+        .env(LOGGING_CHILD, "1")
+        .output()
+}
+
 impl ShortcutDesktop {
     fn type_marker(&mut self, receiver: &TestWindow) -> Result<(), CompositorError> {
         press_in_order(&self.running, &[MARKER_KEY_CODE])?;
@@ -86,6 +115,19 @@ impl ShortcutDesktop {
             !receiver.received_keys().contains(&(MARKER_KEY_CODE, false))
         })
         .map_err(|_| CompositorError::Unavailable)
+    }
+
+    fn type_super_q_in_second_group(
+        &mut self,
+        receiver: &TestWindow,
+    ) -> Result<(), CompositorError> {
+        press_in_order(&self.running, &[CAPS_LOCK_KEY_CODE])?;
+        release_in_order(&self.running, &[CAPS_LOCK_KEY_CODE])?;
+        press_in_order(&self.running, &[SUPER_KEY_CODE, Q_KEY_CODE])?;
+        release_in_order(&self.running, &[Q_KEY_CODE, SUPER_KEY_CODE])?;
+        dispatch_while(&mut self.client, || !receiver.close_requested())
+            .map_err(|_| CompositorError::Unavailable)?;
+        self.type_marker(receiver)
     }
 
     fn click_window(&self, title: &str) -> Option<()> {
@@ -197,5 +239,51 @@ fn quit_chord_ends_run_until() {
     assert!(
         matches!(ended, Ok(Ok(()))),
         "run_until did not return Ok within one second of Super+Shift+Escape: {ended:?}"
+    );
+}
+
+#[test]
+fn super_q_closes_the_window_while_a_cyrillic_layout_is_active() {
+    let layout = KeyboardLayout::builder()
+        .layout("us,ru")
+        .options("grp:caps_toggle")
+        .build();
+    let mut desktop = start_desktop_with(layout, None).expect("start the compositor and connect");
+    let focused = open_coloured_window(&mut desktop.client, ("Focused", COLOUR)).expect("map");
+
+    desktop
+        .type_super_q_in_second_group(&focused)
+        .expect("switch to the ru group, type Super+Q and the marker key");
+
+    assert_eq!(
+        (
+            marker_arrived(&focused),
+            focused.close_requested(),
+            events_of(&focused, Q_KEY_CODE),
+        ),
+        (true, true, Vec::new()),
+        "with the ru group active, Super+Q must send xdg_toplevel.close to the focused window, and the client must receive neither a press nor a release of the key"
+    );
+}
+
+#[test]
+fn super_return_without_a_launcher_logs_a_warning() {
+    if var_os(LOGGING_CHILD).is_some() {
+        log_return_chord_to_standard_output().expect("type Super+Return with logging");
+        return;
+    }
+
+    let output = rerun_as_logging_child("super_return_without_a_launcher_logs_a_warning")
+        .expect("run this test again in a process of its own");
+
+    let logged = String::from_utf8_lossy(&output.stdout);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    let warned = logged
+        .lines()
+        .any(|line| line.contains("WARN") && line.contains("terminal"));
+    assert_eq!(
+        (output.status.success(), warned, errors.contains("terminal")),
+        (true, true, false),
+        "Super+Return without a launcher must log a tracing event at level WARN that mentions the terminal and write nothing about it to standard error\nstandard output:\n{logged}\nstandard error:\n{errors}"
     );
 }
