@@ -1,0 +1,5 @@
+approve
+
+follow-up:
+1. crates/compositor/src/xdg_shell_handler.rs:130: no acceptance test observes the `leave_window_list` change that the brief's Notes ask for. With the unconditional `synchronize_keyboard_focus` restored, all three popup acceptance tests stay green, because Smithay's `PopupKeyboardGrab::set_focus` ignores focus changes while a grab is active. The change is harmless and the Notes ask for it, so it does not block. The brief's "The defect" paragraph names the wrong cause: what actually fixes acceptance test 1 is `release_superseded_pointer_grab` (crates/compositor/src/popup_grab.rs:26). Without that call, test 1 fails with `[window, leave, first menu, leave, second menu, leave, window]`. The lead may want to correct docs/research/sublime-popups.md so later tasks don't build on the wrong cause.
+2. Manual check from the brief (Sublime Text or gedit in `scripts/run_nested`) is still not done. The automated tests use a test client that destroys and grabs in one flush, which is how GTK is described as working; a real GTK menu bar has not yet confirmed it.

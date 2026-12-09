@@ -1,100 +1,19 @@
 mod popup_support;
+mod registry_support;
 
-use std::time::Duration;
-
-use bon::Builder;
-use openlde_compositor::RunningCompositor;
 use openlde_end_to_end_testing::{
-    Anchor, ConstraintAdjustment, Gravity, PointerEvent, PopupRequest, TestClient, TestPopup,
-    TestWindow,
+    Anchor, ConstraintAdjustment, Gravity, PointerEvent, PopupRequest, TestClient,
 };
-use openlde_window_management::Rectangle as OutputRectangle;
 
 use popup_support::{
-    LEFT_BUTTON, OUTPUT_HEIGHT, PARENT_COLOUR, POPUP_COLOUR, centre_of, click_at,
-    dispatch_both_for, dispatch_while, first_wrong_pixel, flipping_menu, hover_popup, menu_request,
-    newest_geometry, on_output, open_parent, open_shadowed_parent, pixel_is, pressed_buttons,
+    FocusClient, LEFT_BUTTON, MENU_ORIGIN, MENU_SIZE, OUTPUT_HEIGHT, PARENT_COLOUR, PARENT_SIZE,
+    POPUP_COLOUR, click_inside_popup, click_outside_popup, click_upper_window, destroy_popup,
+    dispatch_while, first_wrong_pixel, flipping_menu, hover_popup, menu_request, newest_geometry,
+    on_output, open_shadowed_parent, open_single, open_two_clients, pixel_is, pressed_buttons,
     relative, shadowed_inset, start_popup_compositor,
 };
 
-const PARENT_SIZE: (u32, u32) = (200, 100);
 const TALL_PARENT_SIZE: (u32, u32) = (200, 400);
-const MENU_ORIGIN: (u32, u32) = (20, 30);
-const MENU_SIZE: (u32, u32) = (80, 50);
-const SETTLE_TIME: Duration = Duration::from_millis(150);
-
-#[derive(Builder)]
-struct TwoClients {
-    lower_client: TestClient,
-    lower_window: TestWindow,
-    upper_client: TestClient,
-    upper_window: TestWindow,
-    lower_geometry: OutputRectangle,
-    upper_geometry: OutputRectangle,
-}
-
-fn open_single(
-    running: &RunningCompositor,
-    size: (u32, u32),
-) -> Option<(TestClient, TestWindow, OutputRectangle)> {
-    let mut client = TestClient::connect(running.socket_path()).ok()?;
-    let window = open_parent(&mut client, size).ok()?;
-    let geometry = newest_geometry(running)?;
-    Some((client, window, geometry))
-}
-
-fn open_two_clients(running: &RunningCompositor) -> Option<TwoClients> {
-    let (lower_client, lower_window, lower_geometry) = open_single(running, PARENT_SIZE)?;
-    let (upper_client, upper_window, upper_geometry) = open_single(running, PARENT_SIZE)?;
-    Some(
-        TwoClients::builder()
-            .lower_client(lower_client)
-            .lower_window(lower_window)
-            .upper_client(upper_client)
-            .upper_window(upper_window)
-            .lower_geometry(lower_geometry)
-            .upper_geometry(upper_geometry)
-            .build(),
-    )
-}
-
-fn click_upper_window(running: &RunningCompositor, scene: &mut TwoClients) -> Option<()> {
-    click_at(running, centre_of(scene.upper_geometry)).ok()?;
-    let window = &scene.upper_window;
-    dispatch_while(&mut scene.upper_client, || {
-        pressed_buttons(&window.pointer_events()).is_empty()
-    })
-    .ok()
-}
-
-fn click_inside_popup(
-    running: &RunningCompositor,
-    scene: &mut TwoClients,
-    popup: &TestPopup,
-) -> Option<()> {
-    let area = on_output(scene.upper_geometry, relative(MENU_ORIGIN, MENU_SIZE))?;
-    click_at(running, centre_of(area)).ok()?;
-    dispatch_while(&mut scene.upper_client, || {
-        pressed_buttons(&popup.pointer_events()).is_empty()
-    })
-    .ok()
-}
-
-fn click_outside_popup(
-    running: &RunningCompositor,
-    scene: &mut TwoClients,
-    popup: &TestPopup,
-) -> Option<()> {
-    let lower = scene.lower_geometry;
-    click_at(running, (f64::from(lower.x + 1), f64::from(lower.y + 1))).ok()?;
-    dispatch_while(&mut scene.upper_client, || !popup.dismissed()).ok()?;
-    dispatch_both_for(
-        &mut scene.lower_client,
-        &mut scene.upper_client,
-        SETTLE_TIME,
-    )
-    .ok()
-}
 
 fn motion_reached(events: &[PointerEvent], (x, y): (f64, f64)) -> bool {
     events.contains(&PointerEvent::Motion { x, y })
@@ -281,5 +200,95 @@ fn popup_is_placed_from_the_parent_window_geometry() {
         flipping_popup.configured_rectangle(),
         Some(flipped),
         "the menu overflows the output by the shadow width and must flip above its anchor"
+    );
+}
+
+#[test]
+fn menu_opened_in_the_flush_that_destroys_the_previous_menu_keeps_keyboard_focus() {
+    let running = start_popup_compositor("popup-menu-bar").expect("start headless compositor");
+    let mut client = FocusClient::with_focused_window(running.socket_path())
+        .expect("map a window that has keyboard focus");
+    let first = client
+        .request_popup(("first menu", true))
+        .expect("request the first menu");
+    client.settle().expect("open the first menu");
+    assert_eq!(
+        client.focus_history().last(),
+        Some(&Some("first menu")),
+        "the first grabbing menu must have keyboard focus"
+    );
+
+    destroy_popup(first);
+    let _second = client
+        .request_popup(("second menu", true))
+        .expect("request the second menu");
+    client.settle().expect("replace the menu in one flush");
+
+    let history = client.focus_history();
+    assert_eq!(
+        history.last(),
+        Some(&Some("second menu")),
+        "the last keyboard enter must be for the new menu with no leave after it, got {history:?}"
+    );
+}
+
+#[test]
+fn destroying_a_popup_surface_does_not_move_keyboard_focus() {
+    let running = start_popup_compositor("popup-destroyed").expect("start headless compositor");
+    let mut client = FocusClient::with_focused_window(running.socket_path())
+        .expect("map a window that has keyboard focus");
+    let tooltip = client
+        .request_popup(("tooltip", false))
+        .expect("request a popup without a grab");
+    let first = client
+        .request_popup(("first menu", true))
+        .expect("request the first menu");
+    client.settle().expect("open the first menu");
+    destroy_popup(first);
+    client.settle().expect("close the first menu");
+    let _menu = client
+        .request_popup(("second menu", true))
+        .expect("request the second menu");
+    client.settle().expect("open the second menu");
+    let before = client.focus_history();
+    assert_eq!(
+        before.last(),
+        Some(&Some("second menu")),
+        "the second grabbing menu must have keyboard focus"
+    );
+
+    destroy_popup(tooltip);
+    client.settle().expect("destroy the popup without a grab");
+
+    assert_eq!(
+        client.focus_history(),
+        before,
+        "destroying a popup surface must not move keyboard focus"
+    );
+}
+
+#[test]
+fn closing_the_last_grabbing_menu_gives_keyboard_focus_back_to_the_window_at_once() {
+    let running = start_popup_compositor("popup-menu-closed").expect("start headless compositor");
+    let mut client = FocusClient::with_focused_window(running.socket_path())
+        .expect("map a window that has keyboard focus");
+    let menu = client
+        .request_popup(("first menu", true))
+        .expect("request the menu");
+    client.settle().expect("open the menu");
+    assert_eq!(
+        client.focus_history().last(),
+        Some(&Some("first menu")),
+        "the grabbing menu must have keyboard focus"
+    );
+
+    destroy_popup(menu);
+    client.settle().expect("close the menu");
+
+    let history = client.focus_history();
+    assert_eq!(
+        history.last(),
+        Some(&Some("window")),
+        "the window must get keyboard focus back without a key press, got {history:?}"
     );
 }

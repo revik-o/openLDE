@@ -1,3 +1,4 @@
+mod registry_support;
 mod support;
 mod window_list_support;
 

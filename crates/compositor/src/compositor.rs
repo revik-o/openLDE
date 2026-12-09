@@ -224,6 +224,7 @@ fn serve_pending_clients(
 ) -> InputOutputResult<()> {
     with_display(display, |display| display.dispatch_clients(state))?;
     state.popups.cleanup();
+    state.follow_ended_popup_grab();
     state.refresh_title_bars(None);
     state.send_due_initial_configures();
     state.refresh_pointer_focus();

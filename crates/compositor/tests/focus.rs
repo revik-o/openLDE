@@ -81,6 +81,18 @@ impl FocusDesktop {
         .map_err(|_| CompositorError::Unavailable)
     }
 
+    fn destroy_window(&mut self, index: usize) -> Result<(), CompositorError> {
+        drop(self.windows.remove(index));
+        let remaining = self.windows.len();
+        let running = &self.running;
+        dispatch_while(&mut self.client, || {
+            running
+                .window_list_snapshot()
+                .is_ok_and(|records| records.len() > remaining)
+        })
+        .map_err(|_| CompositorError::Unavailable)
+    }
+
     fn typed_keys(&self) -> Vec<Vec<(u32, bool)>> {
         self.windows.iter().map(TestWindow::received_keys).collect()
     }
@@ -135,21 +147,28 @@ fn closing_the_focused_window_focuses_the_next() {
 
     desktop.click_window(1).expect("click the middle window");
     desktop.click_window(0).expect("click the lowest window");
-    let closed = desktop.windows.remove(0);
-    drop(closed);
-    let remaining = desktop.windows.len();
-    let running = &desktop.running;
-    dispatch_while(&mut desktop.client, || {
-        running
-            .window_list_snapshot()
-            .is_ok_and(|records| records.len() > remaining)
-    })
-    .expect("wait for the window to close");
+    desktop.destroy_window(0).expect("close the lowest window");
     desktop.type_key(0).expect("type a key");
 
     assert_eq!(
         desktop.typed_keys(),
         vec![TYPED.to_vec(), Vec::new()],
         "the window below the closed one did not receive the key press and release alone"
+    );
+}
+
+#[test]
+fn destroying_the_focused_window_still_focuses_the_next() {
+    let mut desktop = open_desktop("focus-destroy", 2).expect("map two windows");
+
+    desktop
+        .destroy_window(1)
+        .expect("destroy the focused window");
+    desktop.type_key(0).expect("type a key");
+
+    assert_eq!(
+        desktop.typed_keys(),
+        vec![TYPED.to_vec()],
+        "the remaining window did not receive the key press and release"
     );
 }

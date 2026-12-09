@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::error::Error;
 use std::fs::File;
 use std::os::fd::AsFd;
@@ -8,14 +7,15 @@ use std::path::Path;
 use bon::Builder;
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_compositor::WlCompositor;
-use wayland_client::protocol::wl_registry::{Event as RegistryEvent, WlRegistry};
 use wayland_client::protocol::wl_shm::{Format, WlShm};
 use wayland_client::protocol::wl_shm_pool::WlShmPool;
 use wayland_client::protocol::wl_surface::WlSurface;
-use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, delegate_noop};
+use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle, delegate_noop};
 use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEvent, XdgSurface};
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 use wayland_protocols::xdg::shell::client::xdg_wm_base::XdgWmBase;
+
+use crate::registry_support::GlobalNames;
 
 pub const WIDTH: i32 = 320;
 pub const HEIGHT: i32 = 200;
@@ -27,23 +27,6 @@ type ClientResult<Value> = Result<Value, Box<dyn Error>>;
 #[derive(Default)]
 struct RenamableEvents {
     configure_serial: Option<u32>,
-    global_names: HashMap<String, u32>,
-}
-
-impl RenamableEvents {
-    fn bind<Interface>(
-        &self,
-        registry: &WlRegistry,
-        handle: &QueueHandle<Self>,
-    ) -> ClientResult<Interface>
-    where
-        Interface: Proxy + 'static,
-        Self: Dispatch<Interface, ()>,
-    {
-        let interface = Interface::interface().name;
-        let name = self.global_names.get(interface).ok_or("missing global")?;
-        Ok(registry.bind(*name, 1, handle, ()))
-    }
 }
 
 #[derive(Builder)]
@@ -61,14 +44,13 @@ impl RenamableWindow {
         application_identifier: &str,
     ) -> ClientResult<Self> {
         let connection = Connection::from_socket(UnixStream::connect(socket_path)?)?;
+        let globals = GlobalNames::collect(&connection).ok_or("no registry")?;
         let mut queue = connection.new_event_queue::<RenamableEvents>();
         let handle = queue.handle();
-        let registry = connection.display().get_registry(&handle, ());
         let mut events = RenamableEvents::default();
-        queue.roundtrip(&mut events)?;
-        let compositor: WlCompositor = events.bind(&registry, &handle)?;
-        let shared_memory: WlShm = events.bind(&registry, &handle)?;
-        let shell: XdgWmBase = events.bind(&registry, &handle)?;
+        let compositor: WlCompositor = globals.bind(&handle, 1).ok_or("no compositor")?;
+        let shared_memory: WlShm = globals.bind(&handle, 1).ok_or("no shared memory")?;
+        let shell: XdgWmBase = globals.bind(&handle, 1).ok_or("no shell")?;
         let surface = compositor.create_surface(&handle, ());
         let shell_surface = shell.get_xdg_surface(&surface, &handle, ());
         let toplevel = shell_surface.get_toplevel(&handle, ());
@@ -104,24 +86,6 @@ impl RenamableWindow {
     pub fn process_requests(&mut self) -> ClientResult<()> {
         self.queue.roundtrip(&mut RenamableEvents::default())?;
         Ok(())
-    }
-}
-
-impl Dispatch<WlRegistry, ()> for RenamableEvents {
-    fn event(
-        state: &mut Self,
-        _registry: &WlRegistry,
-        event: RegistryEvent,
-        _data: &(),
-        _connection: &Connection,
-        _queue: &QueueHandle<Self>,
-    ) {
-        if let RegistryEvent::Global {
-            name, interface, ..
-        } = event
-        {
-            state.global_names.insert(interface, name);
-        }
     }
 }
 

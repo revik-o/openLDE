@@ -127,8 +127,9 @@ impl HeadlessState {
     }
 
     pub(crate) fn leave_window_list(&mut self, surface: &WlSurface) {
-        self.windows.remove(surface);
-        self.synchronize_keyboard_focus();
+        if self.windows.remove(surface) {
+            self.synchronize_keyboard_focus();
+        }
     }
 
     pub(crate) fn place_waiting_windows(&mut self) {

@@ -23,6 +23,7 @@ impl HeadlessState {
             return;
         };
         self.popup_grab = Some(grab.clone());
+        self.release_superseded_pointer_grab(&seat, serial);
         if let Some(keyboard) = seat.get_keyboard() {
             keyboard.set_focus(self, grab.current_grab(), serial);
             keyboard.set_grab(self, PopupKeyboardGrab::new(&grab), serial);
@@ -31,6 +32,21 @@ impl HeadlessState {
             pointer.set_grab(self, PopupPointerGrab::new(&grab), serial, Focus::Keep);
         } else {
             grab.ungrab(PopupUngrabStrategy::All);
+        }
+    }
+
+    fn release_superseded_pointer_grab(&mut self, seat: &Seat<Self>, serial: Serial) {
+        let superseded = seat
+            .get_keyboard()
+            .is_some_and(|keyboard| keyboard.has_grab(serial));
+        if let Some(pointer) = seat.get_pointer().filter(|_| superseded) {
+            pointer.unset_grab(self, SERIAL_COUNTER.next_serial(), InputTime::now());
+        }
+    }
+
+    pub(crate) fn follow_ended_popup_grab(&mut self) {
+        if self.popup_grab.take_if(|grab| grab.has_ended()).is_some() {
+            self.synchronize_keyboard_focus();
         }
     }
 

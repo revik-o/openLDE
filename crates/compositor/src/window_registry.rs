@@ -245,11 +245,13 @@ impl WindowRegistry {
         .find_map(|ancestor| self.identifier_of(&ancestor))
     }
 
-    pub(crate) fn remove(&mut self, surface: &WlSurface) {
-        if let Some(identifier) = self.identifier_of(surface) {
-            self.windows.remove(identifier);
-            self.toplevels.remove(&identifier);
-        }
+    pub(crate) fn remove(&mut self, surface: &WlSurface) -> bool {
+        let Some(identifier) = self.identifier_of(surface) else {
+            return false;
+        };
+        self.windows.remove(identifier);
+        self.toplevels.remove(&identifier);
+        true
     }
 
     pub(crate) fn geometry(&self, identifier: WindowIdentifier) -> Option<Rectangle> {

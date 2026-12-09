@@ -12,14 +12,24 @@ use openlde_end_to_end_testing::{
 };
 use openlde_window_management::Rectangle as OutputRectangle;
 
+mod focus_client;
+mod focus_events;
 mod shadowed;
+mod two_clients;
 
+pub use focus_client::{FocusClient, destroy_popup};
 pub use shadowed::{
     flipping_menu, hover_popup, menu_request, open_shadowed_parent, shadowed_inset,
+};
+pub use two_clients::{
+    click_inside_popup, click_outside_popup, click_upper_window, open_two_clients,
 };
 
 pub const OUTPUT_HEIGHT: i32 = 480;
 pub const LEFT_BUTTON: u32 = 0x110;
+pub const PARENT_SIZE: (u32, u32) = (200, 100);
+pub const MENU_ORIGIN: (u32, u32) = (20, 30);
+pub const MENU_SIZE: (u32, u32) = (80, 50);
 pub const PARENT_COLOUR: [u8; 4] = [200, 40, 60, 255];
 pub const POPUP_COLOUR: [u8; 4] = [240, 200, 20, 255];
 const OUTPUT_WIDTH: u32 = 640;
@@ -64,6 +74,16 @@ fn open_parent_with_geometry(
         .maybe_window_geometry(geometry)
         .build();
     client.open_window(&request)
+}
+
+pub fn open_single(
+    running: &RunningCompositor,
+    size: (u32, u32),
+) -> Option<(TestClient, TestWindow, OutputRectangle)> {
+    let mut client = TestClient::connect(running.socket_path()).ok()?;
+    let window = open_parent(&mut client, size).ok()?;
+    let geometry = newest_geometry(running)?;
+    Some((client, window, geometry))
 }
 
 pub fn newest_geometry(running: &RunningCompositor) -> Option<OutputRectangle> {
