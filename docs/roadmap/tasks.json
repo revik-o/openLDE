@@ -2963,6 +2963,28 @@
       "routing": {}
     },
     {
+      "id": "T-1112",
+      "title": "A hung environment publisher still leaves the withdrawal 200 ms of the exit second",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1098"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/environment_withdrawal.rs::hung_publisher_still_leaves_the_withdrawal_time_to_finish"
+      ],
+      "files": [
+        "crates/session/src/",
+        "crates/session/tests/",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1052",
       "title": "Services runtime: tokio worker thread, supervised tasks, channel into calloop",
       "milestone": "M1",
