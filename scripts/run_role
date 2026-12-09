@@ -63,11 +63,8 @@ def task_record(task_id):
     return next((task for task in tasks if task.get("id") == task_id), {})
 
 
-SAME_VENDOR_REVIEW_UNTIL = datetime(2026, 12, 12, tzinfo=timezone.utc)
-
-
 def same_vendor_review_allowed():
-    return os.environ.get("OPENLDE_SAME_VENDOR_REVIEW") == "Q-0028" and now() < SAME_VENDOR_REVIEW_UNTIL
+    return os.environ.get("OPENLDE_SAME_VENDOR_REVIEW") == "Q-0028"
 
 
 def excluded_vendors(role_configuration, task_id):
@@ -243,8 +240,10 @@ def rescue(role, start_commit):
     return branch
 
 
-def guard(role, start_commit):
-    completed = subprocess.run([str(GUARD), role, start_commit], cwd=REPOSITORY, capture_output=True, text=True)
+def guard(role, start_commit, run_id):
+    environment = dict(os.environ, OPENLDE_RUN_ID=run_id)
+    completed = subprocess.run([str(GUARD), role, start_commit], cwd=REPOSITORY, capture_output=True, text=True,
+                               env=environment)
     return completed.returncode, completed.stdout.strip()
 
 
@@ -287,7 +286,7 @@ def run_foreground(role, task, options):
     if tool is None:
         print(f"run_role: {output}", file=sys.stderr)
         return NO_CANDIDATE
-    guard_code, guard_report = guard(role, start_commit)
+    guard_code, guard_report = guard(role, start_commit, run_id)
     rescued = rescue(role, start_commit) if guard_code == 2 else None
     summary = session_summary(output)
     entry = {

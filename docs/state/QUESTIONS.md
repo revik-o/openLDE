@@ -710,7 +710,9 @@ being written.
 Recommendation: B. Opus has been a careful reviewer (T-1011 round 3 used a mutation to check
 a test), and the later Codex audit keeps the two-vendor check.
 
-Answer:
+Answer: (Human answer, in chat, 2026-12-09) Codex and Antigravity are unavailable; use the Claude
+models for every role. The lead keeps B: Claude Opus reviews Claude Sonnet's work, and the Codex
+audit runs whenever Codex returns.
 
 ## Q-0029 (2026-12-06) T-1015 tests cannot live in end_to_end_testing under the dependency rule
 
@@ -742,7 +744,7 @@ file that does not exist.
 Answer: (lead, nothing needed from the human) B: the tests move to `crates/session/tests/nested_session.rs`; the brief and tasks.json are updated.
 Answer: (Human answer) B
 
-Lead: `scripts/run_role` honours `OPENLDE_SAME_VENDOR_REVIEW=Q-0028` until 2026-12-12 00:00 UTC; each task reviewed this way gets a Codex review after 2026-12-11 (queued in .tools/role_queue.jsonl).
+Lead: `scripts/run_role` honours `OPENLDE_SAME_VENDOR_REVIEW=Q-0028` (no end date since the 2026-12-09 answer); each task reviewed this way gets a Codex review after 2026-12-11 (queued in .tools/role_queue.jsonl).
 
 ## Q-0030 (2026-12-06) Start M2 tasks that do not touch the compositor before the M1 gate?
 
@@ -888,4 +890,6 @@ time, and the tree still had the exit wait that ADR-0027 fixes. That is still a 
 
 Recommendation: A.
 
-Answer:
+Answer: (Human answer) A.
+Lead note: done; on a red check the guard copies `target/check/` to
+`target/role_runs/<run_id>/check/` and names that path in the ledger's guard text.
