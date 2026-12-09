@@ -1,6 +1,6 @@
 # ADR-0033: Gesture transitions follow the fingers as a share of the touchpad, and every gesture has a keyboard twin
 
-Date: 2026-12-09 · Status: accepted · Refines the plan's M3 ("swipes follow your fingers 1:1")
+Date: 2026-12-09 · Status: accepted, point 4 and the table amended by ADR-0036 · Refines the plan's M3 ("swipes follow your fingers 1:1")
 
 ## Context
 On 2026-12-09 the human set the rules for touchpad gestures, the one place where openLDE

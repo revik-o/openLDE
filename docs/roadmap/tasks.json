@@ -2704,6 +2704,40 @@
       ]
     },
     {
+      "type": "feature",
+      "manual_check": "scripts/run_nested: windows have soft shadows; the focused window's shadow is larger",
+      "status": "todo",
+      "routing": {},
+      "id": "T-1106",
+      "title": "Windows cast soft shadows, larger for the focused window",
+      "milestone": "M1",
+      "crate": "compositor",
+      "tier": "mid",
+      "dependencies": [
+        "T-1104"
+      ],
+      "acceptance_tests": [
+        "crates/theme/tests/shadow_tokens.rs::focused_shadow_is_larger_and_darker_than_unfocused",
+        "crates/shell_interface/tests/window_shadow.rs::shadow_fades_outward_and_follows_the_corner_radius",
+        "crates/compositor/tests/window_shadows.rs::decorated_window_casts_a_shadow_around_and_below_it",
+        "crates/compositor/tests/window_shadows.rs::focused_window_shadow_is_larger",
+        "crates/compositor/tests/window_shadows.rs::client_side_window_with_shadow_margins_gets_no_second_shadow",
+        "crates/compositor/tests/window_shadows.rs::fullscreen_and_maximized_windows_have_no_shadow",
+        "crates/compositor/tests/window_shadows.rs::moving_a_window_leaves_no_shadow_behind"
+      ],
+      "files": [
+        "crates/theme/src/",
+        "crates/theme/tests/",
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/theme.md",
+        "docs/architecture/crates/shell_interface.md",
+        "docs/architecture/crates/compositor.md"
+      ]
+    },
+    {
       "id": "T-1052",
       "title": "Services runtime: tokio worker thread, supervised tasks, channel into calloop",
       "milestone": "M1",
@@ -4224,7 +4258,7 @@
     },
     {
       "id": "T-2038",
-      "title": "Portal backend Settings interface: colour scheme and accent colour",
+      "title": "Portal Settings interface inside the openlde process: colour scheme and accent colour (ADR-0034)",
       "milestone": "M2",
       "crate": "portal_backend",
       "type": "feature",
@@ -4235,11 +4269,14 @@
       ],
       "acceptance_tests": [
         "crates/portal_backend/tests/settings_portal.rs::color_scheme_reads_prefer_dark_in_dark_mode",
-        "crates/portal_backend/tests/settings_portal.rs::scheme_change_emits_setting_changed"
+        "crates/portal_backend/tests/settings_portal.rs::scheme_change_emits_setting_changed",
+        "crates/session/tests/portal_service.rs::session_owns_the_openlde_portal_name"
       ],
       "files": [
-        "crates/portal_backend/src/",
         "crates/portal_backend/Cargo.toml",
+        "crates/portal_backend/src/",
+        "crates/session/Cargo.toml",
+        "crates/session/src/",
         "docs/architecture/crates/portal_backend.md"
       ],
       "manual_check": null,
@@ -4248,7 +4285,7 @@
     },
     {
       "id": "T-2039",
-      "title": "Portal backend registration: D-Bus service file and portals.conf",
+      "title": "Portal registration: openlde.portal and openlde-portals.conf, no separate backend program (ADR-0034)",
       "milestone": "M2",
       "crate": "packaging",
       "type": "packaging",
@@ -4257,7 +4294,7 @@
         "T-2038"
       ],
       "acceptance_tests": [
-        "data/xdg-desktop-portal/openlde.portal and the D-Bus service file are installed by the developer install"
+        "data/xdg-desktop-portal/openlde.portal and openlde-portals.conf are installed by the developer install; no D-Bus activation file and no portal binary are installed"
       ],
       "files": [
         "data/",
@@ -4717,7 +4754,7 @@
     },
     {
       "id": "T-3033",
-      "title": "One swipe transition model: progress as a share of the touchpad, spring release, edge resistance, keyboard twin",
+      "title": "One swipe transition model: progress as a share of the touchpad, rubber band, spring release, keyboard twin",
       "milestone": "M3",
       "crate": "window_management",
       "type": "feature",
@@ -4731,7 +4768,12 @@
         "crates/window_management/tests/swipe_transition.rs::keyboard_twin_plays_the_same_spring_from_rest",
         "crates/window_management/tests/swipe_transition.rs::second_press_retargets_without_a_jump",
         "crates/window_management/tests/swipe_transition.rs::fingers_catch_a_running_animation",
-        "crates/window_management/tests/swipe_transition.rs::progress_between_events_is_interpolated_for_the_frame_time"
+        "crates/window_management/tests/swipe_transition.rs::progress_between_events_is_interpolated_for_the_frame_time",
+        "crates/window_management/tests/swipe_transition.rs::one_gesture_moves_at_most_one_step",
+        "crates/window_management/tests/swipe_transition.rs::overshoot_up_to_ten_percent_is_shown_exactly",
+        "crates/window_management/tests/swipe_transition.rs::overshoot_never_shows_more_than_a_quarter_step",
+        "crates/window_management/tests/swipe_transition.rs::release_after_overshoot_springs_back_to_the_end",
+        "crates/window_management/tests/swipe_transition.rs::keyboard_twin_never_overshoots"
       ],
       "files": [
         "crates/window_management/src/",
@@ -4744,7 +4786,7 @@
     },
     {
       "id": "T-3004",
-      "title": "Workspace strip geometry from the swipe transition, with edge resistance",
+      "title": "Workspace strip geometry from the swipe transition, with the rubber band at its ends",
       "milestone": "M3",
       "crate": "window_management",
       "type": "feature",
@@ -4755,7 +4797,7 @@
       ],
       "acceptance_tests": [
         "crates/window_management/tests/workspace_strip.rs::offset_is_the_progress_times_the_workspace_width",
-        "crates/window_management/tests/workspace_strip.rs::edges_follow_at_a_third_and_spring_back",
+        "crates/window_management/tests/workspace_strip.rs::past_the_last_workspace_the_rubber_band_shows_the_overshoot",
         "crates/window_management/tests/workspace_strip.rs::completed_switch_lands_exactly_on_a_workspace"
       ],
       "files": [
@@ -4974,7 +5016,7 @@
     },
     {
       "id": "T-3034",
-      "title": "Ctrl+Super+Up and Down open and close the overview with the swipe's transition; Escape closes it",
+      "title": "Ctrl+Super+Up and Down step between normal and overview with the swipe's transition; Escape returns to normal",
       "milestone": "M3",
       "crate": "compositor",
       "type": "feature",
@@ -4997,6 +5039,61 @@
       "manual_check": null,
       "status": "todo",
       "routing": {}
+    },
+    {
+      "type": "feature",
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "id": "T-3035",
+      "title": "Show-desktop layout: windows slide outward from the output centre until a 40 px strip stays visible",
+      "milestone": "M3",
+      "crate": "window_management",
+      "tier": "small",
+      "dependencies": [
+        "T-3033"
+      ],
+      "acceptance_tests": [
+        "crates/window_management/tests/show_desktop_layout.rs::each_window_keeps_a_forty_pixel_strip_on_screen",
+        "crates/window_management/tests/show_desktop_layout.rs::windows_move_along_the_ray_from_the_output_centre",
+        "crates/window_management/tests/show_desktop_layout.rs::a_centred_window_moves_right",
+        "crates/window_management/tests/show_desktop_layout.rs::layout_follows_the_vertical_progress"
+      ],
+      "files": [
+        "crates/window_management/src/",
+        "crates/window_management/tests/",
+        "docs/architecture/crates/window_management.md"
+      ]
+    },
+    {
+      "type": "feature",
+      "manual_check": "Four fingers down on the touchpad: windows slide to the edges following the fingers; four fingers up brings them back",
+      "status": "todo",
+      "routing": {},
+      "id": "T-3036",
+      "title": "Four fingers down and Ctrl+Super+Down show the desktop; gestures, keys, Escape, a click or an activation restore it",
+      "milestone": "M3",
+      "crate": "compositor",
+      "tier": "mid",
+      "dependencies": [
+        "T-3035",
+        "T-3012",
+        "T-3034"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/show_desktop.rs::half_the_touchpad_height_down_shows_the_desktop_half_way",
+        "crates/compositor/tests/show_desktop.rs::ctrl_super_down_from_the_normal_view_shows_the_desktop",
+        "crates/compositor/tests/show_desktop.rs::clicking_a_window_strip_restores_and_focuses_it",
+        "crates/compositor/tests/show_desktop.rs::activating_a_window_restores_the_desktop_first",
+        "crates/compositor/tests/show_desktop.rs::escape_and_ctrl_super_up_restore_the_windows"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/input/src/",
+        "crates/input/tests/",
+        "docs/architecture/crates/compositor.md"
+      ]
     },
     {
       "id": "T-3013",
@@ -7459,7 +7556,7 @@
     },
     {
       "id": "T-6016",
-      "title": "Portal backend: Screenshot",
+      "title": "Portal inside openlde: Screenshot",
       "milestone": "M6",
       "crate": "portal_backend",
       "type": "feature",
@@ -7507,7 +7604,7 @@
     },
     {
       "id": "T-6018",
-      "title": "Portal backend: ScreenCast through PipeWire streams",
+      "title": "Portal inside openlde: ScreenCast through PipeWire streams",
       "milestone": "M6",
       "crate": "portal_backend",
       "type": "feature",
@@ -7987,6 +8084,34 @@
       "manual_check": "Monitors, suspend and resume, a video call with screen sharing, 1 hour",
       "status": "todo",
       "routing": {}
+    },
+    {
+      "type": "feature",
+      "manual_check": "Run `pkexec true`: the openLDE password dialog appears, the right password succeeds",
+      "status": "todo",
+      "routing": {},
+      "id": "T-6039",
+      "title": "Built-in polkit authentication agent: the password prompt is a shell dialog",
+      "milestone": "M6",
+      "crate": "system_services",
+      "tier": "mid",
+      "dependencies": [
+        "T-6002",
+        "T-2028"
+      ],
+      "acceptance_tests": [
+        "crates/system_services/tests/polkit_agent.rs::agent_registers_for_the_session",
+        "crates/system_services/tests/polkit_agent.rs::authentication_request_shows_the_dialog_with_the_action_message",
+        "crates/shell_interface/tests/polkit_dialog.rs::dialog_matches_approved_images_and_hides_the_password"
+      ],
+      "files": [
+        "crates/system_services/src/",
+        "crates/system_services/tests/",
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "docs/architecture/crates/system_services.md",
+        "docs/architecture/crates/shell_interface.md"
+      ]
     },
     {
       "id": "T-7001",

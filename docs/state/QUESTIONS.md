@@ -907,3 +907,19 @@ The brief and `tasks.json` name `crates/compositor/tests/decorations.rs::server_
 Recommendation: A. Nothing blocks the implementer.
 
 Answer: (lead, nothing needed from the human) A, done in tasks.json and the brief.
+
+## Q-0038 (2026-12-09) Let the session crate use the portal crate (ADR-0034)
+
+For the human. ADR-0034 moves the portal backend into the openlde process, as you asked: only
+the settings app stays a separate program. The session crate then has to use
+`openlde_portal_backend`, and the crate dependency rules forbid that today. The rules live in
+the protected `tools/code_style_check/allowed_dependencies.toml`; the lead may not change them
+without you. Needed only when T-2038 starts (M2, after the M1 gate).
+
+- A (recommended): add `"openlde_portal_backend"` to the `openlde_session` list in
+  `tools/code_style_check/allowed_dependencies.toml`. You can make the one-line edit yourself, or
+  answer A and the lead makes exactly that edit.
+- B: keep the rule; the portal stays a separate program (against ADR-0034).
+
+Answer:
+

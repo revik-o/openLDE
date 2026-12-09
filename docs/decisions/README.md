@@ -35,3 +35,6 @@
 | [ADR-0031](ADR-0031-noto-sans.md) | The shell draws text with bundled Noto Sans, the KDE Plasma default |
 | [ADR-0032](ADR-0032-window-corner-radius.md) | Windows have 5 px rounded corners |
 | [ADR-0033](ADR-0033-gesture-transitions.md) | Gesture transitions follow the fingers as a share of the touchpad, and every gesture has a keyboard twin |
+| [ADR-0034](ADR-0034-everything-in-one-process.md) | Every openLDE component runs inside the openlde process; only Settings is a separate program |
+| [ADR-0035](ADR-0035-window-shadows.md) | Windows cast soft shadows, larger for the focused window |
+| [ADR-0036](ADR-0036-rubber-band-and-show-desktop.md) | Touchpad gestures stretch past their end like rubber; four fingers down shows the desktop |
