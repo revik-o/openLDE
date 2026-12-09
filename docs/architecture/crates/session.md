@@ -27,6 +27,27 @@ T-1093 measured the same test while a parallel `scripts/check` built from a clea
 
 T-1094 measured `openlde --headless` the same way, with the runtime and state directories under `XDG_RUNTIME_DIR` (a tmpfs). Probes marked when SIGTERM was read, when the waiting loop returned, when the compositor thread's loop returned and was joined, and when the logging writers were dropped at the end of `main`; a `/proc` sampler recorded the child's threads in uninterruptible sleep. Beside three `scripts/check` rounds built from an empty target directory (load average median 16, at most 48), 2133 runs of `headless_when_requested` did not fail once. From reading SIGTERM to the end of `main` took 2.6 ms in the median, 25 ms at the 99th percentile and 90 ms at most; most of it is the compositor thread leaving its loop and disconnecting clients (median 1.9 ms). The process was gone at most 140 ms after SIGTERM. The stalls the sampler caught were all during startup: page faults on the 277 MB debug binary waiting for the encrypted root disk (`__map_bio`, `mempool_alloc`) and a `statx` on ext4 by the compositor thread. They made single runs last up to 16.5 s, still inside the test's 20 s startup budget. The shutdown path is a few milliseconds of in-process work and nothing in it waits on a disk, so no code changed. The 2 s miss seen in the T-1093 review was not reproduced.
 
+## Session environment
+
+`SessionEnvironment::builder().wayland_display(name).backend(backend).build()` describes what
+every program the session starts must see: `WAYLAND_DISPLAY=<name>`, `XDG_CURRENT_DESKTOP=openLDE`
+(the name portals will match `openlde-portals.conf` against in M6), `XDG_SESSION_TYPE=wayland` and
+`XDG_SESSION_DESKTOP=openlde`. `backend` defaults to `Nested`. `variables` lists the four pairs.
+The workspace forbids `unsafe`, so the session cannot `set_var` its own environment; instead
+`command(program)` returns a `Command` with the four variables added to the inherited ones, and
+every launcher starts children through it. The session's own environment stays unchanged.
+
+`publication` is the command that hands the variables to the systemd user manager and the D-Bus
+activation environment: `dbus-update-activation-environment --systemd WAYLAND_DISPLAY
+XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP`, itself carrying the values. It is
+`None` for the nested and headless backends, so a nested session leaves the host's session alone.
+`publish` runs that command on the `openlde-environment` thread and returns its handle, or `None`
+when there is nothing to publish or the thread cannot start (logged as a warning). A command that
+cannot start or exits unsuccessfully is logged as a warning; success is logged at info level.
+`main` builds the environment once the socket is bound and the `WAYLAND_DISPLAY=<name>` line is
+printed, calls `publish` and does not wait for the thread, so a slow D-Bus never delays the
+compositor.
+
 The session logger sends events to stderr and a file using background writers.
 The file is named `session-<UTC time>.log`, where the time is seconds since the
 UTC epoch with nine fractional digits; an existing file is reported as an error.
@@ -142,6 +163,7 @@ lib.rs: use resolved_backend::ResolvedBackend
 lib.rs: use running_services::RunningServices
 lib.rs: use services_runtime::ServicesRuntime
 lib.rs: use services_runtime_error::ServicesRuntimeError
+lib.rs: use session_environment::SessionEnvironment
 logging.rs: impl Logging: fn log_file_path(&self) -> &Path
 logging.rs: impl Logging: fn subscriber(&self) -> Result<LoggingSubscriber, LoggingError>
 logging.rs: struct Logging
@@ -156,4 +178,9 @@ running_services.rs: struct RunningServices<Message>
 services_runtime.rs: impl ServicesRuntime: fn start<Message>(self) -> ServicesStart<Message>
 services_runtime.rs: struct ServicesRuntime
 services_runtime_error.rs: struct ServicesRuntimeError
+session_environment.rs: impl SessionEnvironment: fn command(&self, program: &str) -> Command
+session_environment.rs: impl SessionEnvironment: fn publication(&self) -> Option<Command>
+session_environment.rs: impl SessionEnvironment: fn publish(&self) -> Option<JoinHandle<()>>
+session_environment.rs: impl SessionEnvironment: fn variables(&self) -> Vec<(&'static str, String)>
+session_environment.rs: struct SessionEnvironment
 ```

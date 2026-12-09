@@ -2383,6 +2383,44 @@
         "crates/session/tests/"
       ],
       "manual_check": null,
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      }
+    },
+    {
+      "id": "T-1097",
+      "title": "A DRM session withdraws the environment it published when it ends",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1050"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/child_environment.rs::drm_session_plans_to_withdraw_what_it_published"
+      ],
+      "files": [
+        "crates/session/src/",
+        "crates/session/tests/",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
       "status": "todo",
       "routing": {}
     },

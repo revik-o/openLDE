@@ -9,6 +9,7 @@ mod resolved_backend;
 mod running_services;
 mod services_runtime;
 mod services_runtime_error;
+mod session_environment;
 mod supervisor;
 
 pub use crash_report::CrashReport;
@@ -22,3 +23,4 @@ pub use resolved_backend::ResolvedBackend;
 pub use running_services::RunningServices;
 pub use services_runtime::ServicesRuntime;
 pub use services_runtime_error::ServicesRuntimeError;
+pub use session_environment::SessionEnvironment;

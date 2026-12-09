@@ -7,7 +7,9 @@ use std::process::{ExitCode, id};
 use calloop::signals::{Signal, Signals};
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
 use openlde_configuration::{CommandLine, SessionOptions};
-use openlde_session::{CrashReport, DisplayEnvironment, LevelFilter, Logging, ResolvedBackend};
+use openlde_session::{
+    CrashReport, DisplayEnvironment, LevelFilter, Logging, ResolvedBackend, SessionEnvironment,
+};
 use tracing::subscriber::set_global_default;
 use tracing::{error, info};
 
@@ -93,6 +95,11 @@ fn run_compositor((backend, options, termination): Launch) -> Result<(), String>
     let running = start(backend, compositor)?;
     writeln!(stdout(), "WAYLAND_DISPLAY={socket_name}")
         .map_err(|error| format!("cannot print the socket name: {error}"))?;
+    let _publisher = SessionEnvironment::builder()
+        .wayland_display(socket_name)
+        .backend(backend)
+        .build()
+        .publish();
     running
         .run_until(termination)
         .map_err(failure(backend, "failure while running"))
