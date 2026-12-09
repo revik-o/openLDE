@@ -2630,7 +2630,13 @@
       "tier": "mid",
       "manual_check": "scripts/run_nested: open Sublime Text's menus, command palette and autocomplete repeatedly; it stays open",
       "status": "in_progress",
-      "routing": {},
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        }
+      },
       "milestone": "M1",
       "id": "T-1103",
       "title": "Sublime Text survives its popups: no \"surface missing from known popups\"",
