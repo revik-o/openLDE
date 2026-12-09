@@ -869,3 +869,23 @@ Recommendation: A, as a test-author step of T-1093; the implementation needs no 
 
 Answer: (lead, nothing needed from the human) A, recorded as an amendment to ADR-0026: tests that
 spawn `openlde --nested` set `MESA_SHADER_CACHE_DISABLE=true` on the child.
+
+## Q-0036 (2026-12-09) Keep the failing check log of a rejected role run
+
+On 2026-12-07 the guard rejected T-1095's second test author run (20261207-181244) with
+"scripts/check is red: FAIL tests 161s, full log: target/check/tests.log". By the time the lead
+looked, later checks had overwritten that log and no transcript was saved, so the failing test
+cannot be named. The most likely cause is load: T-1050's test author was running at the same
+time, and the tree still had the exit wait that ADR-0027 fixes. That is still a guess.
+`scripts/guard_role_result` is protected, so the change needs your approval.
+
+- A (recommended): when the guard finds the check red, it copies `target/check/` to
+  `target/role_runs/<run_id>/check/` and writes that path into the ledger line. That is a few KB
+  per rejected run.
+- B: keep the full role transcript (stdout of `claude -p` / `codex exec`) for every run under
+  `target/role_runs/<run_id>/`. This is more data but also shows what the agent saw.
+- C: leave it as is; the lead reruns the check and records any unexplained red as a guess.
+
+Recommendation: A.
+
+Answer:
