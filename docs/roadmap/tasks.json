@@ -2549,6 +2549,29 @@
       "routing": {}
     },
     {
+      "id": "T-1101",
+      "title": "The default arrow returns at once when a cursor surface dies; a failed flush keeps a terminal switch",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1089"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/cursor.rs::destroyed_cursor_surface_shows_the_default_arrow",
+        "crates/compositor/tests/cursor.rs::destroyed_cursor_surface_changes_the_visible_state"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1052",
       "title": "Services runtime: tokio worker thread, supervised tasks, channel into calloop",
       "milestone": "M1",
