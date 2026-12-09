@@ -8516,6 +8516,78 @@
       "routing": {}
     },
     {
+      "id": "T-8027",
+      "title": "Performance code review of the whole workspace before 1.0",
+      "milestone": "M8",
+      "crate": "workspace",
+      "type": "quality",
+      "tier": "big",
+      "dependencies": [
+        "T-8002",
+        "T-8003",
+        "T-8005",
+        "T-8006",
+        "T-8010",
+        "T-8013",
+        "T-8014",
+        "T-8015",
+        "T-8016",
+        "T-8017",
+        "T-8018",
+        "T-8019",
+        "T-8020"
+      ],
+      "acceptance_tests": [
+        "docs/research/performance-review-1.0.md lists every hot path (compositor frame, input to frame, startup, shell repaint, Spotlight open, memory at rest) with its measured cost before the review",
+        "every finding with a measurable gain is a task in tasks.json that T-8021 depends on, with the expected gain and the probe or benchmark that shows it",
+        "findings below 2 % of their budget are listed as declined, with the reason"
+      ],
+      "files": [
+        "docs/research/performance-review-1.0.md",
+        "docs/roadmap/tasks.json",
+        "docs/roadmap/briefs/"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-8028",
+      "title": "DRY and size review: shrink the code base for human contributors before 1.0",
+      "milestone": "M8",
+      "crate": "workspace",
+      "type": "quality",
+      "tier": "big",
+      "dependencies": [
+        "T-8002",
+        "T-8003",
+        "T-8005",
+        "T-8006",
+        "T-8010",
+        "T-8013",
+        "T-8014",
+        "T-8015",
+        "T-8016",
+        "T-8017",
+        "T-8018",
+        "T-8019",
+        "T-8020"
+      ],
+      "acceptance_tests": [
+        "docs/research/dry-review-1.0.md records the workspace size per crate (lines of Rust, files, public items) and the jscpd and cargo-dupes reports with the duplicate threshold lowered to find near-duplicates",
+        "every duplicated pattern, unused public item, dead code path and one-off abstraction that can go is a refactor task in tasks.json that T-8021 depends on, with the lines it removes",
+        "the review names the crates or modules a new human contributor would find hardest to read, with a proposed split or simplification"
+      ],
+      "files": [
+        "docs/research/dry-review-1.0.md",
+        "docs/roadmap/tasks.json",
+        "docs/roadmap/briefs/"
+      ],
+      "manual_check": "Read docs/research/dry-review-1.0.md and say whether the proposed reductions make the code base easier to join",
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-8021",
       "title": "M8 architecture review against the decision records",
       "milestone": "M8",
@@ -8535,7 +8607,9 @@
         "T-8017",
         "T-8018",
         "T-8019",
-        "T-8020"
+        "T-8020",
+        "T-8027",
+        "T-8028"
       ],
       "acceptance_tests": [
         "docs/roadmap/reviews/M8-architecture.md marks each decision record kept, superseded by a new record, or violated with a new task"
