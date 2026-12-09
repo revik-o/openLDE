@@ -2441,27 +2441,80 @@
       }
     },
     {
+      "id": "T-1098",
+      "title": "The published session environment is withdrawn on every exit, within one second",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1097"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/environment_withdrawal.rs::hung_publisher_delays_exit_at_most_one_second",
+        "crates/session/tests/environment_withdrawal.rs::withdrawal_runs_when_the_session_panics",
+        "crates/session/tests/environment_withdrawal.rs::withdrawal_follows_a_finished_publication"
+      ],
+      "files": [
+        "crates/session/src/",
+        "crates/session/tests/",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1051",
-      "title": "Built-in shortcuts: open a terminal, close the window, quit the session",
+      "title": "Built-in shortcut chords: open a terminal, close the window, quit the session",
       "milestone": "M1",
       "crate": "input",
       "type": "feature",
       "tier": "mid",
       "dependencies": [
         "T-1016",
-        "T-1050"
+        "T-1050",
+        "T-1089"
       ],
       "acceptance_tests": [
-        "crates/input/tests/shortcuts.rs::super_enter_opens_the_configured_terminal",
-        "crates/input/tests/shortcuts.rs::super_q_closes_the_focused_window",
-        "crates/input/tests/shortcuts.rs::quitting_needs_the_full_chord"
+        "crates/input/tests/session_shortcuts.rs::super_return_opens_a_terminal",
+        "crates/input/tests/session_shortcuts.rs::super_q_closes_the_focused_window",
+        "crates/input/tests/session_shortcuts.rs::quitting_needs_the_full_chord",
+        "crates/input/tests/terminal_choice.rs::terminal_is_the_preferred_one_or_the_first_installed"
       ],
       "files": [
         "crates/input/src/",
-        "crates/input/Cargo.toml",
+        "crates/input/tests/",
         "docs/architecture/crates/input.md"
       ],
       "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1099",
+      "title": "The compositor acts on shortcut chords; the session opens the terminal",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [
+        "T-1051"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/shortcuts.rs::super_return_calls_the_terminal_launcher",
+        "crates/compositor/tests/shortcuts.rs::super_q_closes_the_focused_window",
+        "crates/compositor/tests/shortcuts.rs::quit_chord_ends_run_until"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/session/src/",
+        "crates/session/tests/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": "scripts/run_nested: Super+Return opens a terminal, Super+Q closes it, Super+Shift+Escape ends the session",
       "status": "todo",
       "routing": {}
     },
@@ -2853,9 +2906,10 @@
       "type": "feature",
       "tier": "mid",
       "dependencies": [
-        "T-1060",
+        "T-1049",
         "T-1051",
-        "T-1049"
+        "T-1060",
+        "T-1099"
       ],
       "acceptance_tests": [
         "tests/scenarios/open_terminal.toml"
