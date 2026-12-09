@@ -107,26 +107,43 @@ fn rounded(amount: f64) -> i32 {
 }
 
 impl HeadlessState {
-    pub(crate) fn apply_input(&mut self, action: InputAction) -> Result<(), CompositorError> {
+    pub(crate) fn apply_input(
+        &mut self,
+        action: InputAction,
+    ) -> Result<Option<SessionShortcut>, CompositorError> {
         let keyboard = self
             .seat
             .get_keyboard()
             .ok_or(CompositorError::Unavailable)?;
-        match action {
+        let shortcut = match action {
             InputAction::Key(keycode, state, time) => {
-                self.send_key(&keyboard, (keycode, state, time));
+                self.send_key(&keyboard, (keycode, state, time))
             }
-            InputAction::PointerMotion(location, time) => self.move_pointer(location, time),
-            InputAction::PointerMotionBy(delta, time) => self.move_pointer_by(delta, time),
+            InputAction::PointerMotion(location, time) => {
+                self.move_pointer(location, time);
+                None
+            }
+            InputAction::PointerMotionBy(delta, time) => {
+                self.move_pointer_by(delta, time);
+                None
+            }
             InputAction::PointerButton(button, state, time) => {
                 self.send_button((button, state), time);
+                None
             }
-            InputAction::PointerAxis(frame) => self.send_axis(frame),
-            InputAction::ReleaseHeld => self.release_held(&keyboard),
-        }
+            InputAction::PointerAxis(frame) => {
+                self.send_axis(frame);
+                None
+            }
+            InputAction::ReleaseHeld => {
+                self.release_held(&keyboard);
+                None
+            }
+        };
         self.display
             .flush_clients()
-            .map_err(|_| CompositorError::Unavailable)
+            .map_err(|_| CompositorError::Unavailable)?;
+        Ok(shortcut)
     }
 
     fn release_held(&mut self, keyboard: &KeyboardHandle<Self>) {
@@ -140,20 +157,25 @@ impl HeadlessState {
         &mut self,
         keyboard: &KeyboardHandle<Self>,
         (keycode, state, time): (Keycode, KeyState, InputTime),
-    ) {
+    ) -> Option<SessionShortcut> {
         let serial = SERIAL_COUNTER.next_serial();
-        keyboard.input::<(), _>(self, keycode, state, serial, time, |headless, _, keysym| {
-            headless.intercept_shortcut(state, keysym.modified_sym().raw())
-        });
+        keyboard
+            .input::<Option<SessionShortcut>, _>(
+                self,
+                keycode,
+                state,
+                serial,
+                time,
+                |_, _, keysym| intercept_shortcut(state, keysym.modified_sym().raw()),
+            )
+            .flatten()
     }
+}
 
-    fn intercept_shortcut(&mut self, state: KeyState, keysym: u32) -> FilterResult<()> {
-        let Some(shortcut) = SessionShortcut::from_keysym(keysym) else {
-            return FilterResult::Forward;
-        };
-        if state == KeyState::Pressed {
-            self.requested_shortcut = Some(shortcut);
-        }
-        FilterResult::Intercept(())
+fn intercept_shortcut(state: KeyState, keysym: u32) -> FilterResult<Option<SessionShortcut>> {
+    match SessionShortcut::from_keysym(keysym) {
+        None => FilterResult::Forward,
+        Some(shortcut) if state == KeyState::Pressed => FilterResult::Intercept(Some(shortcut)),
+        Some(_) => FilterResult::Intercept(None),
     }
 }

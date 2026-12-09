@@ -3,7 +3,6 @@ use std::mem::take;
 use std::sync::mpsc::Sender;
 
 use bon::Builder;
-use openlde_input::SessionShortcut;
 use openlde_window_management::{
     OutputLayout, OutputRecord, Rectangle, WindowIdentifier, WindowRecord,
 };
@@ -92,7 +91,6 @@ pub(crate) struct HeadlessState {
     pub(crate) clock: Clock<Monotonic>,
     #[builder(default)]
     pub(crate) session_paused: bool,
-    pub(crate) requested_shortcut: Option<SessionShortcut>,
 }
 
 impl HeadlessState {
@@ -158,7 +156,7 @@ impl HeadlessState {
     pub(crate) fn answer(&mut self, request: CompositorRequest) {
         match request {
             CompositorRequest::Input(action, reply) => {
-                let _ = reply.send(self.apply_input(action));
+                let _ = reply.send(self.apply_input(action).map(|_shortcut| ()));
             }
             CompositorRequest::ConnectOutput(record, reply) => {
                 let _ = reply.send(self.connect_output(record));

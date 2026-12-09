@@ -38,10 +38,10 @@ pub(crate) fn listen_to_devices(
             LibinputInputBackend::new(devices.clone()),
             move |event, (), state| {
                 let before = state.visible_state();
-                if let Some(action) = translate(event, state) {
-                    let _ = state.apply_input(action);
-                }
-                switch_terminal(&mut session, state);
+                let shortcut = translate(event, state)
+                    .and_then(|action| state.apply_input(action).ok())
+                    .flatten();
+                switch_terminal(&mut session, shortcut);
                 if state.visible_state() != before {
                     let _ = messages.send(DrmMessage::ContentChanged);
                 }
@@ -51,10 +51,8 @@ pub(crate) fn listen_to_devices(
     Ok(devices)
 }
 
-fn switch_terminal(session: &mut LibSeatSession, state: &mut HeadlessState) {
-    if let Some(SessionShortcut::SwitchToVirtualTerminal(terminal)) =
-        state.requested_shortcut.take()
-    {
+fn switch_terminal(session: &mut LibSeatSession, shortcut: Option<SessionShortcut>) {
+    if let Some(SessionShortcut::SwitchToVirtualTerminal(terminal)) = shortcut {
         let _ = session.change_vt(i32::from(terminal));
     }
 }

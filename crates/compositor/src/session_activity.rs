@@ -6,6 +6,7 @@ impl HeadlessState {
     pub(crate) fn pause_session(&mut self) -> Result<(), CompositorError> {
         self.session_paused = true;
         self.apply_input(InputAction::ReleaseHeld)
+            .map(|_shortcut| ())
     }
 
     pub(crate) fn activate_session(&mut self) -> Result<(), CompositorError> {

@@ -13,6 +13,9 @@ const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 const DISPATCH_ATTEMPTS: usize = 400;
 const DISPATCH_INTERVAL: Duration = Duration::from_millis(5);
 const PAUSED_RENDER_ATTEMPTS: usize = 10;
+const CONTROL_KEY_CODE: u32 = 29;
+const ALT_KEY_CODE: u32 = 56;
+const F3_KEY_CODE: u32 = 61;
 
 fn open_window(client: &mut TestClient, title: &str) -> Result<TestWindow, TestClientError> {
     let request = WindowRequest::builder()
@@ -136,5 +139,36 @@ fn paused_session_stops_rendering_and_resumes_on_activation() {
         lower.received_keys(),
         Vec::new(),
         "the unfocused window received keys"
+    );
+}
+
+#[test]
+fn virtual_terminal_shortcut_is_not_sent_to_clients() {
+    let running = start_compositor("session-shortcut").expect("start headless compositor");
+    let mut client = TestClient::connect(running.socket_path()).expect("connect a client");
+    let focused = open_window(&mut client, "Focused").expect("map the focused window");
+    running.press_key(CONTROL_KEY_CODE).expect("hold control");
+    running.press_key(ALT_KEY_CODE).expect("hold alt");
+    running.press_key(F3_KEY_CODE).expect("press F3");
+    running.release_key(F3_KEY_CODE).expect("release F3");
+    running.release_key(ALT_KEY_CODE).expect("release alt");
+    running
+        .release_key(CONTROL_KEY_CODE)
+        .expect("release control");
+    running.press_key(KEY_CODE).expect("press the marker key");
+    dispatch_until(&mut client, |_| {
+        focused.received_keys().contains(&(KEY_CODE, true))
+    })
+    .expect("dispatch the key events");
+
+    let keys = focused.received_keys();
+
+    assert!(
+        keys.contains(&(KEY_CODE, true)),
+        "the marker key never arrived, so the check below proves nothing, keys {keys:?}"
+    );
+    assert!(
+        keys.iter().all(|(keycode, _)| *keycode != F3_KEY_CODE),
+        "Ctrl+Alt+F3 reached the focused client as F3 or its release, keys {keys:?}"
     );
 }

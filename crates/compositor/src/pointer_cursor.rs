@@ -32,6 +32,15 @@ impl PointerCursor {
         &self.status
     }
 
+    fn drawn_status(&self) -> CursorImageStatus {
+        match &self.status {
+            CursorImageStatus::Surface(surface) if !surface.alive() => {
+                CursorImageStatus::default_named()
+            }
+            other => other.clone(),
+        }
+    }
+
     pub(crate) fn surface(&self) -> Option<&WlSurface> {
         match &self.status {
             CursorImageStatus::Surface(surface) if surface.alive() => Some(surface),
@@ -48,17 +57,17 @@ impl PointerCursor {
         Backend: Renderer + ImportAll + ImportMem,
         Backend::TextureId: Send + Clone + 'static,
     {
-        match &self.status {
+        match self.drawn_status() {
             CursorImageStatus::Hidden => Vec::new(),
             CursorImageStatus::Named(icon) => self
                 .images
-                .sprite(*icon, scale)
+                .sprite(icon, scale)
                 .and_then(|sprite| sprite.element(renderer, (location, scale)))
                 .map(SceneElement::from)
                 .into_iter()
                 .collect(),
             CursorImageStatus::Surface(surface) => {
-                surface_elements(renderer, surface, (location, scale))
+                surface_elements(renderer, &surface, (location, scale))
             }
         }
     }
