@@ -2629,7 +2629,7 @@
       "type": "bug",
       "tier": "mid",
       "manual_check": "scripts/run_nested: open Sublime Text's menus, command palette and autocomplete repeatedly; it stays open",
-      "status": "todo",
+      "status": "in_progress",
       "routing": {},
       "milestone": "M1",
       "id": "T-1103",
