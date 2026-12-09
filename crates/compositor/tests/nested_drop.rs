@@ -1,13 +1,13 @@
-use std::env::{current_exe, temp_dir, var_os};
+use std::env::{current_exe, var_os};
 use std::error::Error;
-use std::fs::{create_dir_all, remove_dir_all};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::process::{Command, ExitStatus, exit, id};
+use std::process::{Command, ExitStatus, exit};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
 
 use openlde_compositor::{Compositor, CompositorError};
+use openlde_end_to_end_testing::runtime_directory;
 
 const HOSTED_RUNTIME_DIRECTORY: &str = "OPENLDE_NESTED_DROP_RUNTIME_DIRECTORY";
 const HOST_SOCKET: &str = "host";
@@ -18,11 +18,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(runtime_directory) = var_os(HOSTED_RUNTIME_DIRECTORY) {
         return dropped_nested_handle_releases_the_socket(Path::new(&runtime_directory));
     }
-    let runtime_directory = temp_dir().join(format!("openlde-nested-drop-{}", id()));
-    create_dir_all(&runtime_directory)?;
-    let status = run_under_headless_host(&runtime_directory);
-    remove_dir_all(&runtime_directory)?;
-    let status = status?;
+    let directory = runtime_directory("openlde-nested-drop-")?;
+    let status = run_under_headless_host(directory.path())?;
     assert!(
         status.success(),
         "dropped_nested_handle_releases_the_socket failed with {status}"

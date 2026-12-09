@@ -215,7 +215,10 @@ starts with the prefix, under `XDG_RUNTIME_DIR`, or under the system temporary d
 more before it returns `None` (ADR-0027), so a test process that was descheduled past the deadline still sees
 a child that exited in time. The session and compositor tests that start `openlde` or a headless compositor
 use these two helpers instead of their own copies (T-1095); the session tests' `runtime_directory_support`
-module is a thin wrapper that only fixes their prefix.
+module is a thin wrapper that only fixes their prefix. The nested session's `terminate` waits through
+`wait_for_exit` too, so it reports `TimedOut` only for a child that was still alive after the final check, and
+the nested compositor tests (`nested_drop`, `nested_resize`) take their runtime directory from
+`runtime_directory` and let its `TempDir` remove it (T-1096).
 
 ## Boundaries
 

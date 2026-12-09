@@ -1,16 +1,16 @@
 use std::cell::RefCell;
-use std::env::{current_exe, temp_dir};
+use std::env::current_exe;
 use std::fmt::Debug;
-use std::fs::{create_dir_all, remove_dir_all};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::process::{Child, Command, Stdio, id};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread::spawn;
 use std::time::Duration;
 
 use bon::Builder;
 use openlde_compositor::{CapturedFrame, Compositor, RunningCompositor, ToplevelSnapshot};
+use openlde_end_to_end_testing::runtime_directory;
 
 use super::waiting::wait_for;
 
@@ -134,13 +134,10 @@ pub fn with_hosted(
     scenario: &str,
     body: impl FnOnce(&HostedRun) -> Result<(), String>,
 ) -> Result<(), String> {
-    let directory = temp_dir().join(format!("openlde-nested-resize-{}-{scenario}", id()));
-    create_dir_all(&directory).map_err(described)?;
-    let outcome = HostedRun::start(scenario, &directory).and_then(|run| {
+    let directory = runtime_directory("openlde-nested-resize-").map_err(described)?;
+    HostedRun::start(scenario, directory.path()).and_then(|run| {
         let outcome = body(&run);
         run.finish();
         outcome
-    });
-    drop(remove_dir_all(&directory));
-    outcome
+    })
 }
