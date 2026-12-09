@@ -22,7 +22,6 @@ pub(crate) type Arrangement = (Option<WindowIdentifier>, Vec<WindowIdentifier>);
 pub(crate) type TitleBarTarget = (WindowIdentifier, TitleBarPart);
 
 const CASCADE_STEP: i32 = 32;
-pub(crate) const TITLE_BAR_SCHEME: ColourScheme = ColourScheme::Light;
 
 #[derive(Builder)]
 struct ListedToplevel {
@@ -60,7 +59,7 @@ impl WindowRegistry {
             .build();
         self.windows.add(record);
         let title_bar_height = match decoration_mode(&toplevel) {
-            DecorationMode::ServerSide => TitleBarTokens::for_scheme(TITLE_BAR_SCHEME)
+            DecorationMode::ServerSide => TitleBarTokens::for_scheme(ColourScheme::DEFAULT)
                 .height()
                 .cast_signed(),
             DecorationMode::ClientSide => 0,
@@ -186,7 +185,7 @@ impl WindowRegistry {
                     TitleBarKey::builder()
                         .title(record.title.clone())
                         .width(bar.width.cast_unsigned())
-                        .scheme(TITLE_BAR_SCHEME)
+                        .scheme(ColourScheme::DEFAULT)
                         .maybe_hovered(hovered.and_then(|(window, part)| {
                             (window == record.identifier).then_some(part)
                         }))

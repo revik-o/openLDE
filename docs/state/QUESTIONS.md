@@ -893,3 +893,17 @@ Recommendation: A.
 Answer: (Human answer) A.
 Lead note: done; on a red check the guard copies `target/check/` to
 `target/role_runs/<run_id>/check/` and names that path in the ledger's guard text.
+
+## Q-0037 (2026-12-09) T-1100: the dark-by-default compositor test lives in its own file
+
+The brief and `tasks.json` name `crates/compositor/tests/decorations.rs::server_side_title_bar_is_dark_by_default`.
+`decorations.rs` is at the 300 line limit (rule 6), so the test author put the new test in
+`crates/compositor/tests/decoration_scheme.rs` under the same name. Only the lead edits `tasks.json`.
+
+- A (recommended): the lead changes the acceptance path in `tasks.json` to
+  `crates/compositor/tests/decoration_scheme.rs::server_side_title_bar_is_dark_by_default`.
+- B: split `decorations.rs` by responsibility in a later task and move the test then.
+
+Recommendation: A. Nothing blocks the implementer.
+
+Answer: (lead, nothing needed from the human) A, done in tasks.json and the brief.

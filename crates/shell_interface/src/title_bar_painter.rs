@@ -106,6 +106,7 @@ fn glyph_path(part: TitleBarPart, centre: (f32, f32), size: f32) -> Option<Path>
     let mut path = PathBuilder::new();
     match part {
         TitleBarPart::Minimize => {
+            let (horizontal, vertical) = (horizontal + 0.5, vertical + 0.5);
             path.move_to(horizontal - half, vertical);
             path.line_to(horizontal + half, vertical);
         }

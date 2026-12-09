@@ -1,19 +1,18 @@
 use openlde_shell_interface::{TitleBarLayout, TitleBarPart};
-use openlde_theme::TitleBarTokens;
+use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::Rectangle;
 use smithay::input::pointer::GrabStartData;
 use smithay::utils::{Logical, Point, Serial};
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::compositor_state::HeadlessState;
-use crate::window_registry::TITLE_BAR_SCHEME;
 
 const LEFT_BUTTON: u32 = 0x110;
 
 pub(crate) fn part_at(bar: Rectangle, location: Point<f64, Logical>) -> Option<TitleBarPart> {
     let layout = TitleBarLayout::builder()
         .window_width(bar.width.cast_unsigned())
-        .tokens(TitleBarTokens::for_scheme(TITLE_BAR_SCHEME))
+        .tokens(TitleBarTokens::for_scheme(ColourScheme::DEFAULT))
         .build();
     let inside =
         (location - Point::from((f64::from(bar.x), f64::from(bar.y)))).to_i32_floor::<i32>();

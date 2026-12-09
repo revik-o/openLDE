@@ -7,7 +7,7 @@ Design tokens taken from the exports in `app-refs/`: colours, spacing, radii and
 - One token set per scheme, chosen at runtime; switching announces the colour scheme to apps through the portal backend.
 - Tokens are data, not code paths: shell code asks for `surface_background`, never for a hex value.
 - `Colour` stores four RGBA byte channels constructed from `[red, green, blue, alpha]` and exposes each channel as a `u8`.
-- `TitleBarTokens::for_scheme` provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `icon/default`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (40 px height, 24 px button diameter, 28 px button spacing, 12 px corner radius, per ADR-0020). The provisional button glyphs use a 10 px square and a 1.5 px stroke. The title is set at 13 px in weight 500 (Medium).
+- `TitleBarTokens::for_scheme` provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `icon/default`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (28 px height, 12 px button diameter, 20 px button spacing, 12 px corner radius, per ADR-0028). The provisional button glyphs use a 6 px square and a 1 px stroke. `ColourScheme::DEFAULT` is `Dark` (ADR-0029). The title is set at 13 px in weight 500 (Medium).
 
 ## Main types and data flow
 
@@ -30,6 +30,7 @@ colour.rs: impl Colour: const fn green(&self) -> u8
 colour.rs: impl Colour: const fn red(&self) -> u8
 colour.rs: struct Colour
 colour_scheme.rs: enum ColourScheme { Light, Dark }
+colour_scheme.rs: impl ColourScheme: const DEFAULT: Self
 lib.rs: use colour::Colour
 lib.rs: use colour_scheme::ColourScheme
 lib.rs: use title_bar_tokens::TitleBarTokens

@@ -63,8 +63,17 @@ fn title_bar_height_matches_the_telegram_window_svg() {
                 tokens.button_spacing(),
                 tokens.corner_radius()
             ),
-            (40, 24, 28, 12),
-            "{scheme:?} title bar height, button diameter, spacing and corner radius must match the design"
+            (28, 12, 20, 12),
+            "{scheme:?} title bar height, button diameter, spacing and corner radius must match ADR-0028"
         );
     }
+}
+
+#[test]
+fn default_scheme_is_dark() {
+    assert_eq!(
+        ColourScheme::DEFAULT,
+        ColourScheme::Dark,
+        "the default colour scheme must be dark (ADR-0029)"
+    );
 }
