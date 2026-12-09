@@ -5,7 +5,7 @@ const BUTTON_DIAMETER: u32 = 12;
 const BUTTON_SPACING: u32 = 20;
 const BUTTON_GLYPH_SIZE: u32 = 6;
 const BUTTON_GLYPH_STROKE: f32 = 1.0;
-const CORNER_RADIUS: u32 = 12;
+const CORNER_RADIUS: u32 = 5;
 const TITLE_FONT_SIZE: f32 = 13.0;
 const TITLE_FONT_WEIGHT: u16 = 500;
 

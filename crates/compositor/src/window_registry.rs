@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::iter::{once, successors};
+use std::iter::successors;
 
 use bon::Builder;
 use openlde_shell_interface::TitleBarPart;
@@ -13,7 +13,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::DecorationMode;
 use crate::frame_bounds::inside;
-use crate::popup_placement::{PlacedSurface, popup_parent, popup_placements};
+use crate::popup_placement::{PlacedSurface, popup_parent};
 use crate::title_bar_worker::TitleBarKey;
 use crate::window_layer::WindowLayer;
 use crate::xdg_shell_handler::{decoration_mode, names};
@@ -149,15 +149,10 @@ impl WindowRegistry {
             let title_bar = self
                 .title_bar(identifier)
                 .map(|bar| WindowLayer::TitleBar(identifier, bar));
-            let placed = self.placed_window(identifier);
-            placed
+            let content = title_bar.as_ref().and(self.geometry(identifier));
+            self.placed_window(identifier)
                 .into_iter()
-                .flat_map(|(surface, origin)| {
-                    let mut popups = popup_placements(&surface, origin);
-                    popups.reverse();
-                    popups.into_iter().chain(once((surface, origin)))
-                })
-                .map(|(surface, origin)| WindowLayer::Surface(surface, origin))
+                .flat_map(move |placed| WindowLayer::window(placed, content))
                 .chain(title_bar)
         })
     }

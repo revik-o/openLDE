@@ -1005,3 +1005,43 @@ Answer: (Human answer) A.
 
 Lead note: done in `scripts/guard_role_result`: the baton must be in the last commit that changes anything outside `docs/state/journal/` (or uncommitted); a run of only journal commits is still rejected.
 
+## Q-0045 (2026-12-09) T-1104: the compositor cannot maximize a window yet
+
+The brief's `maximized_window_corners_are_square` needs a maximized window, but maximizing is T-1029
+(status todo), and T-1104 does not depend on it: `maximize_request` in the compositor only answers
+with an unchanged configure. The test asks through `xdg_toplevel.set_maximized`, expects a frame as
+wide as the output and square corners, and is ignored under T-1104.
+
+- A (recommended): move the test to T-1029. The T-1104 implementer rounds the corners and leaves
+  this test ignored; the lead records the move in a decision record, changes the ignore text to
+  T-1029 and adds the test to T-1029, which then has to square a maximized window's corners.
+- B: make T-1104 depend on T-1029. The test stays as it is, but rounded corners wait for maximize.
+- C: the T-1104 implementer also honours the client's maximize request (state, size, position),
+  taking over part of T-1029.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A, ADR-0037: the test moves to T-1029.
+
+## Q-0044 (2026-12-09) T-1104: the rounded host window turns an existing nested resize test red
+
+`crates/compositor/tests/nested_resize.rs::window_stays_visible_after_the_host_window_shrinks` fails:
+it counts 119992 green pixels instead of 400 x 300 = 120000. The nested compositor is a server-side
+decorated window on an openLDE test host, so the host now rounds its bottom corners. After the host
+window shrinks, the probe window sits flush in one bottom corner, and the 5 px mask takes 8 of its
+pixels. The probe itself negotiates no decoration and is not clipped. With `corner_radius` set to 0
+the test passes. The implementation is commit `ff70c4c`, set aside on the task branch by `a6dbe3e` so that
+HEAD stays green; `git revert a6dbe3e` brings it back. The behaviour is the one the brief asks for, and implementers cannot edit tests.
+
+- A (recommended): the lead records a decision record and runs the test author, in the same second
+  step that renders the PNGs, to let the test allow for the host's corner (accept a count from
+  400 x 300 - 8 to 400 x 300).
+- B: the nested backend asks its host for no server-side decoration. The test would pass unchanged,
+  but `scripts/run_nested` would lose its title bar on the host desktop.
+
+Recommendation: A.
+
+For the lead: `main` already has a different Q-0042 (guard and journal-only commits), so the
+maximize question above needs a new number when this branch is merged.
+
+Answer: (lead, nothing needed from the human) A, ADR-0037: the test accepts 400 x 300 - 8 to 400 x 300.

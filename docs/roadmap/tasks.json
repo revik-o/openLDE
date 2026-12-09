@@ -1419,12 +1419,14 @@
       "tier": "mid",
       "dependencies": [
         "T-1027",
-        "T-1028"
+        "T-1028",
+        "T-1104"
       ],
       "acceptance_tests": [
         "crates/compositor/tests/maximize.rs::maximize_button_configures_maximized_size",
         "crates/compositor/tests/maximize.rs::double_click_on_title_toggles_maximized",
-        "crates/compositor/tests/maximize.rs::client_maximize_request_is_honoured"
+        "crates/compositor/tests/maximize.rs::client_maximize_request_is_honoured",
+        "crates/compositor/tests/window_corners.rs::maximized_window_corners_are_square"
       ],
       "files": [
         "crates/compositor/src/",
@@ -2669,8 +2671,24 @@
       "type": "feature",
       "tier": "mid",
       "manual_check": "scripts/run_nested: a server-side decorated window has rounded corners top and bottom",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
       "milestone": "M1",
       "id": "T-1104",
       "title": "Windows have 5 px rounded corners",
@@ -2680,18 +2698,19 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/window_corners.rs::decorated_window_bottom_corners_are_rounded",
-        "crates/compositor/tests/window_corners.rs::maximized_window_corners_are_square",
         "crates/compositor/tests/window_corners.rs::client_side_window_is_not_clipped"
       ],
       "files": [
-        "crates/theme/src/",
-        "crates/theme/tests/",
-        "crates/shell_interface/src/",
-        "crates/shell_interface/tests/",
         "crates/compositor/src/",
         "crates/compositor/tests/",
-        "docs/architecture/crates/theme.md",
-        "docs/architecture/crates/compositor.md"
+        "crates/end_to_end_testing/src/",
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "crates/theme/src/",
+        "crates/theme/tests/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md",
+        "docs/architecture/crates/theme.md"
       ]
     },
     {

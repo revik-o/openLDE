@@ -1,8 +1,14 @@
+use openlde_window_management::Rectangle;
 use smithay::backend::renderer::element::Kind;
-use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
+use smithay::backend::renderer::element::surface::{
+    WaylandSurfaceRenderElement, render_elements_from_surface_tree,
+};
+use smithay::backend::renderer::element::utils::CropRenderElement;
 use smithay::backend::renderer::{ImportAll, ImportMem, Renderer};
 use smithay::utils::{Logical, Point};
 
+use crate::corner_mask::CornerMask;
+use crate::popup_placement::PlacedSurface;
 use crate::scene::Scene;
 use crate::scene_element::SceneElement;
 use crate::window_layer::WindowLayer;
@@ -37,19 +43,12 @@ where
         .windows
         .layers_top_to_bottom()
         .flat_map(|layer| match layer {
-            WindowLayer::Surface(surface, origin) => {
-                let location = Point::<i32, Logical>::from(origin)
-                    .to_f64()
-                    .to_physical(scale)
-                    .to_i32_round::<i32>();
-                render_elements_from_surface_tree(
-                    renderer,
-                    &surface,
-                    location,
-                    scale,
-                    1.0,
-                    Kind::Unspecified,
-                )
+            WindowLayer::Surface(placed, None) => surface_elements(renderer, &placed, (scale, 1.0))
+                .into_iter()
+                .map(SceneElement::from)
+                .collect(),
+            WindowLayer::Surface(placed, Some(content)) => {
+                clipped_elements(renderer, &placed, (content, scale))
             }
             WindowLayer::TitleBar(identifier, bar) => scene
                 .title_bars
@@ -58,4 +57,40 @@ where
                 .collect(),
         })
         .collect()
+}
+
+fn clipped_elements<Backend>(
+    renderer: &mut Backend,
+    placed: &PlacedSurface,
+    (content, scale): (Rectangle, f64),
+) -> Vec<SceneElement<Backend>>
+where
+    Backend: Renderer + ImportAll + ImportMem,
+    Backend::TextureId: Send + Clone + 'static,
+{
+    CornerMask::covering(content, scale)
+        .pieces()
+        .flat_map(|(area, alpha)| {
+            surface_elements(renderer, placed, (scale, alpha))
+                .into_iter()
+                .filter_map(move |element| CropRenderElement::from_element(element, scale, area))
+                .map(SceneElement::from)
+        })
+        .collect()
+}
+
+fn surface_elements<Backend>(
+    renderer: &mut Backend,
+    (surface, origin): &PlacedSurface,
+    (scale, alpha): (f64, f32),
+) -> Vec<WaylandSurfaceRenderElement<Backend>>
+where
+    Backend: Renderer + ImportAll + ImportMem,
+    Backend::TextureId: Send + Clone + 'static,
+{
+    let location = Point::<i32, Logical>::from(*origin)
+        .to_f64()
+        .to_physical(scale)
+        .to_i32_round::<i32>();
+    render_elements_from_surface_tree(renderer, surface, location, scale, alpha, Kind::Unspecified)
 }

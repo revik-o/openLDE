@@ -135,6 +135,12 @@ impl WindowQueue {
         self.objects.roundtrip()
     }
 
+    pub(crate) fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError> {
+        window.objects().toplevel().set_maximized();
+        self.objects.roundtrip()?;
+        self.objects.roundtrip()
+    }
+
     pub(crate) fn latest_press_serial(&self) -> u32 {
         self.objects.state().pointer().press_serials().get()
     }

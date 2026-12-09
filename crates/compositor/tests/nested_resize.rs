@@ -24,6 +24,7 @@ const SCENARIOS: [Scenario; 2] = [
 ];
 const ENLARGED: (i32, i32) = (900, 600);
 const SHRUNK: (i32, i32) = (640, 420);
+const HOST_CORNER_PIXELS: u64 = 8;
 const WAIT: Duration = Duration::from_secs(20);
 const SETTLE: Duration = Duration::from_secs(5);
 const HOSTED_TIMEOUT: Duration = Duration::from_secs(120);
@@ -37,21 +38,23 @@ fn resized_host_window_announces_the_new_mode() -> Result<(), String> {
     })
 }
 
-fn shown_window(run: &HostedRun, settle: Duration) -> Result<(), String> {
+fn shown_window(run: &HostedRun, settle: Duration, hidden: u64) -> Result<(), String> {
     let area = u64::from(WINDOW_WIDTH) * u64::from(WINDOW_HEIGHT);
     let sample = || run.frame().map(|frame| window_pixel_count(&frame));
-    let description =
-        format!("the {WINDOW_WIDTH}x{WINDOW_HEIGHT} window must be drawn unscaled and complete");
-    wait_for((&description, settle), sample, |pixels| *pixels == area).map(drop)
+    let description = format!(
+        "the {WINDOW_WIDTH}x{WINDOW_HEIGHT} window must be drawn unscaled and complete, at most {hidden} pixels hidden"
+    );
+    let complete = |pixels: &u64| (area - hidden..=area).contains(pixels);
+    wait_for((&description, settle), sample, complete).map(drop)
 }
 fn window_stays_visible_after_the_host_window_shrinks() -> Result<(), String> {
     with_hosted(VISIBLE, |run| {
         run.wait_for_mode(None)?;
-        shown_window(run, WAIT)?;
+        shown_window(run, WAIT, 0)?;
         let before = run.initial_buffer_size()?;
         run.resize_host_window(SHRUNK)?;
         run.changed_buffer_size(before)?;
-        shown_window(run, SETTLE)
+        shown_window(run, SETTLE, HOST_CORNER_PIXELS)
     })
 }
 

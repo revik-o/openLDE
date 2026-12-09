@@ -30,6 +30,10 @@ later configures and waits, with a two-second deadline, until the compositor has
 processed the commit.
 `TestWindow` owns the surface and destroys it when dropped.
 
+`TestClient::request_maximize` sends `xdg_toplevel.set_maximized` for a mapped window and performs
+two roundtrips: the first reads the configure and commits a buffer of the configured size, the second
+waits until the compositor has processed that commit (T-1104).
+
 The window queue also binds `wl_seat`, at version 5 to 7, when the compositor advertises it, and takes its
 `wl_keyboard` once the seat announces the keyboard capability. `TestClient::keymap_text` returns the XKB keymap
 text the keyboard last received, without the terminating NUL; it is `None` before the first `open_window` and
@@ -322,6 +326,7 @@ test_client.rs: impl TestClient: fn latest_press_serial(&self) -> u32
 test_client.rs: impl TestClient: fn open_window(&mut self, request: &WindowRequest) -> Result<TestWindow, TestClientError>
 test_client.rs: impl TestClient: fn outputs(&self) -> Result<Vec<OutputDescription>, TestClientError>
 test_client.rs: impl TestClient: fn registry_states(&self) -> Vec<Weak<dyn Any + Send + Sync>>
+test_client.rs: impl TestClient: fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_move(&mut self, window: &TestWindow, serial: u32,) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_surface(&mut self) -> Result<(), TestClientError>

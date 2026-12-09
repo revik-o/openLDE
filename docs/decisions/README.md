@@ -38,3 +38,4 @@
 | [ADR-0034](ADR-0034-everything-in-one-process.md) | Every openLDE component runs inside the openlde process; only Settings is a separate program |
 | [ADR-0035](ADR-0035-window-shadows.md) | Windows cast soft shadows, larger for the focused window |
 | [ADR-0036](ADR-0036-rubber-band-and-show-desktop.md) | Touchpad gestures stretch past their end like rubber; four fingers down shows the desktop |
+| [ADR-0037](ADR-0037-corner-test-moves-and-nested-host-corner.md) | The maximized-corner test moves to T-1029; the nested resize test allows the host's rounded corner |

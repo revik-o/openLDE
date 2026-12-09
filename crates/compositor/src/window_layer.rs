@@ -1,17 +1,30 @@
-use openlde_window_management::{Rectangle, WindowIdentifier};
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use std::iter::once;
 
-use crate::popup_placement::PlacedSurface;
+use openlde_window_management::{Rectangle, WindowIdentifier};
+
+use crate::popup_placement::{PlacedSurface, popup_placements};
 
 pub(crate) enum WindowLayer {
-    Surface(WlSurface, (i32, i32)),
+    Surface(PlacedSurface, Option<Rectangle>),
     TitleBar(WindowIdentifier, Rectangle),
 }
 
 impl WindowLayer {
+    pub(crate) fn window(
+        (surface, origin): PlacedSurface,
+        content: Option<Rectangle>,
+    ) -> impl Iterator<Item = Self> {
+        let mut popups = popup_placements(&surface, origin);
+        popups.reverse();
+        popups
+            .into_iter()
+            .map(|popup| Self::Surface(popup, None))
+            .chain(once(Self::Surface((surface, origin), content)))
+    }
+
     pub(crate) fn surface(self) -> Option<PlacedSurface> {
         match self {
-            Self::Surface(surface, origin) => Some((surface, origin)),
+            Self::Surface(placed, _) => Some(placed),
             Self::TitleBar(..) => None,
         }
     }

@@ -105,6 +105,10 @@ impl TestClient {
         self.pointer_queue()?.request_move(window, serial)
     }
 
+    pub fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError> {
+        self.pointer_queue()?.request_maximize(window)
+    }
+
     pub fn latest_press_serial(&self) -> u32 {
         self.read_queue(WindowQueue::latest_press_serial)
     }

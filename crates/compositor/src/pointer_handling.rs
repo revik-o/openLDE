@@ -177,7 +177,7 @@ impl HeadlessState {
         self.windows
             .layers_top_to_bottom()
             .find_map(|layer| match layer {
-                WindowLayer::Surface(surface, origin) => {
+                WindowLayer::Surface((surface, origin), _) => {
                     under_from_surface_tree(&surface, location, origin, WindowSurfaceType::ALL)
                         .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64())))
                 }

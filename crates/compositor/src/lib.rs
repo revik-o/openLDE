@@ -6,6 +6,7 @@ mod compositor_error;
 mod compositor_state;
 mod compositor_thread;
 mod connector_mode;
+mod corner_mask;
 mod cursor_icons;
 mod cursor_images;
 mod cursor_sprite;
