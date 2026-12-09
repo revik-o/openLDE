@@ -1,6 +1,6 @@
 # ADR-0028: Title bars use the macOS metrics: 28 px bar, 12 px buttons 20 px apart
 
-Date: 2026-12-09 · Status: accepted · Supersedes the sizes of Q-0010 A
+Date: 2026-12-09 · Status: accepted, corner radius amended by ADR-0032 · Supersedes the sizes of Q-0010 A
 
 ## Context
 Q-0010 A gave server-side title bars the UI kit's sizes: a 40 px bar with 24 px buttons whose

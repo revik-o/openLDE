@@ -1,6 +1,6 @@
 # ADR-0021: The shell draws all text with the bundled Inter font
 
-Date: 2026-12-05 · Status: accepted
+Date: 2026-12-05 · Status: superseded by ADR-0031
 
 ## Context
 The design exports in `app-refs/` turn text into paths and name no font. Title bars, the dock,

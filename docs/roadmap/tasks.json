@@ -2604,6 +2604,106 @@
       "routing": {}
     },
     {
+      "type": "bug",
+      "tier": "small",
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "milestone": "M1",
+      "id": "T-1102",
+      "title": "Input flag reads one way; upper-case Q closes the window too",
+      "crate": "input",
+      "dependencies": [
+        "T-1051"
+      ],
+      "acceptance_tests": [
+        "crates/input/tests/session_shortcuts.rs::super_upper_case_q_closes_the_focused_window"
+      ],
+      "files": [
+        "crates/input/src/",
+        "crates/input/tests/",
+        "docs/architecture/crates/input.md"
+      ]
+    },
+    {
+      "type": "bug",
+      "tier": "mid",
+      "manual_check": "scripts/run_nested: open Sublime Text's menus, command palette and autocomplete repeatedly; it stays open",
+      "status": "todo",
+      "routing": {},
+      "milestone": "M1",
+      "id": "T-1103",
+      "title": "Sublime Text survives its popups: no \"surface missing from known popups\"",
+      "crate": "compositor",
+      "dependencies": [
+        "T-1034"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/popups.rs: a test client replays the request sequence that made Sublime quit and stays connected"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/compositor.md",
+        "docs/research/sublime-popups.md"
+      ]
+    },
+    {
+      "type": "feature",
+      "tier": "mid",
+      "manual_check": "scripts/run_nested: a server-side decorated window has rounded corners top and bottom",
+      "status": "todo",
+      "routing": {},
+      "milestone": "M1",
+      "id": "T-1104",
+      "title": "Windows have 5 px rounded corners",
+      "crate": "compositor",
+      "dependencies": [
+        "T-1100"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/window_corners.rs::decorated_window_bottom_corners_are_rounded",
+        "crates/compositor/tests/window_corners.rs::maximized_window_corners_are_square",
+        "crates/compositor/tests/window_corners.rs::client_side_window_is_not_clipped"
+      ],
+      "files": [
+        "crates/theme/src/",
+        "crates/theme/tests/",
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/theme.md",
+        "docs/architecture/crates/compositor.md"
+      ]
+    },
+    {
+      "type": "feature",
+      "tier": "small",
+      "manual_check": "scripts/run_nested: a decorated window's title looks like KDE's titles",
+      "status": "todo",
+      "routing": {},
+      "milestone": "M1",
+      "id": "T-1105",
+      "title": "Shell text uses bundled Noto Sans",
+      "crate": "shell_interface",
+      "dependencies": [
+        "T-1100"
+      ],
+      "acceptance_tests": [
+        "crates/shell_interface/tests/title_bar_text.rs::title_uses_the_bundled_noto_sans"
+      ],
+      "files": [
+        "assets/fonts/",
+        "crates/shell_interface/src/",
+        "crates/shell_interface/Cargo.toml",
+        "crates/shell_interface/tests/",
+        "docs/architecture/crates/shell_interface.md",
+        "README.md"
+      ]
+    },
+    {
       "id": "T-1052",
       "title": "Services runtime: tokio worker thread, supervised tasks, channel into calloop",
       "milestone": "M1",

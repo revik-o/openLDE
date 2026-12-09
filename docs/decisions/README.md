@@ -32,3 +32,5 @@
 | [ADR-0028](ADR-0028-title-bar-macos-metrics.md) | Title bars use the macOS metrics: 28 px bar, 12 px buttons 20 px apart |
 | [ADR-0029](ADR-0029-dark-default-colour-scheme.md) | Dark is the default colour scheme |
 | [ADR-0030](ADR-0030-spotlight.md) | Spotlight: Alt+Space opens a centred search line at once, for applications and arithmetic |
+| [ADR-0031](ADR-0031-noto-sans.md) | The shell draws text with bundled Noto Sans, the KDE Plasma default |
+| [ADR-0032](ADR-0032-window-corner-radius.md) | Windows have 5 px rounded corners |
