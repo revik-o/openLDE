@@ -1003,3 +1003,5 @@ refreshed the baton by hand and restarted the rest of the pipeline.
 
 Answer: (Human answer) A.
 
+Lead note: done in `scripts/guard_role_result`: the baton must be in the last commit that changes anything outside `docs/state/journal/` (or uncommitted); a run of only journal commits is still rejected.
+

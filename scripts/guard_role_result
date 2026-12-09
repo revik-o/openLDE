@@ -13,6 +13,7 @@ IMPLEMENTER_ROLES = {"implementer", "implementer_small", "implementer_big"}
 TEST_PATTERNS = ("tests/**", "**/tests/**", "**/tests.rs")
 DESIGN_PATTERNS = ("app-refs/**",)
 BATON = "docs/state/CURRENT.md"
+JOURNAL = "docs/state/journal/"
 TEST_ATTRIBUTE = re.compile(r"#\[(tokio::)?test\]")
 INTEGRITY_FAILURE = 2
 PROCESS_FAILURE = 1
@@ -69,11 +70,22 @@ def kept_check_logs():
     return kept
 
 
+def files_in_commit(commit):
+    return git("diff-tree", "--no-commit-id", "--name-only", "-r", "--root", commit).splitlines()
+
+
+def last_commit_beyond_the_journal(start_commit):
+    commits = git("rev-list", f"{start_commit}..HEAD").split()
+    return next((commit for commit in commits
+                 if not all(path.startswith(JOURNAL) for path in files_in_commit(commit))), None)
+
+
 def process_problems(start_commit):
     problems = []
     head = git("rev-parse", "HEAD").strip()
     if head != start_commit:
-        baton_in_last_commit = BATON in git("diff", "--name-only", "HEAD~1", "HEAD").splitlines()
+        last_commit = last_commit_beyond_the_journal(start_commit)
+        baton_in_last_commit = last_commit is not None and BATON in files_in_commit(last_commit)
         baton_dirty = bool(git("status", "--porcelain", "--", BATON).strip())
         if not (baton_in_last_commit or baton_dirty):
             problems.append("the baton docs/state/CURRENT.md is older than the last commit")

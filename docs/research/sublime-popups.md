@@ -72,3 +72,11 @@ window.
 Do not hand T-1103 to an implementer until the quit is captured: see Q-0040. Fix the focus
 defect in any case; its test is a client that destroys a menu and opens a grabbing one in one
 flush and expects keyboard focus to stay on the new popup.
+
+## Correction (2026-12-09, lead, after the T-1108 review)
+
+The focus loss above was fixed by releasing the superseded popup pointer grab before the new
+menu takes focus (`release_superseded_pointer_grab` in `crates/compositor/src/popup_grab.rs`).
+The `leave_window_list` call in `CompositorHandler::destroyed` was not the cause: Smithay's popup
+keyboard grab ignores focus changes while a grab is active.
+
