@@ -987,3 +987,19 @@ be changed, because `include_bytes!` needs them at compile time.
 Recommendation: A.
 
 Answer: (lead, nothing needed from the human) A: the lead copied both files from fonts-noto-core into assets/fonts/noto-sans/.
+
+## Q-0042 (2026-12-09) Let the guard skip journal-only commits when it checks the baton
+
+For the human. `scripts/guard_role_result` (protected) rejects a role run unless the baton
+changed in the last commit. Agents often end with a commit that only appends to the journal,
+after the commit that updated the baton. The work is fine, but the run is rejected: today that
+happened to the test authors of T-1097, T-1100, T-1095 and T-1108 (twice), and each time the lead
+refreshed the baton by hand and restarted the rest of the pipeline.
+
+- A (recommended): in `process_problems`, step back from HEAD over commits that change only
+  files under `docs/state/journal/`, and require the baton in the first commit that changes
+  anything else (or in the working tree, as now). About eight lines; nothing else changes.
+- B: keep the check; agents are told again to update the baton in their last commit.
+
+Answer:
+
