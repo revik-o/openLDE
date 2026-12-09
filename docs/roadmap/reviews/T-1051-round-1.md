@@ -1,0 +1,7 @@
+approve
+
+follow-up:
+1. crates/input/src/terminal_choice.rs:28 `program` runs a blocking `stat` for up to seven names in every `$PATH` directory. T-1099 says its launcher runs on the compositor thread, so if a `$PATH` entry sits on a stalled network mount, pressing Super+Return freezes the compositor ("the compositor thread never waits for anything"). T-1099 should work out the program once at session start, or inside the spawned process, and never in the launcher closure.
+2. crates/input/src/flag.rs:3 naming: the variants are `Disabled` and `Enabled`, but the method is `is_on`, and callers pass it values called "supported" and "pressed". Use `is_enabled`, or name the variants `Off` and `On`, so the type reads one way.
+3. crates/input/Cargo.toml:14 brief clause "Files that may change" does not list `crates/input/Cargo.toml` or `Cargo.lock`. The test author added the `tempfile` dev-dependency there, which acceptance test 4 needs for its temporary directory, and `scripts/check` licences and dependencies are green. Future briefs whose tests need a dev-dependency should list the manifest.
+4. crates/input/tests/session_shortcuts.rs no test covers the upper-case `Q` keysym 0x51, which the brief notes say must also match (xkb reports it with Caps Lock on). The implementation at crates/input/src/session_shortcut.rs:32 handles it. Tests only grow, so the test author should add the case in a later task.
