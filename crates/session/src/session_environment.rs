@@ -1,18 +1,12 @@
-use std::process::{Command, ExitStatus};
-use std::thread::{Builder as ThreadBuilder, JoinHandle};
-use std::time::Duration;
+use std::process::Command;
 
 use bon::Builder;
-use tracing::{info, warn};
 
-use crate::bounded_command::run_bounded;
+use crate::published_environment::PublishedEnvironment;
 use crate::resolved_backend::ResolvedBackend;
 
 const PUBLISHER: &str = "dbus-update-activation-environment";
-const PUBLISHER_THREAD_NAME: &str = "openlde-environment";
 const WITHDRAWER: &str = "systemctl";
-const PUBLICATION_LIMIT: Duration = Duration::from_secs(5);
-const WITHDRAWAL_LIMIT: Duration = Duration::from_secs(1);
 
 #[derive(Builder, Clone, Debug, Eq, PartialEq)]
 pub struct SessionEnvironment {
@@ -58,53 +52,15 @@ impl SessionEnvironment {
         })
     }
 
-    pub fn publish(&self) -> Option<JoinHandle<()>> {
-        self.publication().and_then(|command| {
-            ThreadBuilder::new()
-                .name(PUBLISHER_THREAD_NAME.to_owned())
-                .spawn(move || run_publication(command))
-                .inspect_err(|error| warn!("cannot start the {PUBLISHER} thread: {error}"))
-                .ok()
-        })
+    pub fn publish(&self) -> Option<PublishedEnvironment> {
+        self.publication()
+            .zip(self.withdrawal())
+            .and_then(|(publication, withdrawal)| {
+                PublishedEnvironment::builder()
+                    .publication(publication)
+                    .withdrawal(withdrawal)
+                    .build()
+                    .start()
+            })
     }
-
-    pub fn withdraw(&self) {
-        if let Some(command) = self.withdrawal() {
-            report_outcome(
-                "withdrew the session environment",
-                WITHDRAWER,
-                run_bounded(command, WITHDRAWAL_LIMIT),
-            );
-        }
-    }
-}
-
-fn run_publication(command: Command) {
-    report_outcome(
-        "published the session environment",
-        PUBLISHER,
-        run_bounded(command, PUBLICATION_LIMIT),
-    );
-}
-
-fn report_outcome(success: &str, program: &str, outcome: Result<ExitStatus, String>) {
-    outcome
-        .and_then(|status| {
-            status
-                .success()
-                .then_some(())
-                .ok_or_else(|| format!("failed: {status}"))
-        })
-        .map_or_else(
-            |message| report_failure(program, &message),
-            |()| report_success(success),
-        );
-}
-
-fn report_success(message: &str) {
-    info!("{message}");
-}
-
-fn report_failure(program: &str, message: &str) {
-    warn!("{program} {message}");
 }

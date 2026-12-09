@@ -41,20 +41,29 @@ every launcher starts children through it. The session's own environment stays u
 activation environment: `dbus-update-activation-environment --systemd WAYLAND_DISPLAY
 XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP`, itself carrying the values. It is
 `None` for the nested and headless backends, so a nested session leaves the host's session alone.
-`publish` runs that command on the `openlde-environment` thread and returns its handle, or `None`
-when there is nothing to publish or the thread cannot start (logged as a warning). A command that
-cannot start or exits unsuccessfully is logged as a warning; success is logged at info level.
-`main` builds the environment once the socket is bound and the `WAYLAND_DISPLAY=<name>` line is
-printed and calls `publish`; the compositor starts without waiting for the thread, so a slow D-Bus
-never delays it. Both commands run through a helper that kills a command still running after its
-limit: five seconds for the publication, one second for the withdrawal.
-
 `withdrawal` is the matching command: `systemctl --user unset-environment WAYLAND_DISPLAY
 XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP`, `None` for nested and headless.
-`withdraw` runs it and waits at most one second, so a hung user manager cannot hold up the exit.
-After the compositor stops, `main` joins the publisher thread and calls `withdraw`, only when
-`publish` returned a handle. The D-Bus activation environment has no unset call; the systemd side
-is what D-Bus services started through systemd read, so that is the one withdrawn.
+The D-Bus activation environment has no unset call; the systemd side is what D-Bus services
+started through systemd read, so that is the one withdrawn.
+
+`publish` starts a `PublishedEnvironment` guard with these two commands and returns it, or `None`
+when there is nothing to publish or the thread cannot start (logged as a warning). `start` runs
+the publication on the `openlde-environment` thread, where a command still running after five
+seconds is killed. A command that cannot start or exits unsuccessfully is logged as a warning
+with its program name; success is logged at info level. `main` builds the environment once the
+socket is bound and the `WAYLAND_DISPLAY=<name>` line is printed and calls `publish`; the
+compositor starts without waiting for the thread, so a slow D-Bus never delays it.
+
+Dropping the guard withdraws, and `main` keeps it alive while `run_until` runs, so the
+variables are withdrawn when the loop ends normally, with an error or by a panic: `Drop` runs
+during unwinding because the release profile keeps `panic = "unwind"`. An abort or a signal
+that kills the process leaves them published. The drop has one second in all. It polls the
+publisher thread until it has finished, so the withdrawal does not overtake the publication,
+then runs the withdrawal and kills it when the second is over. It never joins a running thread,
+so a hung user manager delays the exit by at most that second. A publisher still running at the
+deadline is logged and left alone, and the withdrawal is started with no time left: it is killed
+unless it has already exited at the first check, and can leave the variables published
+(Q-0046). A guard that was built but not started does nothing when dropped.
 
 ## Terminal
 
@@ -177,6 +186,7 @@ lib.rs: use level_filter::LevelFilter
 lib.rs: use logging::Logging
 lib.rs: use logging_error::LoggingError
 lib.rs: use logging_subscriber::LoggingSubscriber
+lib.rs: use published_environment::PublishedEnvironment
 lib.rs: use resolved_backend::ResolvedBackend
 lib.rs: use running_services::RunningServices
 lib.rs: use services_runtime::ServicesRuntime
@@ -187,6 +197,8 @@ logging.rs: impl Logging: fn subscriber(&self) -> Result<LoggingSubscriber, Logg
 logging.rs: struct Logging
 logging_error.rs: struct LoggingError
 logging_subscriber.rs: type LoggingSubscriber = Box<dyn Subscriber + Send + Sync>
+published_environment.rs: impl PublishedEnvironment: fn start(mut self) -> Option<Self>
+published_environment.rs: struct PublishedEnvironment
 resolved_backend.rs: enum ResolvedBackend { Drm, Nested, Headless }
 resolved_backend.rs: impl ResolvedBackend: fn choose(choice: BackendChoice, environment: &DisplayEnvironment) -> Self
 running_services.rs: impl RunningServices<Message>: fn restart_count(&self, name: &str) -> u32
@@ -198,9 +210,8 @@ services_runtime.rs: struct ServicesRuntime
 services_runtime_error.rs: struct ServicesRuntimeError
 session_environment.rs: impl SessionEnvironment: fn command(&self, program: &str) -> Command
 session_environment.rs: impl SessionEnvironment: fn publication(&self) -> Option<Command>
-session_environment.rs: impl SessionEnvironment: fn publish(&self) -> Option<JoinHandle<()>>
+session_environment.rs: impl SessionEnvironment: fn publish(&self) -> Option<PublishedEnvironment>
 session_environment.rs: impl SessionEnvironment: fn variables(&self) -> Vec<(&'static str, String)>
-session_environment.rs: impl SessionEnvironment: fn withdraw(&self)
 session_environment.rs: impl SessionEnvironment: fn withdrawal(&self) -> Option<Command>
 session_environment.rs: struct SessionEnvironment
 ```

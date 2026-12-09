@@ -1045,3 +1045,26 @@ For the lead: `main` already has a different Q-0042 (guard and journal-only comm
 maximize question above needs a new number when this branch is merged.
 
 Answer: (lead, nothing needed from the human) A, ADR-0037: the test accepts 400 x 300 - 8 to 400 x 300.
+
+## Q-0046 (2026-12-09) T-1098: a hung publisher leaves the withdrawal no time
+
+The brief says the guard waits for the publisher until one second has passed and then runs the
+withdrawal "with what is left of that second", and also that a publisher still running at the
+deadline is left to finish while "the withdrawal runs anyway". With a publisher that is still
+running at the deadline nothing is left, so a bounded withdrawal is killed right after it starts
+and may unset nothing. No acceptance test requires the withdrawal to finish in that case.
+
+- A (recommended): the guard keeps part of the second for the withdrawal: it waits for the
+  publisher for at most 800 ms and gives the withdrawal the rest, at least 200 ms. The exit is
+  still delayed by at most one second.
+- B: as written. A hung publisher usually means a hung user manager, where the withdrawal would
+  fail too.
+
+Recommendation: A. `hung_publisher_delays_exit_at_most_one_second` accepts both (it requires a
+delay from 500 ms to 1.5 s).
+
+Implementer, 2026-12-09: unanswered at implementation time, so the code follows B (the brief as
+written). Choosing A changes only the deadline passed to `await_publisher` in
+`crates/session/src/published_environment.rs`, and the matching sentences on the crate page.
+
+Answer: (lead, nothing needed from the human) A, as follow-up T-1112 (800 ms for the publisher, at least 200 ms for the withdrawal).

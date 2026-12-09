@@ -5,7 +5,6 @@ use std::io::{Write, stdout};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind, take_hook};
 use std::path::PathBuf;
 use std::process::{ExitCode, id};
-use std::thread::JoinHandle;
 
 use calloop::signals::{Signal, Signals};
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
@@ -14,7 +13,7 @@ use openlde_session::{
     CrashReport, DisplayEnvironment, LevelFilter, Logging, ResolvedBackend, SessionEnvironment,
 };
 use tracing::subscriber::set_global_default;
-use tracing::{error, info, warn};
+use tracing::{error, info};
 
 use crate::terminal_launcher::terminal_launcher;
 
@@ -105,21 +104,10 @@ fn run_compositor((backend, options, termination): Launch) -> Result<(), String>
     let running = start(backend, compositor)?;
     writeln!(stdout(), "WAYLAND_DISPLAY={socket_name}")
         .map_err(|error| format!("cannot print the socket name: {error}"))?;
-    let publisher = environment.publish();
-    let outcome = running
+    let _published = environment.publish();
+    running
         .run_until(termination)
-        .map_err(failure(backend, "failure while running"));
-    withdraw_published(&environment, publisher);
-    outcome
-}
-
-fn withdraw_published(environment: &SessionEnvironment, publisher: Option<JoinHandle<()>>) {
-    if let Some(handle) = publisher {
-        if handle.join().is_err() {
-            warn!("the environment publisher panicked");
-        }
-        environment.withdraw();
-    }
+        .map_err(failure(backend, "failure while running"))
 }
 
 fn report_failure(message: &str) -> ExitCode {
