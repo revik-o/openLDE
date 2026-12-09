@@ -1,9 +1,14 @@
 mod approved_image;
+#[path = "../src/shell_fonts.rs"]
+mod shell_fonts;
+
+use std::collections::BTreeSet;
 
 use openlde_shell_interface::{TitleBarLayout, TitleBarPainter};
 use openlde_theme::{ColourScheme, TitleBarTokens};
 
 use crate::approved_image::assert_matches_approved;
+use crate::shell_fonts::{FONT_FAMILY, bundled_font_system};
 
 const SCHEMES: [ColourScheme; 2] = [ColourScheme::Light, ColourScheme::Dark];
 const WIDTHS: [u32; 3] = [160, 480, 1920];
@@ -134,5 +139,29 @@ fn title_is_centred_in_a_bar_wider_than_65535_pixels() {
     assert!(
         columns.is_some_and(|(first, last)| (first + last + 1).abs_diff(start + end) <= 4),
         "the title must be centred within 2 px in the title columns {start}..{end}, found the inked columns {columns:?}"
+    );
+}
+
+#[test]
+fn title_uses_the_bundled_noto_sans() {
+    let font_system = bundled_font_system();
+    let database = font_system.db();
+    let faces: BTreeSet<(&str, u16)> = database
+        .faces()
+        .flat_map(|face| {
+            let weight = face.weight.0;
+            face.families
+                .iter()
+                .map(move |(family, _)| (family.as_str(), weight))
+        })
+        .collect();
+    assert_eq!(
+        (FONT_FAMILY, database.len(), faces),
+        (
+            "Noto Sans",
+            2,
+            BTreeSet::from([("Noto Sans", 400), ("Noto Sans", 500)])
+        ),
+        "the title family, the face count and the (family, weight) pairs of the painter's font database must be those of Noto Sans Regular and Medium"
     );
 }

@@ -21,7 +21,7 @@ Title bar buttons are right-aligned using the theme height, diameter and centre 
 
 Only the shaped width decides elision, never the number of characters. A title wider than the title area is cut at a character boundary and ends in "…"; a binary search over the cut positions measures the shaped width of each candidate. If not even the ellipsis fits, no title is painted. To bound the work for a long client title, the first 256 characters are shaped and measured, and this beginning is doubled while it fits and the title goes on. The first beginning that overflows is the text that gets cut, so the rest is never shaped; this assumes a title is not narrower than its own beginning. The full width of `title_bounds` is used for measuring and centring, however wide the bar is.
 
-Text uses cosmic-text over a font database holding only the two Inter faces in `assets/fonts/inter/`, embedded with `include_bytes!` (ADR-0021), never system fonts. The font system and glyph cache are built for each titled paint and read no files.
+Text uses cosmic-text over a font database holding only the two Noto Sans faces in `assets/fonts/noto-sans/`, embedded with `include_bytes!` (ADR-0031), never system fonts. The font system and glyph cache are built for each titled paint and read no files.
 
 ## Boundaries
 

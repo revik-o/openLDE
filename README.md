@@ -83,5 +83,5 @@ reports); each task that adds one also adds its removal line here.
 
 ## Licence
 
-openLDE is GPL-3.0-only. The bundled Inter font is under the SIL Open Font License 1.1, and the
+openLDE is GPL-3.0-only. The bundled Noto Sans font is under the SIL Open Font License 1.1, and the
 design exports in `app-refs/` are CC-BY-SA-4.0. `reuse lint` checks every file.

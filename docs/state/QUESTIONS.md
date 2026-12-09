@@ -966,3 +966,24 @@ Recommendation: A.
 Lead note: T-1103 waits for this trace (status blocked); T-1108 fixes the focus defect meanwhile.
 
 Answer:
+
+## Q-0041 (2026-12-09) T-1105: the implementer cannot copy the two Noto Sans files
+
+The brief says to copy `NotoSans-Regular.ttf` and `NotoSans-Medium.ttf` from
+`/usr/share/fonts/truetype/noto/`. The implementer's sandbox only reaches the worktree, so `cp`
+was refused. No branch and no worktree file holds them. Without the two files the painter cannot
+be changed, because `include_bytes!` needs them at compile time.
+
+- A (recommended): the lead or the human copies them into the T-1105 worktree and commits them,
+  then runs the implementer again. In
+  `target/worktrees/T-1105`:
+  `cp /usr/share/fonts/truetype/noto/NotoSans-Regular.ttf /usr/share/fonts/truetype/noto/NotoSans-Medium.ttf assets/fonts/noto-sans/`
+  Their licence sidecars are already committed there.
+- B: allow the implementer role to read `/usr/share/fonts/truetype/noto/` (changes how roles are
+  started, so it needs the human's approval).
+- C: download the two files from the Noto project (not the source the brief names, and the
+  version could differ from the one KDE draws with).
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A: the lead copied both files from fonts-noto-core into assets/fonts/noto-sans/.
