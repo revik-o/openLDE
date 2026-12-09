@@ -940,3 +940,29 @@ Answer:
 Recommendation: A. Nothing blocks T-1099.
 
 Answer: (lead, nothing needed from the human) A: follow-up T-1107.
+
+## Q-0040 (2026-12-09) T-1103: the Sublime Text quit does not reproduce
+
+The test author ran Sublime against a headless openLDE (scripted menus and 3000 random input
+steps, about 450 popups) and it never quit. A client that provokes `surface missing from known
+popups` stays connected, so that line is not what ends the session. No acceptance test was
+written, because the brief names it after a cause that is not known. Details:
+`docs/research/sublime-popups.md`.
+
+One real defect was found: a menu opened right after the previous one is destroyed loses keyboard
+focus to the window.
+
+- A (recommended): the human reproduces once and keeps the client's trace. In `scripts/run_nested`,
+  with the usual profile, start
+  `WAYLAND_DEBUG=1 /opt/sublime_text/sublime_text --multiinstance 2> ~/sublime-trace.log`
+  from a terminal inside openLDE, use it until it quits, then say what was done last and what
+  `echo $?` prints. The trace can hold file names and typed keys, so look through it before
+  sharing. The lead opened T-1108 for the focus defect.
+- B: narrow T-1103 to the focus defect, with its test, and reopen the quit only if it recurs.
+- C: close T-1103 as not reproducible.
+
+Recommendation: A.
+
+Lead note: T-1103 waits for this trace (status blocked); T-1108 fixes the focus defect meanwhile.
+
+Answer:

@@ -2645,7 +2645,7 @@
       "type": "bug",
       "tier": "mid",
       "manual_check": "scripts/run_nested: open Sublime Text's menus, command palette and autocomplete repeatedly; it stays open",
-      "status": "todo",
+      "status": "blocked",
       "routing": {},
       "milestone": "M1",
       "id": "T-1103",
@@ -2750,6 +2750,58 @@
         "crates/compositor/tests/",
         "docs/architecture/crates/theme.md",
         "docs/architecture/crates/shell_interface.md",
+        "docs/architecture/crates/compositor.md"
+      ]
+    },
+    {
+      "type": "bug",
+      "manual_check": "scripts/run_nested with a non-Latin layout active: Super+Q closes the focused window",
+      "status": "todo",
+      "routing": {},
+      "milestone": "M1",
+      "tier": "small",
+      "id": "T-1107",
+      "title": "Shortcut chords work in every keyboard layout; T-1099 review follow-ups",
+      "crate": "compositor",
+      "dependencies": [
+        "T-1099"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/shortcuts.rs::super_q_closes_the_window_while_a_cyrillic_layout_is_active",
+        "crates/compositor/tests/shortcuts.rs::super_return_without_a_launcher_logs_a_warning",
+        "crates/session/tests/terminal_launcher.rs::terminal_gets_the_session_environment_and_default_signals",
+        "crates/session/tests/terminal_launcher.rs::non_utf8_terminal_path_still_launches"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/Cargo.toml",
+        "crates/compositor/tests/",
+        "crates/session/src/",
+        "crates/session/tests/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/session.md"
+      ]
+    },
+    {
+      "type": "bug",
+      "manual_check": "scripts/run_nested: open a GTK application's File menu, move along the menu bar, press Down: the open menu's highlight moves",
+      "status": "todo",
+      "routing": {},
+      "milestone": "M1",
+      "tier": "small",
+      "id": "T-1108",
+      "title": "A menu opened right after the previous one closes keeps keyboard focus",
+      "crate": "compositor",
+      "dependencies": [
+        "T-1034"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/popups.rs::menu_opened_in_the_flush_that_destroys_the_previous_menu_keeps_keyboard_focus",
+        "crates/compositor/tests/popups.rs::destroying_a_popup_surface_does_not_move_keyboard_focus"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
         "docs/architecture/crates/compositor.md"
       ]
     },

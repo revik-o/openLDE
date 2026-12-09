@@ -1,0 +1,10 @@
+changes required:
+1. crates/compositor/tests/popups.rs:285 is missing brief acceptance test 1: no test replays the request sequence that made Sublime quit, and the branch changes no file under crates/compositor/tests/. Commit 71b7915 "enable acceptance tests" enabled nothing; it only rewrote the baton. A task without its acceptance test cannot be approved.
+2. crates/compositor/src/ is unchanged, so the brief's goal ("Sublime Text 4 keeps running while its menus, autocomplete and tooltips open and close") is neither fixed nor shown to hold. docs/research/sublime-popups.md:19 says the cause was not found, and docs/research/sublime-popups.md:72 recommends not handing the task to an implementer until the quit is captured.
+3. docs/state/QUESTIONS.md:911 breaks the Asking the human rule: Q-0040 is already used on main for "Let the session crate use the portal crate (ADR-0034)" (ee57562). The question has to be renumbered on main so the human can see it, and docs/research/sublime-popups.md:72 and docs/state/journal/2026-12-09.md:166 have to point to the new number.
+
+This is not work for the implementer. The lead has to choose a path first: wait for the human's trace (option A of the question), or narrow the brief through a decision to the keyboard focus defect in docs/research/sublime-popups.md:52 (option B) and have the test author write its failing test.
+
+follow-up:
+1. docs/roadmap/briefs/T-1105.md:28 was changed in c329dc9 (REUSE-IgnoreStart/End around the SPDX text). That file is outside T-1103's file list. main does not have the change, so the lead should land it on main separately if `reuse lint` needs it.
+2. docs/research/sublime-popups.md:59 describes a real defect: `CompositorHandler::destroyed` calls `leave_window_list` and `synchronize_keyboard_focus` for every destroyed surface, so a grabbing menu opened in the same flush as the previous menu's destroy loses keyboard focus to the window. Any GTK client reaches it by moving along a menu bar. It needs its own task if T-1103 is not narrowed to it.
