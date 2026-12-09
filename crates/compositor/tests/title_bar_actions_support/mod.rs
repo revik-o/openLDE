@@ -1,6 +1,4 @@
-use std::env::{temp_dir, var_os};
 use std::iter::repeat_with;
-use std::path::PathBuf;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -8,12 +6,12 @@ use bon::Builder;
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
 use openlde_end_to_end_testing::{
     Colour, DecorationPreference, PointerEvent, TestClient, TestClientError, TestWindow,
-    WindowRequest,
+    WindowRequest, runtime_directory,
 };
 use openlde_shell_interface::{TitleBarLayout, TitleBarPart};
 use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::Rectangle;
-use tempfile::{Builder as TemporaryDirectoryBuilder, TempDir};
+use tempfile::TempDir;
 
 mod hover_colours;
 
@@ -40,11 +38,7 @@ pub struct TitleBarDesktop {
 }
 
 pub fn start_desktop(name: &str) -> Option<TitleBarDesktop> {
-    let parent = var_os("XDG_RUNTIME_DIR").map_or_else(temp_dir, PathBuf::from);
-    let runtime_directory = TemporaryDirectoryBuilder::new()
-        .prefix("openlde-title-bar-test-")
-        .tempdir_in(parent)
-        .ok()?;
+    let runtime_directory = runtime_directory("openlde-title-bar-test-").ok()?;
     let running = Compositor::builder()
         .runtime_directory(runtime_directory.path().to_path_buf())
         .socket_name(name)

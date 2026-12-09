@@ -2,13 +2,13 @@ mod runtime_directory_support;
 
 use std::io::{BufRead, BufReader, Error as IoError};
 use std::path::Path;
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::channel;
-use std::thread::{sleep, spawn};
-use std::time::{Duration, Instant};
+use std::thread::spawn;
+use std::time::Duration;
 
 use openlde_configuration::BackendChoice;
-use openlde_end_to_end_testing::TestClient;
+use openlde_end_to_end_testing::{TestClient, wait_for_exit};
 use openlde_session::{DisplayEnvironment, ResolvedBackend};
 use runtime_directory_support::temporary_runtime_directory;
 use rustix::process::{Pid, Signal, kill_process};
@@ -23,17 +23,6 @@ fn environment(wayland: Option<&str>, x11: Option<&str>) -> DisplayEnvironment {
         .wayland_display(wayland.map(str::to_owned))
         .x11_display(x11.map(str::to_owned))
         .build()
-}
-
-fn wait_for_exit(process: &mut Child) -> Option<ExitStatus> {
-    let deadline = Instant::now() + SHUTDOWN_TIMEOUT;
-    while Instant::now() < deadline {
-        if let Ok(Some(status)) = process.try_wait() {
-            return Some(status);
-        }
-        sleep(Duration::from_millis(10));
-    }
-    None
 }
 
 struct HeadlessProcess(Child);
@@ -133,7 +122,7 @@ fn headless_when_requested() {
     );
 
     kill_process(Pid::from_child(&process.0), Signal::TERM).unwrap();
-    let status = wait_for_exit(&mut process.0);
+    let status = wait_for_exit(&mut process.0, SHUTDOWN_TIMEOUT).unwrap();
     assert_eq!(
         status.and_then(|status| status.code()),
         Some(0),

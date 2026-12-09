@@ -1,25 +1,16 @@
-use std::env::{temp_dir, var_os};
-use std::io::Result as InputOutputResult;
-use std::path::PathBuf;
 use std::sync::mpsc::channel;
 use std::thread::spawn;
 use std::time::Duration;
 
 use openlde_compositor::Compositor;
-use openlde_end_to_end_testing::TestClient;
-use tempfile::{Builder as TemporaryDirectoryBuilder, TempDir};
+use openlde_end_to_end_testing::{TestClient, runtime_directory};
 
-fn temporary_runtime_directory() -> InputOutputResult<TempDir> {
-    let parent = var_os("XDG_RUNTIME_DIR").map_or_else(temp_dir, PathBuf::from);
-    TemporaryDirectoryBuilder::new()
-        .prefix("openlde-compositor-test-")
-        .tempdir_in(parent)
-}
+const RUNTIME_DIRECTORY_PREFIX: &str = "openlde-compositor-test-";
 
 #[test]
 fn client_sees_compositor_and_shm_globals() {
     let runtime_directory =
-        temporary_runtime_directory().expect("create temporary runtime directory");
+        runtime_directory(RUNTIME_DIRECTORY_PREFIX).expect("create temporary runtime directory");
     let compositor = Compositor::builder()
         .runtime_directory(runtime_directory.path().to_path_buf())
         .socket_name("openlde-test-globals")
@@ -44,7 +35,7 @@ fn client_sees_compositor_and_shm_globals() {
 #[test]
 fn compositor_stops_cleanly_when_asked() {
     let runtime_directory =
-        temporary_runtime_directory().expect("create temporary runtime directory");
+        runtime_directory(RUNTIME_DIRECTORY_PREFIX).expect("create temporary runtime directory");
     let compositor = Compositor::builder()
         .runtime_directory(runtime_directory.path().to_path_buf())
         .socket_name("openlde-test-stop")

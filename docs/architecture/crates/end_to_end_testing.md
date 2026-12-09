@@ -207,6 +207,16 @@ directory inside the runtime directory and software GL, then waits at most 20 se
 so the session never meets a closed pipe. `terminate` returns `TimedOut` when the session is still alive after
 two seconds.
 
+## Process tests
+
+`runtime_directory(prefix)` makes an ADR-0026 runtime directory for a test: a temporary directory whose name
+starts with the prefix, under `XDG_RUNTIME_DIR`, or under the system temporary directory when that is unset.
+`wait_for_exit(child, deadline)` polls the child until the deadline and then calls `try_wait` exactly once
+more before it returns `None` (ADR-0027), so a test process that was descheduled past the deadline still sees
+a child that exited in time. The session and compositor tests that start `openlde` or a headless compositor
+use these two helpers instead of their own copies (T-1095); the session tests' `runtime_directory_support`
+module is a thin wrapper that only fixes their prefix.
+
 ## Boundaries
 
 - May depend on: `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
@@ -249,7 +259,9 @@ lib.rs: use output_description::OutputDescription
 lib.rs: use pointer_event::PointerEvent
 lib.rs: use popup_request::PopupRequest
 lib.rs: use presentation_feedback::PresentationFeedback
+lib.rs: use process_waiting::wait_for_exit
 lib.rs: use rectangle::Rectangle
+lib.rs: use runtime_directory::runtime_directory
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
 lib.rs: use surface_session::SurfaceSession
 lib.rs: use test_client::TestClient
@@ -280,11 +292,13 @@ popup_request.rs: impl PopupRequest: fn gravity(&self) -> Gravity
 popup_request.rs: impl PopupRequest: fn size(&self) ->(u32, u32)
 popup_request.rs: struct PopupRequest
 presentation_feedback.rs: enum PresentationFeedback { Presented{ refresh_nanoseconds: u32 }, Discarded }
+process_waiting.rs: fn wait_for_exit(child: &mut Child, deadline: Duration,) -> InputOutputResult<Option<ExitStatus>>
 rectangle.rs: struct Rectangle
 rectangle.rs: struct Rectangle.height: u32
 rectangle.rs: struct Rectangle.width: u32
 rectangle.rs: struct Rectangle.x: u32
 rectangle.rs: struct Rectangle.y: u32
+runtime_directory.rs: fn runtime_directory(prefix: &str) -> InputOutputResult<TempDir>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn new(width: u32, height: u32, colour: Colour) -> Result<Self, TestClientError>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn pixel_at(&self, x: u32, y: u32) -> Option<Colour>
 shared_memory_buffer.rs: struct SharedMemoryBuffer

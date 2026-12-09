@@ -9,7 +9,7 @@ use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor, ToplevelSnapshot};
-use openlde_end_to_end_testing::{TestClient, TestClientError};
+use openlde_end_to_end_testing::{TestClient, TestClientError, wait_for_exit};
 use runtime_directory_support::temporary_runtime_directory;
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -49,7 +49,7 @@ impl NestedSession {
 
     fn terminate(&mut self) -> Result<Option<ExitStatus>, Box<dyn Error>> {
         kill_process(Pid::from_child(&self.process), Signal::TERM)?;
-        Ok(poll_until(SHUTDOWN_TIMEOUT, || self.process.try_wait())?)
+        Ok(wait_for_exit(&mut self.process, SHUTDOWN_TIMEOUT)?)
     }
 }
 
