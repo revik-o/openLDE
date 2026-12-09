@@ -1001,5 +1001,5 @@ refreshed the baton by hand and restarted the rest of the pipeline.
   anything else (or in the working tree, as now). About eight lines; nothing else changes.
 - B: keep the check; agents are told again to update the baton in their last commit.
 
-Answer:
+Answer: (Human answer) A.
 
