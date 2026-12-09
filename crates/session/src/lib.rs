@@ -1,3 +1,4 @@
+mod bounded_command;
 mod crash_report;
 mod crash_report_error;
 mod display_environment;

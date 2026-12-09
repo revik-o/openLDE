@@ -123,3 +123,48 @@ fn nested_session_does_not_publish() {
         "the publishing command must carry the session's WAYLAND_DISPLAY"
     );
 }
+
+#[test]
+fn drm_session_plans_to_withdraw_what_it_published() {
+    let drm = session_environment(BackendChoice::Drm);
+    let publication = drm.publication();
+    let published: BTreeSet<String> = plan_command_line(publication.as_ref())
+        .into_iter()
+        .skip(2)
+        .collect();
+
+    let withdrawal = drm.withdrawal();
+    let command_line = plan_command_line(withdrawal.as_ref());
+    assert_eq!(
+        command_line
+            .iter()
+            .take(3)
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        ["systemctl", "--user", "unset-environment"],
+        "a DRM session must plan systemctl --user unset-environment, got {command_line:?}"
+    );
+    let withdrawn: BTreeSet<String> = command_line.into_iter().skip(3).collect();
+    assert_eq!(
+        withdrawn, published,
+        "the withdrawal must name exactly the variables the publication sets"
+    );
+    assert_eq!(
+        withdrawn,
+        SESSION_VARIABLE_NAMES.map(str::to_owned).into(),
+        "the withdrawal must name the four session variables"
+    );
+
+    assert!(
+        session_environment(BackendChoice::Nested)
+            .withdrawal()
+            .is_none(),
+        "a nested session must plan no withdrawal, it published nothing"
+    );
+    assert!(
+        session_environment(BackendChoice::Headless)
+            .withdrawal()
+            .is_none(),
+        "a headless session must plan no withdrawal, it published nothing"
+    );
+}

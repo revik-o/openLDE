@@ -45,8 +45,16 @@ XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP`, itself carrying the v
 when there is nothing to publish or the thread cannot start (logged as a warning). A command that
 cannot start or exits unsuccessfully is logged as a warning; success is logged at info level.
 `main` builds the environment once the socket is bound and the `WAYLAND_DISPLAY=<name>` line is
-printed, calls `publish` and does not wait for the thread, so a slow D-Bus never delays the
-compositor.
+printed and calls `publish`; the compositor starts without waiting for the thread, so a slow D-Bus
+never delays it. Both commands run through a helper that kills a command still running after its
+limit: five seconds for the publication, one second for the withdrawal.
+
+`withdrawal` is the matching command: `systemctl --user unset-environment WAYLAND_DISPLAY
+XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP`, `None` for nested and headless.
+`withdraw` runs it and waits at most one second, so a hung user manager cannot hold up the exit.
+After the compositor stops, `main` joins the publisher thread and calls `withdraw`, only when
+`publish` returned a handle. The D-Bus activation environment has no unset call; the systemd side
+is what D-Bus services started through systemd read, so that is the one withdrawn.
 
 The session logger sends events to stderr and a file using background writers.
 The file is named `session-<UTC time>.log`, where the time is seconds since the
@@ -182,5 +190,7 @@ session_environment.rs: impl SessionEnvironment: fn command(&self, program: &str
 session_environment.rs: impl SessionEnvironment: fn publication(&self) -> Option<Command>
 session_environment.rs: impl SessionEnvironment: fn publish(&self) -> Option<JoinHandle<()>>
 session_environment.rs: impl SessionEnvironment: fn variables(&self) -> Vec<(&'static str, String)>
+session_environment.rs: impl SessionEnvironment: fn withdraw(&self)
+session_environment.rs: impl SessionEnvironment: fn withdrawal(&self) -> Option<Command>
 session_environment.rs: struct SessionEnvironment
 ```
