@@ -921,7 +921,7 @@ without you. Needed only when T-2038 starts (M2, after the M1 gate).
   answer A and the lead makes exactly that edit.
 - B: keep the rule; the portal stays a separate program (against ADR-0034).
 
-Answer:
+Answer: (Human answer, in chat) A. The lead added `"openlde_portal_backend"` to the `openlde_session` list.
 
 ## Q-0039 (2026-12-09) T-1099: warning without a launcher, and non-Latin layouts
 

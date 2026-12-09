@@ -21,8 +21,8 @@ program.
   `[[bin]]` in `crates/portal_backend/Cargo.toml` goes (T-2038), packaging installs only
   `openlde.portal` and `openlde-portals.conf` (T-2039), and `openlde_session` needs to depend on
   `openlde_portal_backend`. That line in the protected
-  `tools/code_style_check/allowed_dependencies.toml` waits for the human's approval (Q-0038)
-  and is needed only when T-2038 starts.
+  `tools/code_style_check/allowed_dependencies.toml` was added with the human's approval
+  (Q-0038, answer A).
 - The only separate openLDE program is the settings app (M7, repository `openLDE-settings`).
 - Not part of openLDE and therefore separate by nature: applications, Xwayland through
   xwayland-satellite for X11 applications, the xdg-desktop-portal service itself and the

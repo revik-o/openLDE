@@ -27,6 +27,7 @@ openlde_session = [
     "openlde_shell_interface",
     "openlde_application_launch",
     "openlde_system_services",
+    "openlde_portal_backend",
     "openlde_theme",
     "openlde_configuration",
 ]
