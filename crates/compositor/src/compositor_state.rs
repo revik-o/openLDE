@@ -8,7 +8,9 @@ use openlde_window_management::{
 };
 use smithay::delegate_dispatch2;
 use smithay::desktop::{PopupGrab, PopupManager};
+use smithay::input::keyboard::Keycode;
 use smithay::input::{Seat, SeatState};
+use smithay::reexports::calloop::LoopSignal;
 use smithay::reexports::wayland_server::backend::{ClientData, ObjectId};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, DisplayHandle};
@@ -31,6 +33,7 @@ use crate::output_registry::OutputRegistry;
 use crate::pointer_cursor::PointerCursor;
 use crate::pointer_handling::Focus;
 use crate::scene::Scene;
+use crate::shortcut_actions::TerminalLauncher;
 use crate::title_bar_worker::PaintedTitleBar;
 use crate::title_bars::TitleBars;
 use crate::window_registry::{TitleBarTarget, WindowRegistry};
@@ -91,6 +94,10 @@ pub(crate) struct HeadlessState {
     pub(crate) clock: Clock<Monotonic>,
     #[builder(default)]
     pub(crate) session_paused: bool,
+    #[builder(default)]
+    pub(crate) swallowed_keys: HashSet<Keycode>,
+    pub(crate) open_terminal: Option<TerminalLauncher>,
+    pub(crate) loop_signal: Option<LoopSignal>,
 }
 
 impl HeadlessState {

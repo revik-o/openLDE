@@ -220,8 +220,12 @@ impl WindowRegistry {
         Some((listed.toplevel.wl_surface().clone(), content_origin))
     }
 
+    pub(crate) fn focused(&self) -> Option<WindowIdentifier> {
+        self.windows.focused()
+    }
+
     pub(crate) fn focused_surface(&self) -> Option<&WlSurface> {
-        let listed = self.toplevels.get(&self.windows.focused()?)?;
+        let listed = self.toplevels.get(&self.focused()?)?;
         Some(listed.toplevel.wl_surface())
     }
 

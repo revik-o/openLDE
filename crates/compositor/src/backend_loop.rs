@@ -10,9 +10,14 @@ use crate::compositor::serve_clients;
 use crate::compositor_state::HeadlessState;
 use crate::offscreen_output::OffscreenOutput;
 use crate::parked_backend::ParkedBackend;
+use crate::shortcut_actions::TerminalLauncher;
 
 pub(crate) type ServedLoop = EventLoop<'static, HeadlessState>;
-pub(crate) type BackendInputs<'layout> = (OffscreenOutput, &'layout KeyboardLayout);
+pub(crate) type BackendInputs<'layout> = (
+    OffscreenOutput,
+    &'layout KeyboardLayout,
+    Option<TerminalLauncher>,
+);
 pub(crate) type BackendStart<Handler> =
     for<'layout> fn(
         ListeningSocket,
@@ -42,7 +47,7 @@ pub(crate) struct BackendLoop<Handler: MessageHandler> {
 impl<Handler: MessageHandler> BackendLoop<Handler> {
     pub(crate) fn serve<Open>(
         socket: ListeningSocket,
-        (offscreen, keyboard_layout): BackendInputs<'_>,
+        (offscreen, keyboard_layout, open_terminal): BackendInputs<'_>,
         open: Open,
     ) -> Result<Self, CompositorError>
     where
@@ -58,6 +63,7 @@ impl<Handler: MessageHandler> BackendLoop<Handler> {
             let _ = dispatched.send(Handler::CONTENT_CHANGED);
         })?;
         state.add_keyboard(keyboard_layout)?;
+        state.open_terminal = open_terminal;
         let handler = open(&event_loop, &mut state, sender)?;
         Ok(Self::builder()
             .event_loop(event_loop)

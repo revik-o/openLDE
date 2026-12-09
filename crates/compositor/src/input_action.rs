@@ -3,13 +3,14 @@ use smithay::backend::input::{
     AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, InputBackend, InputEvent,
     InputTime, KeyState, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
 };
-use smithay::input::keyboard::{FilterResult, KeyboardHandle, Keycode};
+use smithay::input::keyboard::{KeyboardHandle, Keycode};
 use smithay::input::pointer::AxisFrame;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
 use crate::host_view::HostView;
+use crate::shortcut_actions::chord;
 
 const EVDEV_OFFSET: u32 = 8;
 const DISTANCE_PER_DETENT: f64 = 15.0;
@@ -140,6 +141,9 @@ impl HeadlessState {
                 None
             }
         };
+        if let Some(shortcut) = shortcut {
+            self.act_on_shortcut(shortcut);
+        }
         self.display
             .flush_clients()
             .map_err(|_| CompositorError::Unavailable)?;
@@ -166,16 +170,11 @@ impl HeadlessState {
                 state,
                 serial,
                 time,
-                |_, _, keysym| intercept_shortcut(state, keysym.modified_sym().raw()),
+                |compositor, modifiers, keysym| {
+                    let shortcut = chord(keysym.modified_sym().raw(), *modifiers);
+                    compositor.intercept_shortcut((keycode, state), shortcut)
+                },
             )
             .flatten()
-    }
-}
-
-fn intercept_shortcut(state: KeyState, keysym: u32) -> FilterResult<Option<SessionShortcut>> {
-    match SessionShortcut::from_keysym(keysym) {
-        None => FilterResult::Forward,
-        Some(shortcut) if state == KeyState::Pressed => FilterResult::Intercept(Some(shortcut)),
-        Some(_) => FilterResult::Intercept(None),
     }
 }

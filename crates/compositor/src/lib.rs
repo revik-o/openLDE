@@ -46,6 +46,7 @@ mod selection_focus;
 mod selection_handlers;
 mod selection_metadata;
 mod session_activity;
+mod shortcut_actions;
 mod surface_handlers;
 mod surface_identifier;
 mod surface_snapshot;

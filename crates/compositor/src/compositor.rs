@@ -23,11 +23,17 @@ use crate::nested_backend::NestedBackend;
 use crate::offscreen_output::OffscreenOutput;
 use crate::parked_backend::ParkedBackend;
 use crate::running_compositor::CompositorLoop;
+use crate::shortcut_actions::TerminalLauncher;
 use crate::title_bars::TitleBars;
 use crate::{CompositorError, HeadlessOutput, RunningCompositor};
 
 type ThreadChannels = (Sender<LoopSender<()>>, Channel<CompositorRequest>);
-type Devices = (OffscreenOutput, Vec<OutputRecord>, KeyboardLayout);
+type Devices = (
+    OffscreenOutput,
+    Vec<OutputRecord>,
+    KeyboardLayout,
+    Option<TerminalLauncher>,
+);
 type SharedDisplay = Arc<Mutex<Display<HeadlessState>>>;
 type Served = (
     EventLoop<'static, HeadlessState>,
@@ -46,6 +52,7 @@ pub struct Compositor {
     background_colour: [u8; 4],
     #[builder(default)]
     keyboard_layout: KeyboardLayout,
+    open_terminal: Option<TerminalLauncher>,
 }
 
 impl Compositor {
@@ -57,7 +64,7 @@ impl Compositor {
             .maybe_output(self.headless_output)
             .background_colour(self.background_colour)
             .build();
-        let devices = (offscreen, outputs, self.keyboard_layout);
+        let devices = (offscreen, outputs, self.keyboard_layout, self.open_terminal);
         let (socket_path, socket) = bind_socket(self.runtime_directory.join(self.socket_name))?;
         let (sender, receiver) = channel();
         let (request_sender, request_receiver) = loop_channel();
@@ -100,7 +107,8 @@ impl Compositor {
             .background_colour(self.background_colour)
             .build();
         let (socket_path, socket) = bind_socket(self.runtime_directory.join(self.socket_name))?;
-        let backend = start(socket, (offscreen, &self.keyboard_layout))?;
+        let inputs = (offscreen, &self.keyboard_layout, self.open_terminal);
+        let backend = start(socket, inputs)?;
         let compositor_loop = parked(backend.park());
         let (request_sender, _) = loop_channel();
         Ok(RunningCompositor::builder()
@@ -136,11 +144,12 @@ fn default_output(headless_output: Option<HeadlessOutput>) -> OutputRecord {
 
 fn run(
     socket: ListeningSocket,
-    (offscreen, outputs, keyboard_layout): Devices,
+    (offscreen, outputs, keyboard_layout, open_terminal): Devices,
     (ready, requests): ThreadChannels,
 ) -> Result<(), CompositorError> {
     let (mut event_loop, mut state, display) = serve_clients(socket, offscreen, || {})?;
     state.add_keyboard(&keyboard_layout)?;
+    state.open_terminal = open_terminal;
     outputs
         .into_iter()
         .try_for_each(|record| state.connect_output(record))?;
@@ -171,7 +180,8 @@ pub(crate) fn serve_clients(
     let event_loop = EventLoop::try_new().map_err(|_| CompositorError::Unavailable)?;
     let loop_handle = event_loop.handle();
     let title_bars = title_bar_channel(&loop_handle, after_dispatch.clone())?;
-    let state = HeadlessState::new(&display.handle(), offscreen, title_bars);
+    let mut state = HeadlessState::new(&display.handle(), offscreen, title_bars);
+    state.loop_signal = Some(event_loop.get_signal());
     client_listener(&loop_handle, socket, display.handle())?;
     let descriptor = display
         .as_fd()

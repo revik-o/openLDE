@@ -1,6 +1,6 @@
 use openlde_shell_interface::{TitleBarLayout, TitleBarPart};
 use openlde_theme::{ColourScheme, TitleBarTokens};
-use openlde_window_management::Rectangle;
+use openlde_window_management::{Rectangle, WindowIdentifier};
 use smithay::input::pointer::GrabStartData;
 use smithay::utils::{Logical, Point, Serial};
 use smithay::wayland::shell::xdg::ToplevelSurface;
@@ -46,9 +46,15 @@ impl HeadlessState {
             .take()
             .filter(|(_, part)| *part == TitleBarPart::Close);
         let released = self.title_bar_under_pointer();
-        pressed
+        let clicked = pressed
             .filter(|_| pressed == released)
-            .and_then(|(window, _)| self.windows.toplevel(window))
+            .map(|(window, _)| window);
+        self.close_window(clicked);
+    }
+
+    pub(crate) fn close_window(&self, window: Option<WindowIdentifier>) {
+        window
+            .and_then(|window| self.windows.toplevel(window))
             .into_iter()
             .for_each(ToplevelSurface::send_close);
     }

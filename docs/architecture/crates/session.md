@@ -19,7 +19,7 @@ The `openlde` binary. Starts the process, builds the calloop event loop, the ser
 
 The DRM backend (`Compositor::start_drm`) behaves like the nested one: same socket, same `WAYLAND_DISPLAY=<name>` line, same exit on SIGTERM with 0. It must run on a seat libseat can open (logind or seatd). `--headless` starts `Compositor::start_headless`, which renders offscreen on its own thread; it prints the same line, serves clients, and on SIGTERM stops the compositor thread and exits with 0. All three backends go through `RunningCompositor::run_until(termination)`; for headless it also returns when the compositor thread ends on its own, which logs `failure while running the headless compositor: <error>` with the thread's error and exits with 1 instead of keeping a dead socket until SIGTERM. Failures read `cannot start the <DRM|nested|headless> compositor: <error>` and `failure while running the <DRM|nested|headless> compositor: <error>`.
 
-SIGTERM arrives through calloop's `Signals` source, which blocks the signal and reads it from a signalfd. `main` therefore creates it before anything starts a thread, so every thread inherits the mask. Two consequences: a SIGTERM during startup waits until the loop runs, so a start that hangs on an unresponsive host needs SIGKILL; and child processes would inherit the blocked signal, so whatever launches applications must restore the mask in the child. SIGINT keeps its default action.
+SIGTERM arrives through calloop's `Signals` source, which blocks the signal and reads it from a signalfd. `main` therefore creates it before anything starts a thread, so every thread inherits the mask. Two consequences: a SIGTERM during startup waits until the loop runs, so a start that hangs on an unresponsive host needs SIGKILL; and child processes would inherit the blocked signal, so whatever launches applications must restore the mask in the child (see Terminal). SIGINT keeps its default action.
 
 Time from SIGTERM to the end of `main` for `openlde --nested` with a software renderer (`LIBGL_ALWAYS_SOFTWARE=1`), measured in T-1073 over 85 runs of `nested_session_serves_a_client_and_exits_cleanly_on_sigterm`: the loop ends 0.02 to 0.5 ms after the signal is read, dropping the backend (window, EGL and llvmpipe) takes 5 to 73 ms, and dropping the two logging writers about 0.1 ms, at most 87 ms in all, whether 14 busy processes or 4 processes writing and syncing files ran beside it. No run missed the test's 2 s budget. The test's socket and state directory were then in a `tempdir()` under `/tmp`, a tmpfs here, so the filesystem journal wait described on the compositor page did not apply to them. Since T-1094 the process tests in `nested_startup.rs`, `nested_session.rs` and `backend_choice.rs` make that directory with `tests/runtime_directory_support`'s `temporary_runtime_directory`, a `TempDir` under `XDG_RUNTIME_DIR` (the system temporary directory when it is unset), as ADR-0026 says, because `/tmp` is nearly full.
 
@@ -55,6 +55,16 @@ XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP`, `None` for nested and
 After the compositor stops, `main` joins the publisher thread and calls `withdraw`, only when
 `publish` returned a handle. The D-Bus activation environment has no unset call; the systemd side
 is what D-Bus services started through systemd read, so that is the one withdrawn.
+
+## Terminal
+
+`main` builds the compositor with `open_terminal` set by `terminal_launcher` (`terminal_launcher.rs`, private to the binary). The program is chosen once, at startup before the compositor serves anything, with `openlde_input::TerminalChoice` from `$TERMINAL` and `$PATH`, because the lookup runs `stat` over the search path. With no terminal installed a warning is logged and the compositor gets no launcher.
+
+On Super+Return the closure only starts the `openlde-terminal` thread. That thread runs `env --default-signal=TERM <program>` from `SessionEnvironment::command`, with standard input closed, and waits for it, so the compositor thread never waits and no zombie is left. `env` (GNU coreutils) unblocks SIGTERM and then executes the terminal in the same process; without it the terminal and everything started in it would inherit the blocked signal, and the workspace's ban on `unsafe` rules out restoring the mask in a `pre_exec` hook. Failures to start are logged as warnings. Quitting the session does not kill terminals; they lose their compositor.
+
+In nested mode the terminal inherits the host's environment plus the session variables, including `DISPLAY`, so an X11-only terminal (`xterm`) opens on the host, and a terminal served by an already running process (`gnome-terminal`) may too.
+
+The host compositor sees Super first and may keep a chord for itself. What KDE does has not been observed: it needs a person at a KDE session (the T-1099 manual check). Plasma's default global shortcuts bind Meta+Q to the activity switcher, as far as the implementer knows, so Super+Q is the chord to try first.
 
 The session logger sends events to stderr and a file using background writers.
 The file is named `session-<UTC time>.log`, where the time is seconds since the

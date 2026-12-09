@@ -923,3 +923,20 @@ without you. Needed only when T-2038 starts (M2, after the M1 gate).
 
 Answer:
 
+## Q-0039 (2026-12-09) T-1099: warning without a launcher, and non-Latin layouts
+
+1. The brief wants a logged warning when Super+Return has no launcher, but `openlde_compositor`
+   has no `tracing` dependency and its `Cargo.toml` is not among the brief's files. The warning
+   goes to standard error, so it is not in the session log file. The session itself logs a
+   `tracing` warning at startup when no terminal is installed, which is the only way a real
+   session gets no launcher.
+2. Chords match the keysym of the active layout group, so Super+Q does nothing while a
+   non-Latin group (for example `ru`) is active.
+
+- A (recommended): a follow-up task adds `tracing` to the compositor for the warning, and makes
+  chords fall back to the key's Latin keysym.
+- B: keep both as they are.
+
+Recommendation: A. Nothing blocks T-1099.
+
+Answer: (lead, nothing needed from the human) A: follow-up T-1107.

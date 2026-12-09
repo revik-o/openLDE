@@ -1,3 +1,5 @@
+mod terminal_launcher;
+
 use std::env::{args, var_os};
 use std::io::{Write, stdout};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind, take_hook};
@@ -13,6 +15,8 @@ use openlde_session::{
 };
 use tracing::subscriber::set_global_default;
 use tracing::{error, info, warn};
+
+use crate::terminal_launcher::terminal_launcher;
 
 type Launch = (ResolvedBackend, SessionOptions, Signals);
 
@@ -88,18 +92,19 @@ fn run_compositor((backend, options, termination): Launch) -> Result<(), String>
     let socket_name = options
         .socket_name()
         .map_or_else(|| format!("openlde-{}", id()), str::to_owned);
+    let environment = SessionEnvironment::builder()
+        .wayland_display(socket_name.as_str())
+        .backend(backend)
+        .build();
     let compositor = Compositor::builder()
         .runtime_directory(runtime_directory)
         .socket_name(socket_name.as_str())
+        .maybe_open_terminal(terminal_launcher(environment.clone()))
         .build();
     info!("starting the {} backend", backend_name(backend));
     let running = start(backend, compositor)?;
     writeln!(stdout(), "WAYLAND_DISPLAY={socket_name}")
         .map_err(|error| format!("cannot print the socket name: {error}"))?;
-    let environment = SessionEnvironment::builder()
-        .wayland_display(socket_name)
-        .backend(backend)
-        .build();
     let publisher = environment.publish();
     let outcome = running
         .run_until(termination)
