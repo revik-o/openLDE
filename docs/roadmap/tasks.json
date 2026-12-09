@@ -2519,6 +2519,36 @@
       "routing": {}
     },
     {
+      "id": "T-1100",
+      "title": "Compact macOS-size title bars, dark by default",
+      "milestone": "M1",
+      "crate": "theme",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-1092"
+      ],
+      "acceptance_tests": [
+        "crates/theme/tests/decoration_tokens.rs::default_scheme_is_dark",
+        "crates/compositor/tests/decorations.rs::server_side_title_bar_is_dark_by_default",
+        "crates/shell_interface/tests/title_bar_snapshot.rs"
+      ],
+      "files": [
+        "crates/theme/src/",
+        "crates/theme/tests/",
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "docs/architecture/crates/theme.md",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/shell_interface.md"
+      ],
+      "manual_check": "scripts/run_nested: a server-side decorated window has a compact dark title bar",
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1052",
       "title": "Services runtime: tokio worker thread, supervised tasks, channel into calloop",
       "milestone": "M1",
@@ -4200,6 +4230,127 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "Move the pointer to the bottom edge: the dock slides up smoothly; move away: it slides down after half a second.",
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-2051",
+      "title": "Arithmetic expressions for Spotlight: parse and evaluate with exact errors",
+      "milestone": "M2",
+      "crate": "shell_interface",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [],
+      "acceptance_tests": [
+        "crates/shell_interface/tests/arithmetic.rs::evaluates_precedence_parentheses_and_unary_minus",
+        "crates/shell_interface/tests/arithmetic.rs::names_and_partial_input_are_not_expressions",
+        "crates/shell_interface/tests/arithmetic.rs::division_by_zero_is_an_error_not_a_panic"
+      ],
+      "files": [
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "docs/architecture/crates/shell_interface.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-2052",
+      "title": "Spotlight model: query to results, arithmetic first, then ranked applications, selection",
+      "milestone": "M2",
+      "crate": "shell_interface",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-2027",
+        "T-2051"
+      ],
+      "acceptance_tests": [
+        "crates/shell_interface/tests/spotlight_model.rs::arithmetic_result_comes_first",
+        "crates/shell_interface/tests/spotlight_model.rs::applications_follow_the_ranking_up_to_eight",
+        "crates/shell_interface/tests/spotlight_model.rs::selection_wraps_and_resets_when_the_query_changes"
+      ],
+      "files": [
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "docs/architecture/crates/shell_interface.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-2053",
+      "title": "Spotlight surface: centred search line drawn complete in the first frame, dark by default",
+      "milestone": "M2",
+      "crate": "shell_interface",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [
+        "T-2052",
+        "T-2028",
+        "T-2012"
+      ],
+      "acceptance_tests": [
+        "crates/shell_interface/tests/spotlight_snapshot.rs::spotlight_matches_the_approved_dark_and_light_images",
+        "crates/shell_interface/tests/spotlight_snapshot.rs::spotlight_is_centred_on_the_output"
+      ],
+      "files": [
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "docs/architecture/crates/shell_interface.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-2054",
+      "title": "Alt+Space toggles Spotlight within one frame; Escape and clicks outside close it",
+      "milestone": "M2",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [
+        "T-2053",
+        "T-1099"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/spotlight.rs::alt_space_shows_spotlight_in_the_next_frame",
+        "crates/compositor/tests/spotlight.rs::escape_and_a_click_outside_close_it",
+        "crates/compositor/tests/spotlight.rs::typed_keys_go_to_spotlight_not_the_focused_client"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "On the DRM session: Alt+Space shows the line at once with no animation; typing 2*4 shows 8",
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-2055",
+      "title": "Spotlight launches the selected application and copies arithmetic results",
+      "milestone": "M2",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-2054",
+        "T-1036"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/spotlight.rs::enter_launches_the_selected_application",
+        "crates/compositor/tests/spotlight.rs::enter_on_a_result_offers_it_on_the_clipboard"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "On the DRM session: Alt+Space, type the start of an installed app's name, Enter opens it",
       "status": "todo",
       "routing": {}
     },

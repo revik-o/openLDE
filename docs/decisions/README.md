@@ -27,3 +27,8 @@
 | [ADR-0022](ADR-0022-dock-auto-hide.md) | The dock hides itself and slides in when the pointer reaches the bottom edge |
 | [ADR-0023](ADR-0023-fast-supervisor-backoff-test.md) | The supervisor's backoff-reset test configures a short stable-run window |
 | [ADR-0025](ADR-0025-test-crash-report-with-default-hook.md) | Exercise Rust's default panic hook in the crash-report timing test |
+| [ADR-0026](ADR-0026-test-sockets-in-the-runtime-directory.md) | Test sockets live in the runtime directory |
+| [ADR-0027](ADR-0027-exit-polling-checks-once-more.md) | Tests that wait for a process to exit check once more after the deadline |
+| [ADR-0028](ADR-0028-title-bar-macos-metrics.md) | Title bars use the macOS metrics: 28 px bar, 12 px buttons 20 px apart |
+| [ADR-0029](ADR-0029-dark-default-colour-scheme.md) | Dark is the default colour scheme |
+| [ADR-0030](ADR-0030-spotlight.md) | Spotlight: Alt+Space opens a centred search line at once, for applications and arithmetic |
