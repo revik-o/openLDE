@@ -3,6 +3,8 @@ use std::process::{Child, ExitStatus};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use crate::process_report::describe_process;
+
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
 pub fn wait_for_exit(
@@ -16,5 +18,9 @@ pub fn wait_for_exit(
         }
         sleep(POLL_INTERVAL);
     }
-    child.try_wait()
+    let status = child.try_wait()?;
+    if status.is_none() {
+        eprintln!("{}", describe_process(child.id()));
+    }
+    Ok(status)
 }

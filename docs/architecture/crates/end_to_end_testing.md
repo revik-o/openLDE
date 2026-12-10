@@ -230,6 +230,14 @@ module is a thin wrapper that only fixes their prefix. The nested session's `ter
 the nested compositor tests (`nested_drop`, `nested_resize`) take their runtime directory from
 `runtime_directory` and let its `TempDir` remove it (T-1096).
 
+When the final check of `wait_for_exit` still finds the child alive, it writes a report to standard error
+before it returns `None` (T-1117), so the caller has not killed the child yet and `cargo test` shows the
+report with the failure. `NestedSession::terminate` waits through the same function. The report has one
+line per entry of `/proc/<pid>/task` with the thread's `comm`, `wchan` and the `State`, `SigPnd`, `ShdPnd`
+and `SigBlk` values of its `status` (`ShdPnd` belongs to the process, the other masks to the thread). These
+are plain reads, without ptrace or root. A file that cannot be read, for example because its thread has just
+ended, is named as unreadable and the rest of the report is still printed.
+
 `process_runtime_directory(parent, name)` creates `parent/name-<process id>` and returns its path
 (T-1115). Tests that keep their sockets under `CARGO_TARGET_TMPDIR` use it, so two copies of one
 test binary started from the same target directory do not share a compositor's socket. The

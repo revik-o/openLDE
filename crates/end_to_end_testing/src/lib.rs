@@ -38,6 +38,7 @@ mod presentation_feedback;
 mod presentation_log;
 mod primary_protocol;
 mod process_exit;
+mod process_report;
 mod process_waiting;
 mod queue_states;
 mod reception;
