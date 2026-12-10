@@ -1068,3 +1068,41 @@ written). Choosing A changes only the deadline passed to `await_publisher` in
 `crates/session/src/published_environment.rs`, and the matching sentences on the crate page.
 
 Answer: (lead, nothing needed from the human) A, as follow-up T-1112 (800 ms for the publisher, at least 200 ms for the withdrawal).
+
+## Q-0048 (2026-12-09) T-1106: the "maximized and fullscreen have no shadow" test needs T-1029 and T-1033
+
+`crates/compositor/tests/window_shadows.rs::fullscreen_and_maximized_windows_have_no_shadow` is an
+acceptance test of T-1106, but the compositor cannot maximize (T-1029) or fullscreen (T-1033) yet,
+and T-1106 depends on neither. The test is written and marked `#[ignore = "T-1033: ..."]`, so
+T-1106 can finish with its other tests. It also needed `TestClient::request_fullscreen` in
+`end_to_end_testing`, which is not in the brief's file list.
+
+- A (recommended, as in ADR-0037): the lead records a decision, moves the test to the acceptance
+  tests of T-1033 (which depends on T-1029) and adds T-1106 to its dependencies. T-1033 then has to
+  leave maximized and fullscreen windows without a shadow.
+- B: T-1106 depends on T-1029 and T-1033; the test author marks the test `T-1106`. Shadows wait for
+  both, although the human called them important.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A, ADR-0038: the test moves to T-1033.
+
+## Q-0047 (2026-12-09) T-1106: shadows turn three older render tests red
+
+`crates/compositor/tests/render_windows.rs` (`window_pixels_appear_at_its_position`,
+`upper_window_covers_lower_window`, `unchanged_frame_reports_no_damage`) expects the plain
+background everywhere outside its windows. Those windows are client-side and their window geometry
+fills the surface, so ADR-0035 gives them a shadow (background 18,22,28 reads 18,22,27 beside
+them). The brief did not foresee it, and implementers cannot edit tests.
+
+- A (recommended): the lead records a decision and the test author opens these tests' windows with
+  a `window_geometry` inset from the surface, which casts no shadow. The assertions stay as they
+  are. Expected to pass, not tried.
+- B: the tests allow darker pixels within the shadow's reach, which weakens them.
+
+Also for the lead: `main` already has a Q-0046 (T-1098), so this branch's Q-0046 needs a new number
+when it is merged.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A, ADR-0038: inset window geometry, assertions unchanged.

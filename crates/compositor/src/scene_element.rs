@@ -1,7 +1,7 @@
 use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
 use smithay::backend::renderer::element::solid::SolidColorRenderElement;
 use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
-use smithay::backend::renderer::element::utils::CropRenderElement;
+use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRenderElement};
 use smithay::backend::renderer::{ImportAll, ImportMem};
 use smithay::render_elements;
 
@@ -11,4 +11,5 @@ render_elements! {
     Memory = MemoryRenderBufferRenderElement<Backend>,
     Solid = SolidColorRenderElement,
     Clipped = CropRenderElement<WaylandSurfaceRenderElement<Backend>>,
+    Stretched = RescaleRenderElement<MemoryRenderBufferRenderElement<Backend>>,
 }

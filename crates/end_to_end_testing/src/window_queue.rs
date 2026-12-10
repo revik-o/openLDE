@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
+
 use crate::connection_wait::{ClientConnection, synchronize};
 use crate::cursor_shape::CursorShape;
 use crate::object_queue::ObjectQueue;
@@ -135,8 +137,12 @@ impl WindowQueue {
         self.objects.roundtrip()
     }
 
-    pub(crate) fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError> {
-        window.objects().toplevel().set_maximized();
+    pub(crate) fn request_state(
+        &mut self,
+        window: &TestWindow,
+        ask: impl FnOnce(&XdgToplevel),
+    ) -> Result<(), TestClientError> {
+        ask(window.objects().toplevel());
         self.objects.roundtrip()?;
         self.objects.roundtrip()
     }

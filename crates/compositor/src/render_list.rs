@@ -11,6 +11,7 @@ use crate::corner_mask::CornerMask;
 use crate::popup_placement::PlacedSurface;
 use crate::scene::Scene;
 use crate::scene_element::SceneElement;
+use crate::shadow_quads::shadow_elements;
 use crate::window_layer::WindowLayer;
 
 pub(crate) fn render_list<Backend>(
@@ -55,6 +56,9 @@ where
                 .element(renderer, (identifier, bar, scale))
                 .into_iter()
                 .collect(),
+            WindowLayer::Shadow(frame, focused) => {
+                shadow_elements(renderer, scene.shadows, (frame, focused, scale))
+            }
         })
         .collect()
 }

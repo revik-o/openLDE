@@ -144,19 +144,6 @@ impl WindowRegistry {
             .map(|listed| &listed.toplevel)
     }
 
-    pub(crate) fn layers_top_to_bottom(&self) -> impl Iterator<Item = WindowLayer> {
-        self.stacking().into_iter().rev().flat_map(|identifier| {
-            let title_bar = self
-                .title_bar(identifier)
-                .map(|bar| WindowLayer::TitleBar(identifier, bar));
-            let content = title_bar.as_ref().and(self.geometry(identifier));
-            self.placed_window(identifier)
-                .into_iter()
-                .flat_map(move |placed| WindowLayer::window(placed, content))
-                .chain(title_bar)
-        })
-    }
-
     pub(crate) fn placed_top_to_bottom(&self) -> impl Iterator<Item = PlacedSurface> {
         self.layers_top_to_bottom().filter_map(WindowLayer::surface)
     }
@@ -190,7 +177,7 @@ impl WindowRegistry {
             .collect()
     }
 
-    fn title_bar(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
+    pub(crate) fn title_bar(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
         let height = self.title_bar_height(identifier);
         let frame = self.windows.geometry(identifier)?;
         (height > 0).then_some(Rectangle { height, ..frame })
@@ -208,7 +195,7 @@ impl WindowRegistry {
             .map(|(_, origin)| origin)
     }
 
-    fn placed_window(&self, identifier: WindowIdentifier) -> Option<PlacedSurface> {
+    pub(crate) fn placed_window(&self, identifier: WindowIdentifier) -> Option<PlacedSurface> {
         let listed = self.toplevels.get(&identifier)?;
         let (horizontal, vertical) = listed.origin?;
         let content_origin = (horizontal, vertical + listed.title_bar_height);
@@ -269,7 +256,7 @@ impl WindowRegistry {
         (self.windows.focused(), self.stacking())
     }
 
-    fn stacking(&self) -> Vec<WindowIdentifier> {
+    pub(crate) fn stacking(&self) -> Vec<WindowIdentifier> {
         self.windows
             .bottom_to_top()
             .map(|record| record.identifier)

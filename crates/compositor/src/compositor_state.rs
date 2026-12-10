@@ -33,6 +33,7 @@ use crate::output_registry::OutputRegistry;
 use crate::pointer_cursor::PointerCursor;
 use crate::pointer_handling::Focus;
 use crate::scene::Scene;
+use crate::shadow_textures::ShadowTextures;
 use crate::shortcut_actions::TerminalLauncher;
 use crate::title_bar_worker::PaintedTitleBar;
 use crate::title_bars::TitleBars;
@@ -89,6 +90,8 @@ pub(crate) struct HeadlessState {
     pub(crate) outputs: OutputRegistry,
     pub(crate) windows: WindowRegistry,
     pub(crate) title_bars: TitleBars,
+    #[builder(default)]
+    pub(crate) shadows: ShadowTextures,
     #[builder(default)]
     waiting_renders: Vec<Sender<Result<CapturedFrame, CompositorError>>>,
     pub(crate) clock: Clock<Monotonic>,
@@ -221,7 +224,7 @@ impl HeadlessState {
     fn render_offscreen(&mut self) -> Result<CapturedFrame, CompositorError> {
         let advertised = self.outputs.primary_area(OutputLayout::logical_geometry);
         let scene = Scene::assemble(
-            (&self.windows, &self.title_bars),
+            (&self.windows, &self.title_bars, &self.shadows),
             &self.cursor,
             self.pointer_location,
         );

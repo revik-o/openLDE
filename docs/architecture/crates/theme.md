@@ -13,6 +13,8 @@ Design tokens taken from the exports in `app-refs/`: colours, spacing, radii and
 
 `ColourScheme` selects light or dark values. `TitleBarTokens::for_scheme` returns the corresponding `Colour` values and geometry; callers pass those values to title-bar rendering. The tokens are compile-time constants, so runtime code does not read design exports.
 
+`ShadowTokens::for_scheme` returns the `Shadow` of a focused and of an unfocused window (ADR-0035): offset, blur radius and opacity, in logical pixels: focused 0/16 px, 48 px blur, opacity 0.45 (dark 0.60); unfocused 0/6 px, 24 px blur, opacity 0.22 (dark 0.35).
+
 ## Boundaries
 
 - May depend on: none. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
@@ -33,7 +35,17 @@ colour_scheme.rs: enum ColourScheme { Light, Dark }
 colour_scheme.rs: impl ColourScheme: const DEFAULT: Self
 lib.rs: use colour::Colour
 lib.rs: use colour_scheme::ColourScheme
+lib.rs: use shadow::Shadow
+lib.rs: use shadow_tokens::ShadowTokens
 lib.rs: use title_bar_tokens::TitleBarTokens
+shadow.rs: impl Shadow: const fn blur_radius(&self) -> u32
+shadow.rs: impl Shadow: const fn offset(&self) ->(i32, i32)
+shadow.rs: impl Shadow: const fn opacity(&self) -> f32
+shadow.rs: struct Shadow
+shadow_tokens.rs: impl ShadowTokens: const fn focused(&self) -> Shadow
+shadow_tokens.rs: impl ShadowTokens: const fn for_scheme(scheme: ColourScheme) -> Self
+shadow_tokens.rs: impl ShadowTokens: const fn unfocused(&self) -> Shadow
+shadow_tokens.rs: struct ShadowTokens
 title_bar_tokens.rs: impl TitleBarTokens: const fn background(&self) -> Colour
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_diameter(&self) -> u32
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_glyph(&self) -> Colour

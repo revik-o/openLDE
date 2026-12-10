@@ -1,0 +1,6 @@
+approve
+
+follow-up:
+1. crates/compositor/src/shadow_quads.rs:62 (with docs/architecture/crates/compositor.md, "Window shadows"): the middle quad and the inner part of the corner and edge quads lie under the window, so a translucent client (a terminal with background opacity) has its whole interior darkened by up to 0.45 black (0.60 dark). The brief allows nine quads beneath the window, but ADR-0035 says "around the window" in the style of macOS, which draws nothing under it. The lead should decide at the M1 checklist whether to keep it or mask the shadow out of the window's area.
+2. crates/theme/src/shadow.rs:4: `strength: (u32, f32)` packs blur radius and opacity into one tuple, so `Shadow` has two fields and escapes rule 7 (builder style), and `strength` names neither value. The values are `const`, which a bon builder cannot build; the lead should either allow three named fields with a `const fn new` for token constants, or record why the tuple is the rule's answer.
+3. crates/compositor/src/window_layer.rs:65: `fills_its_surface` compares the window geometry with `buffer_size`. That is correct today, because there is no wp_viewporter. The task that adds wp_viewporter must switch to `surface_size`, or a client with a viewport destination is judged by its buffer.

@@ -1,11 +1,15 @@
 use bon::Builder;
-use openlde_compositor::{CapturedFrame, Compositor, RunningCompositor};
+use openlde_compositor::{CapturedFrame, RunningCompositor};
 use openlde_end_to_end_testing::{
-    Colour, DecorationPreference, TestClient, TestWindow, WindowRequest, runtime_directory,
+    Colour, DecorationPreference, TestClient, TestWindow, WindowRequest,
 };
 use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::Rectangle;
 use tempfile::TempDir;
+
+mod background_support;
+
+use background_support::start_on_background;
 
 const BACKGROUND_COLOUR: [u8; 4] = [0, 0, 0, 255];
 const CONTENT_COLOUR: [u8; 4] = [32, 96, 160, 255];
@@ -26,15 +30,8 @@ struct CornerDesktop {
 }
 
 fn open_desktop(preference: DecorationPreference) -> Option<CornerDesktop> {
-    let runtime_directory = runtime_directory("openlde-corners-test-").ok()?;
-    let running = Compositor::builder()
-        .background_colour(BACKGROUND_COLOUR)
-        .runtime_directory(runtime_directory.path().to_path_buf())
-        .socket_name("wayland")
-        .build()
-        .start_headless()
-        .ok()?;
-    let mut client = TestClient::connect(running.socket_path()).ok()?;
+    let (mut client, running, runtime_directory) =
+        start_on_background("openlde-corners-test-", BACKGROUND_COLOUR)?;
     let request = WindowRequest::builder()
         .title(TITLE)
         .application_identifier("org.openlde.Corners")

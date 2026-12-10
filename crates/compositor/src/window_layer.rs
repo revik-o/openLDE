@@ -1,12 +1,19 @@
 use std::iter::once;
 
 use openlde_window_management::{Rectangle, WindowIdentifier};
+use smithay::backend::renderer::utils::with_renderer_surface_state;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::Rectangle as SmithayRectangle;
+use smithay::wayland::compositor::with_states;
+use smithay::wayland::shell::xdg::SurfaceCachedState;
 
 use crate::popup_placement::{PlacedSurface, popup_placements};
+use crate::window_registry::WindowRegistry;
 
 pub(crate) enum WindowLayer {
     Surface(PlacedSurface, Option<Rectangle>),
     TitleBar(WindowIdentifier, Rectangle),
+    Shadow(Rectangle, bool),
 }
 
 impl WindowLayer {
@@ -25,7 +32,45 @@ impl WindowLayer {
     pub(crate) fn surface(self) -> Option<PlacedSurface> {
         match self {
             Self::Surface(placed, _) => Some(placed),
-            Self::TitleBar(..) => None,
+            Self::TitleBar(..) | Self::Shadow(..) => None,
         }
     }
+}
+
+impl WindowRegistry {
+    pub(crate) fn layers_top_to_bottom(&self) -> impl Iterator<Item = WindowLayer> {
+        self.stacking().into_iter().rev().flat_map(|identifier| {
+            let title_bar = self
+                .title_bar(identifier)
+                .map(|bar| WindowLayer::TitleBar(identifier, bar));
+            let content = title_bar.as_ref().and(self.geometry(identifier));
+            let shadow = self.shadow(identifier);
+            self.placed_window(identifier)
+                .into_iter()
+                .flat_map(move |placed| WindowLayer::window(placed, content))
+                .chain(title_bar)
+                .chain(shadow)
+        })
+    }
+
+    fn shadow(&self, identifier: WindowIdentifier) -> Option<WindowLayer> {
+        let frame = self.frame(identifier)?;
+        let casts = self.title_bar(identifier).is_some()
+            || fills_its_surface(self.toplevel(identifier)?.wl_surface());
+        casts.then(|| WindowLayer::Shadow(frame, self.focused() == Some(identifier)))
+    }
+}
+
+fn fills_its_surface(surface: &WlSurface) -> bool {
+    let size = with_renderer_surface_state(surface, |state| state.buffer_size()).flatten();
+    let geometry = with_states(surface, |states| {
+        states
+            .cached_state
+            .get::<SurfaceCachedState>()
+            .current()
+            .geometry
+    });
+    geometry
+        .zip(size)
+        .is_none_or(|(geometry, size)| geometry.contains_rect(SmithayRectangle::from_size(size)))
 }

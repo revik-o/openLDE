@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use bon::Builder;
 use wayland_client::Connection;
+use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
 use crate::OutputDescription;
 use crate::connection_wait::ClientConnection;
@@ -106,7 +107,13 @@ impl TestClient {
     }
 
     pub fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError> {
-        self.pointer_queue()?.request_maximize(window)
+        self.pointer_queue()?
+            .request_state(window, XdgToplevel::set_maximized)
+    }
+
+    pub fn request_fullscreen(&mut self, window: &TestWindow) -> Result<(), TestClientError> {
+        self.pointer_queue()?
+            .request_state(window, |toplevel| toplevel.set_fullscreen(None))
     }
 
     pub fn latest_press_serial(&self) -> u32 {

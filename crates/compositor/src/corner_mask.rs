@@ -4,6 +4,8 @@ use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::Rectangle;
 use smithay::utils::{Logical, Physical, Rectangle as SmithayRectangle, Size};
 
+use crate::physical_area::physical_area;
+
 pub(crate) type MaskPiece = (SmithayRectangle<i32, Physical>, f32);
 
 pub(crate) struct CornerMask {
@@ -13,13 +15,7 @@ pub(crate) struct CornerMask {
 
 impl CornerMask {
     pub(crate) fn covering(content: Rectangle, scale: f64) -> Self {
-        let area = SmithayRectangle::<i32, Logical>::new(
-            (content.x, content.y).into(),
-            (content.width, content.height).into(),
-        )
-        .to_f64()
-        .to_physical(scale)
-        .to_i32_round::<i32>();
+        let area = physical_area(content, scale);
         let radius = TitleBarTokens::for_scheme(ColourScheme::DEFAULT)
             .corner_radius()
             .cast_signed();

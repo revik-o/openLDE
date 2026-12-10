@@ -1518,11 +1518,13 @@
       "type": "feature",
       "tier": "mid",
       "dependencies": [
-        "T-1029"
+        "T-1029",
+        "T-1106"
       ],
       "acceptance_tests": [
         "crates/compositor/tests/fullscreen.rs::fullscreen_window_covers_output_without_title_bar",
-        "crates/compositor/tests/fullscreen.rs::leaving_fullscreen_restores_geometry"
+        "crates/compositor/tests/fullscreen.rs::leaving_fullscreen_restores_geometry",
+        "crates/compositor/tests/window_shadows.rs::fullscreen_and_maximized_windows_have_no_shadow"
       ],
       "files": [
         "crates/compositor/src/",
@@ -2773,8 +2775,24 @@
     {
       "type": "feature",
       "manual_check": "scripts/run_nested: windows have soft shadows; the focused window's shadow is larger",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
       "id": "T-1106",
       "title": "Windows cast soft shadows, larger for the focused window",
       "milestone": "M1",
@@ -2789,19 +2807,20 @@
         "crates/compositor/tests/window_shadows.rs::decorated_window_casts_a_shadow_around_and_below_it",
         "crates/compositor/tests/window_shadows.rs::focused_window_shadow_is_larger",
         "crates/compositor/tests/window_shadows.rs::client_side_window_with_shadow_margins_gets_no_second_shadow",
-        "crates/compositor/tests/window_shadows.rs::fullscreen_and_maximized_windows_have_no_shadow",
         "crates/compositor/tests/window_shadows.rs::moving_a_window_leaves_no_shadow_behind"
       ],
       "files": [
-        "crates/theme/src/",
-        "crates/theme/tests/",
-        "crates/shell_interface/src/",
-        "crates/shell_interface/tests/",
         "crates/compositor/src/",
         "crates/compositor/tests/",
-        "docs/architecture/crates/theme.md",
+        "crates/end_to_end_testing/src/",
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "crates/theme/src/",
+        "crates/theme/tests/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md",
         "docs/architecture/crates/shell_interface.md",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/theme.md"
       ]
     },
     {

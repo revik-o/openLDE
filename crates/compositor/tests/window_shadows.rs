@@ -1,0 +1,194 @@
+use openlde_compositor::CapturedFrame;
+use openlde_end_to_end_testing::{
+    DecorationPreference, Rectangle as GeometryRectangle, TestWindow,
+};
+use openlde_window_management::Rectangle;
+
+mod background_support;
+mod window_shadows_support;
+
+use window_shadows_support::{
+    SIDES, ShadowDesktop, Side, WINDOW_HEIGHT, WINDOW_WIDTH, all_background, darkness,
+    focused_shadow, is_bare, is_shadowed, near_darkness, outside, pixel, reach, start_desktop,
+    unfocused_shadow,
+};
+
+const TITLE: &str = "Shadowed";
+const OTHER_TITLE: &str = "Other";
+const SHADOW_MARGIN: u32 = 20;
+const AWAY: (i32, i32) = (500, 250);
+const PARKED_POINTER: (i32, i32) = (5, 5);
+
+type LowerDarkness = (i32, i32);
+
+type SingleWindow = (ShadowDesktop, TestWindow, Rectangle);
+
+fn single_window() -> Option<SingleWindow> {
+    let mut desktop = start_desktop()?;
+    let window = desktop.open_decorated(TITLE)?;
+    let frame = desktop.frame(TITLE)?;
+    Some((desktop, window, frame))
+}
+
+fn beyond_the_blur(area: Rectangle) -> [(i32, i32); 4] {
+    let shadow = focused_shadow();
+    let blur = shadow.blur_radius().cast_signed() + 2;
+    SIDES.map(|side| match side {
+        Side::Below => outside(area, side, blur + shadow.offset().1),
+        _ => outside(area, side, blur),
+    })
+}
+
+#[test]
+fn decorated_window_casts_a_shadow_around_and_below_it() {
+    let (desktop, _window, frame) = single_window().expect("open a server-side window");
+
+    let capture = desktop.capture().expect("capture the window");
+    let near = near_darkness(&capture, frame).expect("sample beside the window");
+    let far = beyond_the_blur(frame).map(|point| darkness(&capture, point));
+    let [above, below, left, right] = near;
+
+    assert_eq!(
+        (
+            near.map(|value| value > 0),
+            below > above && below > left && below > right,
+            far
+        ),
+        ([true; 4], true, [Some(0); 4]),
+        "(darker than the background just above, below, left and right; darkest below; darkness beyond the blur radius): near darkness was {near:?}"
+    );
+}
+
+fn lower_darkness(capture: &CapturedFrame, area: Rectangle) -> Option<LowerDarkness> {
+    let unfocused = unfocused_shadow();
+    let past_unfocused = unfocused.blur_radius().cast_signed() + unfocused.offset().1 + 2;
+    Some((
+        darkness(capture, outside(area, Side::Below, 2))?,
+        darkness(capture, outside(area, Side::Below, past_unfocused))?,
+    ))
+}
+
+fn focused_then_unfocused() -> Option<(LowerDarkness, LowerDarkness)> {
+    let (mut desktop, _window, frame) = single_window()?;
+    let focused = lower_darkness(&desktop.capture()?, frame)?;
+    let _other = desktop.open_decorated(OTHER_TITLE)?;
+    desktop.drag_window(OTHER_TITLE, AWAY)?;
+    desktop.move_pointer(PARKED_POINTER)?;
+    let unfocused = lower_darkness(&desktop.capture()?, frame)?;
+    Some((focused, unfocused))
+}
+
+#[test]
+fn focused_window_shadow_is_larger() {
+    let (focused, unfocused) =
+        focused_then_unfocused().expect("capture one window focused and then unfocused");
+
+    assert_eq!(
+        (
+            focused.0 > unfocused.0,
+            unfocused.0 > 0,
+            focused.1 > 0,
+            unfocused.1
+        ),
+        (true, true, true, 0),
+        "(darker when focused, still shadowed when unfocused, focused shadow reaches past the unfocused one, unfocused darkness out there): below the window (2 px, past the unfocused reach) focused {focused:?}, unfocused {unfocused:?}"
+    );
+}
+
+fn client_side_surface(margin: u32) -> Option<(CapturedFrame, Rectangle)> {
+    let mut desktop = start_desktop()?;
+    let geometry = GeometryRectangle::builder()
+        .x(margin)
+        .y(margin)
+        .width(WINDOW_WIDTH - 2 * margin)
+        .height(WINDOW_HEIGHT - 2 * margin)
+        .build();
+    let _window = desktop.open_window(TITLE, (DecorationPreference::ClientSide, Some(geometry)))?;
+    let surface = desktop.frame(TITLE)?;
+    Some((desktop.capture()?, surface))
+}
+
+#[test]
+fn client_side_window_with_shadow_margins_gets_no_second_shadow() {
+    let (inset, inset_surface) =
+        client_side_surface(SHADOW_MARGIN).expect("open a window with shadow margins");
+    let (filled, filled_surface) =
+        client_side_surface(0).expect("open a window whose geometry fills its surface");
+
+    let seen = (
+        is_bare(&inset, inset_surface),
+        is_shadowed(&filled, filled_surface),
+    );
+
+    assert_eq!(
+        seen,
+        (true, true),
+        "(no shadow around the client-side window with margins, shadow around the one whose geometry fills its surface)"
+    );
+}
+
+#[derive(Clone, Copy)]
+enum CoveringState {
+    Maximized,
+    Fullscreen,
+}
+
+fn shadow_before_and_after(state: CoveringState) -> Option<(bool, bool)> {
+    let mut desktop = start_desktop()?;
+    let window = desktop.open_decorated(TITLE)?;
+    let floating = desktop.frame(TITLE)?;
+    let before = is_shadowed(&desktop.capture()?, floating);
+    match state {
+        CoveringState::Maximized => desktop.client.request_maximize(&window),
+        CoveringState::Fullscreen => desktop.client.request_fullscreen(&window),
+    }
+    .ok()?;
+    desktop
+        .client
+        .commit_window_size(&window, (WINDOW_WIDTH, WINDOW_HEIGHT))
+        .ok()?;
+    let area = desktop.frame(TITLE)?;
+    let capture = desktop.capture()?;
+    let far_corner = (
+        capture.width().cast_signed() - 1,
+        capture.height().cast_signed() - 1,
+    );
+    let surroundings = pixel(&capture, far_corner);
+    let uniform = [Side::Below, Side::Right]
+        .into_iter()
+        .all(|side| pixel(&capture, outside(area, side, 2)) == surroundings);
+    Some((before, uniform))
+}
+
+#[test]
+#[ignore = "T-1033: failing until implemented"]
+fn fullscreen_and_maximized_windows_have_no_shadow() {
+    let seen = [CoveringState::Maximized, CoveringState::Fullscreen].map(shadow_before_and_after);
+
+    assert_eq!(
+        seen,
+        [Some((true, true)); 2],
+        "(shadow while floating, no shadow once covering: the pixels beside a small buffer equal the far corner of the output) for a maximized and a fullscreen window"
+    );
+}
+
+#[test]
+fn moving_a_window_leaves_no_shadow_behind() {
+    let (desktop, _window, old) = single_window().expect("open a server-side window");
+    let before = desktop.capture().expect("capture before the move");
+
+    desktop.drag_window(TITLE, AWAY).expect("drag the window");
+    let new = desktop.frame(TITLE).expect("find the moved window");
+    let after = desktop.capture().expect("capture after the move");
+
+    assert_eq!(
+        (
+            is_shadowed(&before, old),
+            new.x - old.x,
+            is_shadowed(&after, new),
+            all_background(&after, reach(focused_shadow(), old)),
+        ),
+        (true, AWAY.0, true, true),
+        "(shadow before the move, distance moved to the right, shadow at the new place, only background where the window and its shadow were)"
+    );
+}

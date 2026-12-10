@@ -4,13 +4,15 @@ use std::path::{Path, PathBuf};
 use openlde_compositor::{
     CapturedFrame, Compositor, CompositorError, HeadlessOutput, RunningCompositor,
 };
-use openlde_end_to_end_testing::{Colour, TestClient, TestClientError, TestWindow, WindowRequest};
+use openlde_end_to_end_testing::{TestClient, TestWindow};
 use openlde_window_management::{OutputIdentifier, OutputRecord, Rectangle};
+
+mod render_windows_support;
+
+use render_windows_support::{WINDOW_HEIGHT, WINDOW_WIDTH, open_coloured_window};
 
 const OUTPUT_WIDTH: u32 = 640;
 const OUTPUT_HEIGHT: u32 = 480;
-const WINDOW_WIDTH: u32 = 200;
-const WINDOW_HEIGHT: u32 = 100;
 const BACKGROUND_COLOUR: [u8; 4] = [18, 22, 28, 255];
 const LOWER_COLOUR: [u8; 4] = [200, 40, 60, 255];
 const UPPER_COLOUR: [u8; 4] = [30, 180, 90, 255];
@@ -62,20 +64,6 @@ fn start_with_headless_output(
 fn start_rendering_compositor(name: &str) -> Result<RunningCompositor, CompositorError> {
     let record = advertised_output(OUTPUT_WIDTH, OUTPUT_HEIGHT, 1.0);
     start_with_headless_output(name, Some(vec![record]))
-}
-
-fn open_coloured_window(
-    client: &mut TestClient,
-    [red, green, blue, _]: [u8; 4],
-) -> Result<TestWindow, TestClientError> {
-    let request = WindowRequest::builder()
-        .title("Rendered")
-        .application_identifier("org.openlde.Rendered")
-        .width(WINDOW_WIDTH)
-        .height(WINDOW_HEIGHT)
-        .colour(Colour::opaque(red, green, blue))
-        .build();
-    client.open_window(&request)
 }
 
 fn top_window_geometry(running: &RunningCompositor) -> Result<Option<Rectangle>, CompositorError> {
