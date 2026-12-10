@@ -1,3 +1,5 @@
+use std::io::Error as InputOutputError;
+
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_pointer::WlPointer;
 use wayland_client::protocol::wl_shm::Format;
@@ -64,10 +66,11 @@ impl WindowDispatch {
     }
 
     pub(crate) fn request_cursor_surface_destruction(&mut self) -> Result<(), TestClientError> {
-        let surface = self
-            .cursor_surface_slot()
-            .take()
-            .ok_or_else(|| missing_global("wl_surface"))?;
+        let surface = self.cursor_surface_slot().take().ok_or_else(|| {
+            TestClientError::InputOutput(InputOutputError::other(
+                "no cursor surface is left to destroy",
+            ))
+        })?;
         surface.destroy();
         flush_requests(self.cursor_pointer()?);
         Ok(())

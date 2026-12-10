@@ -5,7 +5,7 @@ use smithay::backend::renderer::{ImportMem, Renderer};
 use smithay::utils::{Logical, Point};
 use xcursor::parser::Image;
 
-use crate::memory_image::{memory_element, rgba_buffer};
+use crate::memory_image::{bgra_buffer, memory_element};
 
 const BYTES_PER_PIXEL: i32 = 4;
 
@@ -27,7 +27,7 @@ impl CursorSprite {
             i32::try_from(image.yhot).ok()? / divisor,
         ));
         long_enough.then(|| Self {
-            buffer: rgba_buffer(&image.pixels_rgba, (width, height), divisor),
+            buffer: bgra_buffer(&image.pixels_rgba, (width, height), divisor),
             hotspot,
         })
     }

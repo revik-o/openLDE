@@ -11,7 +11,7 @@ use openlde_end_to_end_testing::{
 };
 
 use cursor_support::{
-    BACKGROUND_COLOUR, OUTPUT_HEIGHT, OUTPUT_WIDTH, has_announced_theme_directory,
+    ARROW_COLOUR, BACKGROUND_COLOUR, OUTPUT_HEIGHT, OUTPUT_WIDTH, has_announced_theme_directory,
     is_inside_fixture_theme, start_cursor_compositor, theme_directory_of_another_process,
 };
 
@@ -117,6 +117,23 @@ fn default_cursor_is_drawn_on_the_output() {
         first_cursor_pixel_away_from_pointer(&frame),
         None,
         "only the pointer position may differ from the background colour"
+    );
+}
+
+#[test]
+fn themed_cursor_keeps_its_colours() {
+    if !is_inside_fixture_theme("themed_cursor_keeps_its_colours") {
+        return;
+    }
+    let running = start_cursor_compositor("cursor-colours").expect("start headless compositor");
+
+    move_pointer(&running, POINTER_X, POINTER_Y).expect("move the pointer over the background");
+    let hot_spot = pixel_under_pointer(&running, (POINTER_X, POINTER_Y));
+
+    assert_eq!(
+        hot_spot,
+        Some(ARROW_COLOUR),
+        "the fixture theme's pure red arrow must be drawn red at the pointer hot spot"
     );
 }
 

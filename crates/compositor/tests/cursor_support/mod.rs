@@ -10,6 +10,7 @@ use openlde_end_to_end_testing::process_runtime_directory;
 pub const OUTPUT_WIDTH: u32 = 640;
 pub const OUTPUT_HEIGHT: u32 = 480;
 pub const BACKGROUND_COLOUR: [u8; 4] = [18, 22, 28, 255];
+pub const ARROW_COLOUR: [u8; 4] = [255, 0, 0, 255];
 
 const THEMED_PROCESS: &str = "OPENLDE_CURSOR_THEMED_PROCESS";
 const THEME_NAME: &str = "fixture";

@@ -60,6 +60,29 @@ fn open_window_maps_against_the_test_compositor() {
 }
 
 #[test]
+fn destroying_a_cursor_surface_that_was_never_set_names_the_surface() {
+    let compositor = FakeCompositor::start("t1122-cursor").expect("start compositor");
+    let mut client = TestClient::connect(compositor.socket_path()).expect("connect client");
+    let request = WindowRequest::builder()
+        .title("Cursorless window")
+        .application_identifier("openlde.cursorless_window")
+        .width(16)
+        .height(16)
+        .colour(Colour::opaque(1, 2, 3))
+        .build();
+    let _window = client.open_window(&request).expect("open window");
+
+    let destruction = client.destroy_cursor_surface();
+
+    let report = format!("{destruction:?}");
+    let words = report.to_lowercase().replace([' ', '_'], "");
+    assert!(
+        destruction.is_err() && words.contains("cursorsurface") && !words.contains("wlsurface"),
+        "the error must name the missing cursor surface, not a wl_surface global, got {report}"
+    );
+}
+
+#[test]
 fn dropped_client_with_a_pending_window_event_releases_the_window_queue() {
     let compositor = FakeCompositor::start("t1082-window").expect("start compositor");
     let mut client = TestClient::connect(compositor.socket_path()).expect("connect client");
