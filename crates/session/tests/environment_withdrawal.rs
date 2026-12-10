@@ -11,6 +11,8 @@ use tempfile::tempdir;
 const SHORTEST_WAIT_FOR_PUBLISHER: Duration = Duration::from_millis(500);
 const LONGEST_EXIT_DELAY: Duration = Duration::from_millis(1500);
 const SLOW_PUBLICATION: &str = "sleep 0.2 && touch \"$1\"";
+const SLOW_WITHDRAWAL: &str = "sleep 0.1 && : > \"$1\"";
+const EXIT_SECOND: Duration = Duration::from_secs(1);
 
 fn command(program: &str, arguments: &[&OsStr]) -> Command {
     let mut command = Command::new(program);
@@ -24,6 +26,18 @@ fn command(program: &str, arguments: &[&OsStr]) -> Command {
 
 fn touch(path: &Path) -> Command {
     command("touch", &[path.as_os_str()])
+}
+
+fn shell(script: &str, marker: &Path) -> Command {
+    command(
+        "sh",
+        &[
+            OsStr::new("-c"),
+            OsStr::new(script),
+            OsStr::new("sh"),
+            marker.as_os_str(),
+        ],
+    )
 }
 
 fn modified(path: &Path) -> Option<SystemTime> {
@@ -56,6 +70,31 @@ fn hung_publisher_delays_exit_at_most_one_second() {
 }
 
 #[test]
+fn hung_publisher_still_leaves_the_withdrawal_time_to_finish() {
+    let directory = tempdir().unwrap();
+    let withdrawal_finished = directory.path().join("withdrawn");
+    let published = PublishedEnvironment::builder()
+        .publication(command("sleep", &[OsStr::new("5")]))
+        .withdrawal(shell(SLOW_WITHDRAWAL, &withdrawal_finished))
+        .build()
+        .start();
+
+    let exit_started = Instant::now();
+    drop(published);
+    let delay = exit_started.elapsed();
+
+    assert!(
+        withdrawal_finished.exists(),
+        "a hung publisher must leave a 100 ms withdrawal time to finish, {} is missing after a drop of {delay:?}",
+        withdrawal_finished.display()
+    );
+    assert!(
+        delay <= EXIT_SECOND,
+        "publisher wait and withdrawal together must fit in one second, dropping the guard took {delay:?}"
+    );
+}
+
+#[test]
 fn withdrawal_runs_when_the_session_panics() {
     let directory = tempdir().unwrap();
     let withdrawn = directory.path().join("withdrawn");
@@ -83,15 +122,7 @@ fn withdrawal_follows_a_finished_publication() {
     let directory = tempdir().unwrap();
     let publication_marker = directory.path().join("published");
     let withdrawal_marker = directory.path().join("withdrawn");
-    let publication = command(
-        "sh",
-        &[
-            OsStr::new("-c"),
-            OsStr::new(SLOW_PUBLICATION),
-            OsStr::new("sh"),
-            publication_marker.as_os_str(),
-        ],
-    );
+    let publication = shell(SLOW_PUBLICATION, &publication_marker);
     let withdrawal = command(
         "cp",
         &[

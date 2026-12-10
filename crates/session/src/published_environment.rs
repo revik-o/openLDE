@@ -10,6 +10,8 @@ use crate::bounded_command::{POLL_INTERVAL, run_bounded};
 const PUBLISHER_THREAD_NAME: &str = "openlde-environment";
 const PUBLICATION_LIMIT: Duration = Duration::from_secs(5);
 const EXIT_LIMIT: Duration = Duration::from_secs(1);
+const PUBLISHER_WAIT_LIMIT: Duration = Duration::from_millis(800);
+const SHORTEST_WITHDRAWAL_LIMIT: Duration = Duration::from_millis(200);
 
 #[derive(Builder, Debug)]
 pub struct PublishedEnvironment {
@@ -30,11 +32,12 @@ impl PublishedEnvironment {
 impl Drop for PublishedEnvironment {
     fn drop(&mut self) {
         if let Some(publisher) = self.publisher.take() {
-            let deadline = Instant::now() + EXIT_LIMIT;
-            await_publisher(publisher, deadline);
+            let exit_started = Instant::now();
+            await_publisher(publisher, exit_started + PUBLISHER_WAIT_LIMIT);
+            let time_left = EXIT_LIMIT.saturating_sub(exit_started.elapsed());
             run_reported(
                 &mut self.withdrawal,
-                deadline.saturating_duration_since(Instant::now()),
+                time_left.max(SHORTEST_WITHDRAWAL_LIMIT),
                 "withdrew the session environment",
             );
         }
