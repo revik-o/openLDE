@@ -1,17 +1,23 @@
+mod spawn_statements;
 mod test_sources;
 
 use std::env::{current_exe, var_os};
 use std::fs::{read_link, read_to_string};
 use std::io::Result as InputOutputResult;
 use std::path::Path;
-use std::process::{Command, ExitStatus};
+use std::process::{Command, ExitStatus, Stdio};
+use std::str::FromStr;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use openlde_end_to_end_testing::{
     CapturedProcess, EXIT_DEADLINE, NestedSession, NestedSessionError, runtime_directory,
     wait_for_exit,
 };
+use rustix::process::{Pid, Signal, kill_process};
+use spawn_statements::spawns_without_standard_error;
 use tempfile::TempDir;
-use test_sources::files_of_every_tests_directory;
+use test_sources::{files_of_every_tests_directory, rust_files_under};
 
 const DRIVER_VARIABLE: &str = "OPENLDE_TEST_CAPTURE_DRIVER";
 const TAIL_TEST: &str = "the_captured_stderr_is_printed_when_the_test_fails";
@@ -41,6 +47,9 @@ exit 1
 ";
 const STARTS_OPENLDE: [&str; 2] = ["CARGO_BIN_EXE_openlde", "LIBGL_ALWAYS_SOFTWARE"];
 const STARTS_OUTSIDE_THE_HELPER: [&str; 2] = [".spawn()", ".status()"];
+const GRANDCHILD_TEST: &str = "a_grandchild_holding_standard_error_does_not_delay_the_test";
+const LEAVE_A_GRANDCHILD: &str = r#"sleep 30 >/dev/null & echo "grandchild=$!" >&2"#;
+const DROP_BOUND: Duration = Duration::from_secs(1);
 
 fn run_failing_driver(test_name: &str) -> InputOutputResult<(bool, String)> {
     let output = Command::new(current_exe()?)
@@ -59,6 +68,7 @@ fn stand_in_session(directory: &TempDir, script: &str) -> InputOutputResult<Nest
         .args(["-c", WRITE_EXECUTABLE])
         .arg(&binary)
         .arg(script)
+        .stderr(Stdio::null())
         .status()?;
     assert!(written.success(), "the stand-in session must be written");
     Ok(NestedSession::builder()
@@ -90,6 +100,38 @@ fn complain_at_length() -> InputOutputResult<(CapturedProcess, Option<ExitStatus
     ]))?;
     let status = wait_for_exit(process.child(), EXIT_DEADLINE)?;
     Ok((process, status))
+}
+
+fn drop_after_leaving_a_grandchild() -> InputOutputResult<()> {
+    let mut process = CapturedProcess::start(Command::new("sh").args(["-c", LEAVE_A_GRANDCHILD]))?;
+    let status = wait_for_exit(process.child(), EXIT_DEADLINE)?;
+    println!("process={}", process.child().id());
+    println!("code={:?}", status.and_then(|status| status.code()));
+    let dropping = Instant::now();
+    drop(process);
+    println!("drop-milliseconds={}", dropping.elapsed().as_millis());
+    Ok(())
+}
+
+fn number_after<Number: FromStr>(printed: &str, label: &str) -> Option<Number> {
+    let (_, rest) = printed.split_once(label)?;
+    rest.split(|character: char| !character.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()
+}
+
+fn runs(process_identifier: i32) -> bool {
+    read_to_string(format!("/proc/{process_identifier}/stat"))
+        .is_ok_and(|stat| !stat.contains(") Z "))
+}
+
+fn still_runs_after(process_identifier: i32, bound: Duration) -> bool {
+    let end = Instant::now() + bound;
+    while runs(process_identifier) && Instant::now() < end {
+        sleep(Duration::from_millis(10));
+    }
+    runs(process_identifier)
 }
 
 #[test]
@@ -188,5 +230,64 @@ fn no_process_test_starts_openlde_outside_the_capturing_helper() {
         outside.is_empty(),
         "tests that start openlde or a nested session must use CapturedProcess or \
          NestedSession, found {outside:#?}"
+    );
+}
+
+#[test]
+fn a_grandchild_holding_standard_error_does_not_delay_the_test() {
+    if var_os(DRIVER_VARIABLE).is_some() {
+        drop_after_leaving_a_grandchild().unwrap();
+        assert!(var_os(DRIVER_VARIABLE).is_none(), "{DELIBERATE_FAILURE}");
+        return;
+    }
+
+    let (_, printed) = run_failing_driver(GRANDCHILD_TEST).unwrap();
+    let process: u32 = number_after(&printed, "process=").unwrap();
+    let grandchild: i32 = number_after(&printed, "grandchild=").unwrap();
+    let milliseconds: u128 = number_after(&printed, "drop-milliseconds=").unwrap();
+    let left_running = still_runs_after(grandchild, DROP_BOUND);
+    if let Some(identifier) = Pid::from_raw(grandchild).filter(|_| left_running) {
+        let _ = kill_process(identifier, Signal::KILL);
+    }
+    let own_result = printed.contains("code=Some(0)");
+    let in_time = milliseconds < DROP_BOUND.as_millis();
+    let named = printed.contains(&format!("process group {process}"))
+        && printed.contains("standard error pipe");
+
+    assert_eq!(
+        (own_result, in_time, left_running, named),
+        (true, true, false, true),
+        "dropping a child that left a grandchild on its standard error must keep the child's \
+         exit code 0, take under {DROP_BOUND:?} (took {milliseconds} ms), leave grandchild \
+         {grandchild} not running and say that process group {process} still held the standard \
+         error pipe; printed:\n{printed}"
+    );
+}
+
+#[test]
+fn every_spawned_command_in_test_code_sets_its_standard_error() {
+    let own_sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = files_of_every_tests_directory().unwrap();
+    files.extend(rust_files_under(&own_sources).unwrap());
+    assert!(
+        files
+            .iter()
+            .any(|file| file.ends_with("src/nested_session.rs"))
+            && files
+                .iter()
+                .any(|file| file.ends_with("session/tests/backend_choice.rs")),
+        "the scan must reach the process tests and the sources of this crate"
+    );
+
+    let unset: Vec<_> = files
+        .iter()
+        .filter(|file| !file.ends_with("end_to_end_testing/src/captured_process.rs"))
+        .flat_map(|file| spawns_without_standard_error(file).unwrap())
+        .collect();
+
+    assert!(
+        unset.is_empty(),
+        "every spawned command must go through CapturedProcess or set .stderr( in the same \
+         statement, found {unset:#?}"
     );
 }

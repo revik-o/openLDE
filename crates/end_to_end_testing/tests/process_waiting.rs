@@ -1,4 +1,4 @@
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use openlde_end_to_end_testing::wait_for_exit;
@@ -17,7 +17,7 @@ impl Drop for ReapedChild {
 
 #[test]
 fn exit_is_seen_after_a_stalled_deadline() {
-    let mut child = ReapedChild(Command::new("true").spawn().unwrap());
+    let mut child = ReapedChild(Command::new("true").stderr(Stdio::null()).spawn().unwrap());
     waitid(
         WaitId::Pid(Pid::from_child(&child.0)),
         WaitIdOptions::EXITED | WaitIdOptions::NOWAIT,
@@ -35,7 +35,13 @@ fn exit_is_seen_after_a_stalled_deadline() {
 
 #[test]
 fn running_child_is_reported_as_a_miss() {
-    let mut child = ReapedChild(Command::new("sleep").arg("30").spawn().unwrap());
+    let mut child = ReapedChild(
+        Command::new("sleep")
+            .arg("30")
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
 
     let status = wait_for_exit(&mut child.0, SHORT_DEADLINE).unwrap();
 

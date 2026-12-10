@@ -29,28 +29,24 @@ pub struct NestedSession {
 impl NestedSession {
     pub fn start(self) -> Result<Self, NestedSessionError> {
         let mut session = self;
-        let mut process = CapturedProcess::start(&mut session.command())?;
+        let mut process = CapturedProcess::start(
+            Command::new(&session.binary)
+                .arg("--nested")
+                .env("XDG_RUNTIME_DIR", &session.runtime_directory)
+                .env("XDG_STATE_HOME", session.runtime_directory.join("state"))
+                .env("WAYLAND_DISPLAY", &session.host_socket)
+                .env("LIBGL_ALWAYS_SOFTWARE", "1")
+                .env("MESA_SHADER_CACHE_DISABLE", "true")
+                .env_remove("WAYLAND_SOCKET")
+                .env_remove("DISPLAY")
+                .stdout(Stdio::piped()),
+        )?;
         let output = process.child().stdout.take();
         session.process = Some(process);
         session.socket_name = output
             .ok_or(NestedSessionError::NoAnnouncement)
             .and_then(|output| await_socket_name(output, ANNOUNCEMENT_TIMEOUT))?;
         Ok(session)
-    }
-
-    fn command(&self) -> Command {
-        let mut command = Command::new(&self.binary);
-        command
-            .arg("--nested")
-            .env("XDG_RUNTIME_DIR", &self.runtime_directory)
-            .env("XDG_STATE_HOME", self.runtime_directory.join("state"))
-            .env("WAYLAND_DISPLAY", &self.host_socket)
-            .env("LIBGL_ALWAYS_SOFTWARE", "1")
-            .env("MESA_SHADER_CACHE_DISABLE", "true")
-            .env_remove("WAYLAND_SOCKET")
-            .env_remove("DISPLAY")
-            .stdout(Stdio::piped());
-        command
     }
 
     pub fn socket_name(&self) -> &str {

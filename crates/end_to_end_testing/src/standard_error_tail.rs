@@ -1,11 +1,10 @@
 use std::collections::VecDeque;
 use std::io::{Result as InputOutputResult, Write, copy};
 use std::process::ChildStderr;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::spawn;
-
-use crate::deadlines::STANDARD_ERROR_DEADLINE;
+use std::time::Duration;
 
 const KEPT_BYTES: usize = 64 * 1024;
 
@@ -45,8 +44,11 @@ impl StandardErrorTail {
         Self { bytes, drained }
     }
 
+    pub(crate) fn closes_within(&self, bound: Duration) -> bool {
+        self.drained.recv_timeout(bound) != Err(RecvTimeoutError::Timeout)
+    }
+
     pub(crate) fn text(&self) -> String {
-        let _ = self.drained.recv_timeout(STANDARD_ERROR_DEADLINE);
         let mut kept = self.bytes.lock().unwrap_or_else(PoisonError::into_inner);
         String::from_utf8_lossy(kept.make_contiguous()).into_owned()
     }

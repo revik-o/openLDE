@@ -261,8 +261,21 @@ A thread drains the pipe into memory, never to disk, and keeps the last 64 KiB, 
 child never blocks on a full pipe. Dropping the process prints that tail, if there is any, with
 `eprintln!`: the test harness captures it and shows it only when the test fails. It prints on
 every drop because a session can be dropped before the test panics, for example inside
-`NestedSession::start`. The drop waits at most `STANDARD_ERROR_DEADLINE` for the pipe to close,
-since a process the child started can hold it open, and then prints what has arrived.
+`NestedSession::start`.
+
+A process the child started, such as a terminal, can hold the pipe open after the child is gone
+(T-1121). The child is therefore the leader of its own process group. After the child has exited
+or been killed and reaped, so its own exit status is unchanged, the drop waits
+`STANDARD_ERROR_DEADLINE` for the pipe to close. If it stays open, the drop sends SIGKILL to the
+group and prints `process group <id> still held the standard error pipe; killed`. It then waits
+the same time once more; a holder that left the group is not killed, the drop says that a process
+outside the group still holds the pipe and prints what has arrived. A process of the group that
+closed or redirected standard error is not killed. Because of the separate group, a signal sent to
+the test's process group, such as Ctrl-C in a terminal, no longer reaches these children.
+
+`every_spawned_command_in_test_code_sets_its_standard_error` fails when a `Command::new` in a
+test directory or in this crate's sources neither goes through `CapturedProcess::start` nor sets
+`.stderr(` in the same statement; a re-run of the test binary itself is exempt until T-1119.
 
 ## Deadlines
 
@@ -273,8 +286,11 @@ twice the maximum measured under load, rounded up
 `openlde` to exit after SIGTERM: the session tests pass it to `wait_for_exit`, and
 `NestedSession::terminate` uses it. `OPEN_WINDOW_DEADLINE`, 4 s, bounds `open_window`;
 `tests/window_timeouts.rs` expects it to give up there, plus a margin of 500 ms. The crate-private
-commit, popup and release deadlines take the same value, and so does the crate-private
-`STANDARD_ERROR_DEADLINE`, which takes `EXIT_DEADLINE`. The compositor tests and the session's
+commit, popup and release deadlines take the same value. The crate-private
+`STANDARD_ERROR_DEADLINE`, 250 ms, is not such a measured bound: `CapturedProcess` waits it at
+most twice, after the child is already reaped, so that dropping stays under one second (T-1121).
+If the machine is too loaded to drain a closed pipe in that time, only the printed text can be cut
+short. The compositor tests and the session's
 `nested_startup.rs` bound their event and window waits with `OPEN_WINDOW_DEADLINE` too;
 `no_test_support_module_declares_its_own_event_timeout` fails when a test declares its own
 (T-1115).
