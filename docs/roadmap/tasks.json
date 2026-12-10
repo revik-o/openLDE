@@ -1426,7 +1426,8 @@
         "crates/compositor/tests/maximize.rs::maximize_button_configures_maximized_size",
         "crates/compositor/tests/maximize.rs::double_click_on_title_toggles_maximized",
         "crates/compositor/tests/maximize.rs::client_maximize_request_is_honoured",
-        "crates/compositor/tests/window_corners.rs::maximized_window_corners_are_square"
+        "crates/compositor/tests/window_corners.rs::maximized_window_corners_are_square",
+        "crates/compositor/tests/window_corners.rs::maximized_window_corner_pixels_take_the_pointer"
       ],
       "files": [
         "crates/compositor/src/",
@@ -3242,6 +3243,29 @@
         "crates/end_to_end_testing/src/",
         "crates/end_to_end_testing/tests/",
         "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1118",
+      "title": "The title bar's rounded top corners pass the pointer through too",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1109"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/window_corners.rs::pointer_over_a_title_bar_corner_reaches_the_window_below",
+        "crates/compositor/tests/window_corners.rs::a_partly_covered_pixel_on_the_curve_belongs_to_the_window"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
       "status": "todo",
