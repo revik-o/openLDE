@@ -40,3 +40,4 @@
 | [ADR-0036](ADR-0036-rubber-band-and-show-desktop.md) | Touchpad gestures stretch past their end like rubber; four fingers down shows the desktop |
 | [ADR-0037](ADR-0037-corner-test-moves-and-nested-host-corner.md) | The maximized-corner test moves to T-1029; the nested resize test allows the host's rounded corner |
 | [ADR-0038](ADR-0038-shadow-test-moves-and-render-tests-without-shadow.md) | The no-shadow test for maximized and fullscreen windows moves to T-1033; the older render tests open windows that cast no shadow |
+| [ADR-0039](ADR-0039-test-deadlines-under-load.md) | Test deadlines follow shared constants; the hung-publisher test allows 150 ms of scheduling |

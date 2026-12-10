@@ -20,13 +20,13 @@ bytes, but that server resets the connection for any request larger than its buf
 request counts the 8-byte header, the 4-byte string length, the text, its NUL terminator
 and the padding to a 4-byte boundary, which allows at most 4,083 bytes of text.
 Otherwise it binds the Wayland globals, submits an empty initial commit, waits for
-the first xdg configure and attaches a coloured shared-memory buffer. A two-second
-deadline covers registry discovery, the first configure and the compositor's
+the first xdg configure and attaches a coloured shared-memory buffer. `OPEN_WINDOW_DEADLINE`
+covers registry discovery, the first configure and the compositor's
 confirmation that it processed the buffer commit. `dispatch_pending` handles later
 configures, pings and close requests without waiting for socket activity.
 `commit_window_size` makes a mapped window resize itself, as a client does on its own
 initiative: it attaches and commits a new buffer of the given size, keeps that size for
-later configures and waits, with a two-second deadline, until the compositor has
+later configures and waits, with the commit deadline, until the compositor has
 processed the commit.
 `TestWindow` owns the surface and destroys it when dropped.
 
@@ -79,7 +79,7 @@ unsigned values, so a popup configured left of or above its parent's origin repo
 
 Each popup has its own event queue on the window's connection (`PopupSite`, built from the window
 queue's globals), so `open_popup` can wait for the configure without access to the window queue; a
-two-second deadline covers the first configure and the confirmed commit. The popup's `xdg_popup` and
+popup deadline covers the first configure and the confirmed commit. The popup's `xdg_popup` and
 `xdg_surface` reuse `WindowConfiguration`, which also keeps the configured origin and the dismissed
 flag. `configured_rectangle` and `dismissed` first dispatch the popup's queue, so they are current
 even when only the client's `dispatch_pending` runs. Pointer events arrive through the window queue's
@@ -115,7 +115,7 @@ The event queues of a `SurfaceSession` and of the client's window objects are he
 internal `ObjectQueue`. A queued event keeps the data of its object alive, and that data holds the
 queue's handle, so a queue dropped with queued events would keep itself and the data alive for
 ever. Dropping an `ObjectQueue` therefore sends a sync request, reads and dispatches events until
-the reply arrives, for at most two seconds, and then dispatches whatever is still queued, also
+the reply arrives, for at most the release deadline, and then dispatches whatever is still queued, also
 when the connection has failed. Dropping a session, or a client that has opened a window, can
 block that long, and an `open_window` that fails while binding its globals can take that long on
 top of its deadline. Its first sync request is waited for before the window queue exists, so a
@@ -208,13 +208,13 @@ one image in magenta.
 `NestedSession` starts `openlde --nested` for tests. `NestedSession::builder()` takes the binary path, the
 host's socket path and the runtime directory, never a compositor type, and `start` returns the running
 session. `socket_name` is the name the session announced on its standard output, `terminate` sends SIGTERM and
-waits at most two seconds for the exit status, and dropping a running session kills it. The acceptance tests
+waits at most `EXIT_DEADLINE` for the exit status, and dropping a running session kills it. The acceptance tests
 live in `crates/session/tests/nested_session.rs` (T-1015, Q-0029), where the headless host and the test client
 may both be used. `start` runs `openlde --nested` with the host socket as `WAYLAND_DISPLAY`, a state
 directory inside the runtime directory and software GL, then waits at most 20 seconds for its
 `WAYLAND_DISPLAY=<name>` line (`NoAnnouncement` otherwise). A helper thread keeps reading the standard output
 so the session never meets a closed pipe. `terminate` returns `TimedOut` when the session is still alive after
-two seconds.
+that deadline.
 
 ## Process tests
 
@@ -228,6 +228,17 @@ module is a thin wrapper that only fixes their prefix. The nested session's `ter
 `wait_for_exit` too, so it reports `TimedOut` only for a child that was still alive after the final check, and
 the nested compositor tests (`nested_drop`, `nested_resize`) take their runtime directory from
 `runtime_directory` and let its `TempDir` remove it (T-1096).
+
+## Deadlines
+
+`deadlines.rs` holds every bound on a wait for another process (T-1111, ADR-0039). A wait returns
+as soon as its condition holds, so a wide bound costs nothing on an idle machine. The values are
+twice the maximum measured under load, rounded up
+(`docs/research/exit-deadlines-under-load.md`). `EXIT_DEADLINE`, 4 s, bounds the wait for
+`openlde` to exit after SIGTERM: the session tests pass it to `wait_for_exit`, and
+`NestedSession::terminate` uses it. `OPEN_WINDOW_DEADLINE`, 4 s, bounds `open_window`;
+`tests/window_timeouts.rs` expects it to give up there, plus a margin of 500 ms. The crate-private
+commit, popup and release deadlines take the same value.
 
 ## Boundaries
 
@@ -246,6 +257,8 @@ colour.rs: struct Colour
 comparison_outcome.rs: enum ComparisonOutcome { Match, SizeMismatch{ actual:(u32, u32), approved:(u32, u32), }, Mismatch{ differing_region: Rectangle, differing_pixels: usize, } }
 constraint_adjustment.rs: enum ConstraintAdjustment { None, SlideX, SlideY, FlipX, FlipY, ResizeX, ResizeY }
 cursor_shape.rs: enum CursorShape { Default, Text }
+deadlines.rs: const EXIT_DEADLINE: Duration
+deadlines.rs: const OPEN_WINDOW_DEADLINE: Duration
 decoration_mode.rs: enum DecorationMode { ServerSide, ClientSide }
 decoration_preference.rs: enum DecorationPreference { ServerSide, ClientSide, NoPreference, NotNegotiated }
 gravity.rs: enum Gravity { None, Top, Bottom, Left, Right, TopLeft, BottomLeft, TopRight, BottomRight }
@@ -260,6 +273,8 @@ lib.rs: use colour::Colour
 lib.rs: use comparison_outcome::ComparisonOutcome
 lib.rs: use constraint_adjustment::ConstraintAdjustment
 lib.rs: use cursor_shape::CursorShape
+lib.rs: use deadlines::EXIT_DEADLINE
+lib.rs: use deadlines::OPEN_WINDOW_DEADLINE
 lib.rs: use decoration_mode::DecorationMode
 lib.rs: use decoration_preference::DecorationPreference
 lib.rs: use gravity::Gravity

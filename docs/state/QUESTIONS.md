@@ -6,6 +6,48 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-0050 (2026-12-10) T-1111: two tests still miss 50 of 50 when the machine swaps
+
+For the lead. The 600 ms publisher wait is in. Under three batches of two clean build-and-test
+loops, run twice, `hung_publisher_still_leaves_the_withdrawal_time_to_finish` passed 49, 49, 50
+and then 49, 50, 50, so Q-0049's "50 of 50" is not met.
+`nested_session_quits_cleanly_with_a_window_open` passed 49, 49, 49 and then 49, 49, 50: the
+session did not announce its socket within the 20 s `ANNOUNCEMENT_TIMEOUT`, which the brief does
+not list. This load was far heavier than the one the brief and round 1 describe (load average up
+to 334 against 35 to 103, 10 to 15 GiB of swap in use in the second run). Numbers are in
+`docs/research/exit-deadlines-under-load.md`.
+
+- A (recommended): repeat the three batches when the machine is not swapping
+  (`python3 target/measure/loaded.py` in the T-1111 worktree), and accept the task if they pass.
+- B: also move `ANNOUNCEMENT_TIMEOUT` into `deadlines.rs`, measure the announcement time under
+  load and widen it by the brief's rule.
+- C: lower `PUBLISHER_WAIT_LIMIT` to 500 ms, the shortest the tests allow. Not tried.
+- D: amend acceptance test 3 through a decision record to name the load it holds under.
+
+Recommendation: A, then B if the announcement still times out.
+
+Answer: (lead, nothing needed from the human) A. Repeated without swap (7 build jobs per loop, load 12 to 70): 150 of 150; numbers in the research note. B not needed.
+
+## Q-0049 (2026-12-10) T-1111: the hung-publisher withdrawal can still run out of time under load
+
+For the lead. `hung_publisher_still_leaves_the_withdrawal_time_to_finish` passed 50 of 50 runs
+under two concurrent suites, but only 49 of 50 in two of three batches under the heavier load of
+two clean build-and-test loops (`docs/research/exit-deadlines-under-load.md`). The test's bound of
+1150 ms held. What failed is the product: `PublishedEnvironment` waits 800 ms for the publisher
+and leaves the withdrawal 200 ms, and under that load the test's 100 ms withdrawal did not finish
+in them. No test deadline changes this, and `crates/session/src` is not in the T-1111 brief.
+
+- A (recommended): a follow-up task lowers `PUBLISHER_WAIT_LIMIT` from 800 to 600 ms, which gives
+  the withdrawal at least 400 ms inside the same one second. The tests ask for a publisher wait of
+  at least 500 ms. Not tried.
+- B: the test author shortens the test's 100 ms withdrawal. T-1112 asks for 100 ms, so this needs
+  a decision record.
+- C: accept it. It failed only under a load heavier than two concurrent suites.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A, inside T-1111 round 2: the brief now lists `crates/session/src/published_environment.rs`; the publisher waits at most 600 ms, the withdrawal gets at least 400 ms.
+
 ## Q-T1021-1 (2026-12-06) T-1021: two `DecorationMode` types, one in the compositor and one in the test client
 
 For the lead.

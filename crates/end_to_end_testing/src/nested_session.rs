@@ -4,12 +4,12 @@ use std::time::Duration;
 
 use bon::Builder;
 
+use crate::deadlines::EXIT_DEADLINE;
 use crate::nested_session_error::NestedSessionError;
 use crate::process_exit::terminate_within;
 use crate::session_announcement::await_socket_name;
 
 const ANNOUNCEMENT_TIMEOUT: Duration = Duration::from_secs(20);
-const TERMINATE_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Builder, Debug)]
 pub struct NestedSession {
@@ -61,7 +61,7 @@ impl NestedSession {
             .process
             .as_mut()
             .ok_or(NestedSessionError::NotRunning)?;
-        terminate_within(process, TERMINATE_TIMEOUT)
+        terminate_within(process, EXIT_DEADLINE)
     }
 }
 

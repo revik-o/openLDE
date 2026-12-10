@@ -5,12 +5,14 @@ use std::sync::mpsc::{TryRecvError, channel};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
 
-use openlde_end_to_end_testing::{Colour, TestClient, TestClientError, WindowRequest};
+use openlde_end_to_end_testing::{
+    Colour, OPEN_WINDOW_DEADLINE, TestClient, TestClientError, WindowRequest,
+};
 
 use crate::fake_compositor::FakeCompositor;
 
 const BLOCKING_HEAD_START: Duration = Duration::from_millis(200);
-const OPEN_WINDOW_BOUND: Duration = Duration::from_millis(2500);
+const OPEN_WINDOW_MARGIN: Duration = Duration::from_millis(500);
 
 fn open_window_error_kind(client: &mut TestClient) -> Option<ErrorKind> {
     let request = WindowRequest::builder()
@@ -40,9 +42,10 @@ fn open_window_times_out_while_another_queue_is_blocked() {
     spawn(move || window_finished.send(open_window_error_kind(&mut client)));
 
     assert_eq!(
-        window_outcome.recv_timeout(OPEN_WINDOW_BOUND),
+        window_outcome.recv_timeout(OPEN_WINDOW_DEADLINE + OPEN_WINDOW_MARGIN),
         Ok(Some(ErrorKind::TimedOut)),
-        "open_window must return TimedOut within 2.5 s while a surface roundtrip is blocked"
+        "open_window must return TimedOut within {OPEN_WINDOW_MARGIN:?} of its deadline of \
+         {OPEN_WINDOW_DEADLINE:?} while a surface roundtrip is blocked"
     );
     assert_eq!(
         blocked_roundtrip.try_recv(),

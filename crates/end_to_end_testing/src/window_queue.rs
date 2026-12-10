@@ -1,9 +1,10 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
 use crate::connection_wait::{ClientConnection, synchronize};
 use crate::cursor_shape::CursorShape;
+use crate::deadlines::COMMIT_DEADLINE;
 use crate::object_queue::ObjectQueue;
 use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
@@ -12,8 +13,6 @@ use crate::test_window::TestWindow;
 use crate::window_dispatch::{WindowDispatch, missing_global};
 use crate::window_objects::WindowObjects;
 use crate::window_request::WindowRequest;
-
-const COMMIT_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug)]
 pub(crate) struct WindowQueue {
@@ -85,7 +84,7 @@ impl WindowQueue {
         let handle = self.objects.handle();
         window.commit_size(size, (self.objects.state().shared_memory()?, &handle))?;
         self.objects
-            .synchronize(Some(Instant::now() + COMMIT_TIMEOUT))
+            .synchronize(Some(Instant::now() + COMMIT_DEADLINE))
             .map_err(TestClientError::for_window_queue)?;
         self.objects.mutable_state().take_error()
     }

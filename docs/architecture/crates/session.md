@@ -59,11 +59,12 @@ variables are withdrawn when the loop ends normally, with an error or by a panic
 during unwinding because the release profile keeps `panic = "unwind"`. An abort or a signal
 that kills the process leaves them published. The drop has one second in all. It polls the
 publisher thread until it has finished, so the withdrawal does not overtake the publication,
-but for at most 800 ms. It then runs the withdrawal and kills it after what is left of the
-second, and never after less than 200 ms (Q-0046). It never joins a running thread, so a hung
-user manager delays the exit by about that second. A publisher still running after 800 ms is
-logged and left alone. The withdrawal then runs beside it, so a publication that reaches the
-user manager later still leaves the variables published. A guard that was built but not started
+but for at most 600 ms. It then runs the withdrawal and kills it after what is left of the
+second, and never after less than 200 ms (Q-0046), so a hung publisher leaves the withdrawal
+about 400 ms (Q-0049). It never joins a running thread, so a hung user manager delays the exit
+by about that second. A publisher still running after 600 ms is logged and left alone. The
+withdrawal then runs beside it, so a publication that reaches the user manager later still
+leaves the variables published. A guard that was built but not started
 does nothing when dropped.
 
 ## Terminal

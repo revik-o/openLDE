@@ -2,7 +2,7 @@ use std::any::Any;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError, Weak};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use bon::Builder;
 use wayland_client::Connection;
@@ -11,6 +11,7 @@ use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 use crate::OutputDescription;
 use crate::connection_wait::ClientConnection;
 use crate::cursor_shape::CursorShape;
+use crate::deadlines::OPEN_WINDOW_DEADLINE;
 use crate::output_events::OutputEvents;
 use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
@@ -20,8 +21,6 @@ use crate::test_window::TestWindow;
 use crate::window_dispatch::missing_global;
 use crate::window_queue::WindowQueue;
 use crate::window_request::WindowRequest;
-
-const OPEN_WINDOW_TIMEOUT: Duration = Duration::from_secs(2);
 
 type ObservedQuery<Answer> =
     fn(&ClientConnection, &RegistryWatch, &QueueStates) -> Result<Answer, TestClientError>;
@@ -69,7 +68,7 @@ impl TestClient {
 
     pub fn open_window(&mut self, request: &WindowRequest) -> Result<TestWindow, TestClientError> {
         request.validate()?;
-        let deadline = Instant::now() + OPEN_WINDOW_TIMEOUT;
+        let deadline = Instant::now() + OPEN_WINDOW_DEADLINE;
         let watch = self.with_registry(|_, watch| Ok(watch.clone()))?;
         let queue = match &mut self.window_queue {
             Some(queue) => queue,

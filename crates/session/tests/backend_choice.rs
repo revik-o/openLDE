@@ -8,7 +8,7 @@ use std::thread::spawn;
 use std::time::Duration;
 
 use openlde_configuration::BackendChoice;
-use openlde_end_to_end_testing::{TestClient, wait_for_exit};
+use openlde_end_to_end_testing::{EXIT_DEADLINE, TestClient, wait_for_exit};
 use openlde_session::{DisplayEnvironment, ResolvedBackend};
 use runtime_directory_support::temporary_runtime_directory;
 use rustix::process::{Pid, Signal, kill_process};
@@ -16,7 +16,6 @@ use rustix::process::{Pid, Signal, kill_process};
 const HEADLESS_SOCKET: &str = "openlde-headless-test";
 const ANNOUNCEMENT_PREFIX: &str = "WAYLAND_DISPLAY=";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
-const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
 fn environment(wayland: Option<&str>, x11: Option<&str>) -> DisplayEnvironment {
     DisplayEnvironment::builder()
@@ -122,10 +121,10 @@ fn headless_when_requested() {
     );
 
     kill_process(Pid::from_child(&process.0), Signal::TERM).unwrap();
-    let status = wait_for_exit(&mut process.0, SHUTDOWN_TIMEOUT).unwrap();
+    let status = wait_for_exit(&mut process.0, EXIT_DEADLINE).unwrap();
     assert_eq!(
         status.and_then(|status| status.code()),
         Some(0),
-        "openlde --headless must exit with code 0 within 2 s of SIGTERM, got {status:?}"
+        "openlde --headless must exit with code 0 within {EXIT_DEADLINE:?} of SIGTERM, got {status:?}"
     );
 }

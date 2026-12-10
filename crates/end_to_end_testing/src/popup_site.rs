@@ -1,5 +1,5 @@
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use bon::Builder;
 use wayland_client::QueueHandle;
@@ -13,6 +13,7 @@ use wayland_protocols::xdg::shell::client::xdg_surface::XdgSurface;
 use wayland_protocols::xdg::shell::client::xdg_wm_base::XdgWmBase;
 
 use crate::connection_wait::ClientConnection;
+use crate::deadlines::OPEN_POPUP_DEADLINE;
 use crate::event_log::EventLog;
 use crate::latest_serial::LatestSerial;
 use crate::object_queue::ObjectQueue;
@@ -24,8 +25,6 @@ use crate::test_client_error::TestClientError;
 use crate::test_popup::TestPopup;
 use crate::window_configuration::WindowConfiguration;
 use crate::window_dispatch::{WindowDispatch, missing_global};
-
-const OPEN_POPUP_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Builder, Clone, Debug)]
 pub(crate) struct PopupSite {
@@ -43,7 +42,7 @@ impl PopupSite {
         &self,
         (parent, request): (&XdgSurface, &PopupRequest),
     ) -> Result<TestPopup, TestClientError> {
-        let deadline = Instant::now() + OPEN_POPUP_TIMEOUT;
+        let deadline = Instant::now() + OPEN_POPUP_DEADLINE;
         let queue = ObjectQueue::new(
             &self.connection,
             WindowDispatch::builder()

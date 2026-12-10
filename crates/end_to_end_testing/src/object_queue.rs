@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use bon::Builder;
 use wayland_client::{EventQueue, QueueHandle};
@@ -6,9 +6,8 @@ use wayland_client::{EventQueue, QueueHandle};
 use crate::connection_wait::{
     ClientConnection, flush, send_synchronize_request, wait_until as wait_for_condition,
 };
+use crate::deadlines::RELEASE_DEADLINE;
 use crate::test_client_error::TestClientError;
-
-const RELEASE_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Builder)]
 pub(crate) struct ObjectQueue<State> {
@@ -79,7 +78,7 @@ impl<State> ObjectQueue<State> {
 
 impl<State> Drop for ObjectQueue<State> {
     fn drop(&mut self) {
-        let _ = self.synchronize(Some(Instant::now() + RELEASE_TIMEOUT));
+        let _ = self.synchronize(Some(Instant::now() + RELEASE_DEADLINE));
         let _ = self.dispatch_queued();
     }
 }

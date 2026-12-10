@@ -10,7 +10,7 @@ use crate::bounded_command::{POLL_INTERVAL, run_bounded};
 const PUBLISHER_THREAD_NAME: &str = "openlde-environment";
 const PUBLICATION_LIMIT: Duration = Duration::from_secs(5);
 const EXIT_LIMIT: Duration = Duration::from_secs(1);
-const PUBLISHER_WAIT_LIMIT: Duration = Duration::from_millis(800);
+const PUBLISHER_WAIT_LIMIT: Duration = Duration::from_millis(600);
 const SHORTEST_WITHDRAWAL_LIMIT: Duration = Duration::from_millis(200);
 
 #[derive(Builder, Debug)]

@@ -9,7 +9,7 @@ use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor, ToplevelSnapshot};
-use openlde_end_to_end_testing::{TestClient, TestClientError, wait_for_exit};
+use openlde_end_to_end_testing::{EXIT_DEADLINE, TestClient, TestClientError, wait_for_exit};
 use runtime_directory_support::temporary_runtime_directory;
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -18,7 +18,6 @@ const NESTED_SOCKET: &str = "openlde-nested-test";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(5);
 const MAPPING_TIMEOUT: Duration = Duration::from_secs(5);
-const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
 type ServedClient = Result<(TestClient, Vec<String>), TestClientError>;
 
@@ -49,7 +48,7 @@ impl NestedSession {
 
     fn terminate(&mut self) -> Result<Option<ExitStatus>, Box<dyn Error>> {
         kill_process(Pid::from_child(&self.process), Signal::TERM)?;
-        Ok(wait_for_exit(&mut self.process, SHUTDOWN_TIMEOUT)?)
+        Ok(wait_for_exit(&mut self.process, EXIT_DEADLINE)?)
     }
 }
 
@@ -137,7 +136,7 @@ fn nested_session_serves_a_client_and_exits_cleanly_on_sigterm() {
     assert_eq!(
         status.and_then(|status| status.code()),
         Some(0),
-        "openlde --nested must exit with code 0 within 2 s of SIGTERM, got {status:?}"
+        "openlde --nested must exit with code 0 within {EXIT_DEADLINE:?} of SIGTERM, got {status:?}"
     );
     host.stop().unwrap();
 }

@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use bon::Builder;
 use openlde_compositor::{CapturedFrame, Compositor, RunningCompositor, ToplevelSnapshot};
 use openlde_end_to_end_testing::{
-    Colour, NestedSession, OutputDescription, TestClient, TestClientError, TestWindow,
-    WindowRequest,
+    Colour, EXIT_DEADLINE, NestedSession, OutputDescription, TestClient, TestClientError,
+    TestWindow, WindowRequest,
 };
 use runtime_directory_support::temporary_runtime_directory;
 
@@ -20,7 +20,6 @@ const WINDOW_WIDTH: u32 = 200;
 const WINDOW_HEIGHT: u32 = 100;
 const WINDOW_RGB: [u8; 3] = [200, 40, 120];
 const DRAW_TIMEOUT: Duration = Duration::from_secs(10);
-const TERMINATE_TIMEOUT: Duration = Duration::from_secs(2);
 const MATCHING_PERCENT: u64 = 90;
 
 #[derive(Builder)]
@@ -167,8 +166,8 @@ fn nested_session_quits_cleanly_with_a_window_open() {
         "terminate must return exit code 0 with the window still open, got {outcome:?}"
     );
     assert!(
-        started.elapsed() <= TERMINATE_TIMEOUT,
-        "terminate must finish within {TERMINATE_TIMEOUT:?}, took {:?}",
+        started.elapsed() <= EXIT_DEADLINE,
+        "terminate must finish within {EXIT_DEADLINE:?}, took {:?}",
         started.elapsed()
     );
     assert!(

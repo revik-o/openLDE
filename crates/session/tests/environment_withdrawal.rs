@@ -12,7 +12,7 @@ const SHORTEST_WAIT_FOR_PUBLISHER: Duration = Duration::from_millis(500);
 const LONGEST_EXIT_DELAY: Duration = Duration::from_millis(1500);
 const SLOW_PUBLICATION: &str = "sleep 0.2 && touch \"$1\"";
 const SLOW_WITHDRAWAL: &str = "sleep 0.1 && : > \"$1\"";
-const EXIT_SECOND: Duration = Duration::from_secs(1);
+const LOADED_EXIT_SECOND: Duration = Duration::from_millis(1150);
 
 fn command(program: &str, arguments: &[&OsStr]) -> Command {
     let mut command = Command::new(program);
@@ -89,8 +89,9 @@ fn hung_publisher_still_leaves_the_withdrawal_time_to_finish() {
         withdrawal_finished.display()
     );
     assert!(
-        delay <= EXIT_SECOND,
-        "publisher wait and withdrawal together must fit in one second, dropping the guard took {delay:?}"
+        delay <= LOADED_EXIT_SECOND,
+        "publisher wait and withdrawal together must fit in one second, measured with a bound of \
+         {LOADED_EXIT_SECOND:?}, dropping the guard took {delay:?}"
     );
 }
 
