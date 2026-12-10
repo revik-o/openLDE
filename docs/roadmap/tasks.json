@@ -3515,7 +3515,7 @@
         "T-1101"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/shortcuts.rs::terminal_switch_is_delivered_when_flushing_clients_fails"
+        "docs/architecture/crates/compositor.md says why the failed-flush branch of flush_after_input is not reached with wayland-backend 0.3.17 (ADR-0042)"
       ],
       "files": [
         "crates/compositor/src/",
@@ -3523,8 +3523,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "google",
+          "model": "gemini-4-neon-high",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "google",
+          "model": "gemini-4-hydrogen-high",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "google",
+          "model": "gemini-4-carbon-high",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1124",

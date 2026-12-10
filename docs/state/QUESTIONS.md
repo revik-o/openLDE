@@ -6,6 +6,59 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-0057 (2026-12-10) T-1123: `DisplayHandle::flush_clients` cannot return `Err` in `wayland-backend` 0.3.17
+
+For the lead. No test or source file was written, following the brief's first note ("If there is
+none, the test author asks the lead in `docs/state/QUESTIONS.md` with the options before writing
+anything else").
+
+`HeadlessState::flush_after_input` (`crates/compositor/src/input_action.rs:152-156`) calls
+`self.display.flush_clients()` on `wayland_server::DisplayHandle`. Tracing the locked crates
+shows that `flush_clients()` can never return `Err` for any client state:
+
+- `wayland-server 0.31.14` (`src/display.rs:205-207`): `DisplayHandle::flush_clients` calls
+  `self.handle.flush(None)`.
+- `wayland-backend 0.3.17` (`src/rs/server_impl/handle.rs:63-75`, the pure-Rust server backend
+  compiled here; `server_system` is not enabled): when `client` is `None`, `State::flush` loops
+  over `self.clients.clients_mut()`, runs `let _ = client.flush();`, and unconditionally returns
+  `Ok(())`. Every per-client socket error (`EPIPE` on a closed client, `EAGAIN`/`EWOULDBLOCK` on
+  a full socket buffer) is discarded inside `wayland-backend`.
+- Even with `server_system` enabled (`src/sys/server_impl/mod.rs:1298-1325`), `flush(None)`
+  calls `wl_display_flush_clients` (C `void`) and unconditionally returns `Ok(())`.
+- The `std::io::Result<()>` return type exists only because `Handle::flush(Option<ClientId>)`
+  shares a signature with single-client `flush(Some(client_id))`.
+
+Therefore no real client state can make `flush_clients` fail from outside. A headless test with
+a closed or stalled client never reaches the `Err` branch of `flush_after_input` and passes even
+if T-1101's change in `input_action.rs` is reverted.
+
+Secondary note if choosing B or C: the brief puts the acceptance test in the integration test
+`crates/compositor/tests/shortcuts.rs`, which can only reach `pub` items, while its second note
+prefers keeping shortcut observation `pub(crate)`. `HeadlessState::apply_input` is already
+`pub(crate)` and returns `Result<Option<SessionShortcut>, CompositorError>`, so a unit test under
+`crates/compositor/src/` (like T-1101's `src/visible_state/tests.rs`, ADR-0040) needs no public
+interface change, whereas `tests/shortcuts.rs` would need a new `pub` API on `RunningCompositor`
+or `Compositor`.
+
+Options:
+
+- A (recommended): close/drop T-1123 without adding a fault-injection seam, matching T-1101's
+  review ("if one can be built without a fault-injection seam") and the brief's first note. Keep
+  `flush_after_input` as defensive code against future `wayland-backend` changes and note on
+  `docs/architecture/crates/compositor.md` that `wayland-backend 0.3.17` discards per-client
+  errors in `flush_clients`.
+- B: reframe T-1123 as a unit test under `crates/compositor/src/` (or `tests/shortcuts.rs` with a
+  new `pub` hook) that sends Ctrl+Alt+F2 while a real client has a closed or full socket and
+  asserts `apply_input` returns `Ok(Some(SessionShortcut::SwitchToVirtualTerminal(2)))`. Pins the
+  end-to-end invariant without fault injection, but passes even with T-1101's change reverted.
+- C: relax the "no fault-injection switch" rule to allow a crate-private helper taking the flush
+  result or flusher, unit-tested under `crates/compositor/src/`, so the `Err` branch itself is
+  exercised and fails if reverted.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A, recorded in ADR-0042.
+
 ## Q-0050 (2026-12-10) T-1111: two tests still miss 50 of 50 when the machine swaps
 
 For the lead. The 600 ms publisher wait is in. Under three batches of two clean build-and-test
