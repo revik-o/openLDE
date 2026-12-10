@@ -2055,7 +2055,8 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/viewporter.rs::viewport_scales_buffer_to_destination_size",
-        "crates/compositor/tests/viewporter.rs::single_pixel_buffer_fills_surface"
+        "crates/compositor/tests/viewporter.rs::single_pixel_buffer_fills_surface",
+        "crates/compositor/tests/window_shadows.rs::viewport_destination_decides_whether_a_window_casts_a_shadow"
       ],
       "files": [
         "crates/compositor/src/",
@@ -3018,6 +3019,31 @@
           "rounds": 1
         }
       }
+    },
+    {
+      "id": "T-1113",
+      "title": "Shadows stay outside the window: a translucent window's interior is not darkened",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1106"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/window_shadows.rs::translucent_window_interior_is_not_darkened_by_its_shadow",
+        "crates/compositor/tests/window_shadows.rs::shadow_still_reaches_the_window_edge"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/theme/src/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/theme.md"
+      ],
+      "manual_check": "scripts/run_nested with a terminal set to a translucent background: the desktop behind it is not darker than beside the window's shadow",
+      "status": "todo",
+      "routing": {}
     },
     {
       "id": "T-1052",
