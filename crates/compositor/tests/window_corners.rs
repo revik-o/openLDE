@@ -8,8 +8,10 @@ use openlde_window_management::Rectangle;
 use tempfile::TempDir;
 
 mod background_support;
+mod corner_overlap_support;
 
 use background_support::start_on_background;
+use corner_overlap_support::open_corner_overlap;
 
 const BACKGROUND_COLOUR: [u8; 4] = [0, 0, 0, 255];
 const CONTENT_COLOUR: [u8; 4] = [32, 96, 160, 255];
@@ -192,5 +194,41 @@ fn client_side_window_is_not_clipped() {
         seen,
         ([square(CONTENT_COLOUR); 4], floating_decorated_corners()),
         "(corners of a client-side window, corners of a server-side window as the control): the client-side window must keep all four corners it drew while the server-side one is rounded"
+    );
+}
+
+#[test]
+fn pointer_over_a_clipped_corner_reaches_the_window_below() {
+    let mut overlap = open_corner_overlap().expect("map two overlapping server-side windows");
+    assert!(
+        overlap.upper_corner_lies_over_lower_content(RADIUS),
+        "the test needs the upper window's bottom-left corner over the lower window's content"
+    );
+
+    let received = overlap
+        .point_in_from_upper_corner(0)
+        .expect("move the pointer onto the corner pixel");
+
+    assert_eq!(
+        received,
+        overlap.entering_lower(0),
+        "pointer events of (lower window, upper window) with the pointer on the upper window's outermost bottom-left corner pixel: that pixel is clipped away, so the lower window must be entered and the upper one not"
+    );
+}
+
+#[test]
+fn pointer_just_inside_the_curve_still_reaches_the_window() {
+    let mut inside = open_corner_overlap().expect("map two overlapping server-side windows");
+    let mut outside = open_corner_overlap().expect("map the same two windows as the control");
+
+    let received = inside
+        .point_in_from_upper_corner(RADIUS)
+        .zip(outside.point_in_from_upper_corner(0))
+        .expect("move the pointer near and onto the corner");
+
+    assert_eq!(
+        received,
+        (inside.entering_upper(RADIUS), outside.entering_lower(0)),
+        "pointer events of (lower window, upper window), {RADIUS} px in along the diagonal from the upper window's bottom-left corner and, as the control, on the corner pixel itself: inside the curve the upper window must be entered while the clipped pixel belongs to the lower one"
     );
 }

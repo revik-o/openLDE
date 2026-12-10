@@ -88,8 +88,9 @@ impl OutputRegistry {
             .map(|geometry| (geometry.x, geometry.y))
     }
 
-    pub(crate) fn covers(&self, x: f64, y: f64) -> bool {
-        self.layout.output_at(x, y).is_some()
+    pub(crate) fn scale_at(&self, x: f64, y: f64) -> Option<f64> {
+        self.output_of(self.layout.output_at(x, y)?)
+            .map(|output| output.current_scale().fractional_scale())
     }
 
     pub(crate) fn clamp(&self, location: Point<f64, Logical>) -> Option<Point<f64, Logical>> {

@@ -9,6 +9,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 
 use crate::compositor_state::HeadlessState;
+use crate::corner_mask::CornerMask;
 use crate::title_bar_actions::part_at;
 use crate::window_layer::WindowLayer;
 use crate::window_registry::TitleBarTarget;
@@ -171,16 +172,18 @@ impl HeadlessState {
     }
 
     fn hit_at(&self, location: Point<f64, Logical>) -> Option<Hit> {
-        if !self.outputs.covers(location.x, location.y) {
-            return None;
-        }
+        let scale = self.outputs.scale_at(location.x, location.y)?;
+        let pixel = location.to_physical(scale).to_i32_floor::<i32>();
         self.windows
             .layers_top_to_bottom()
             .find_map(|layer| match layer {
-                WindowLayer::Surface((surface, origin), _) => {
-                    under_from_surface_tree(&surface, location, origin, WindowSurfaceType::ALL)
-                        .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64())))
-                }
+                WindowLayer::Surface((surface, origin), content) => content
+                    .is_none_or(|content| CornerMask::covering(content, scale).covers(pixel))
+                    .then(|| {
+                        under_from_surface_tree(&surface, location, origin, WindowSurfaceType::ALL)
+                    })
+                    .flatten()
+                    .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64()))),
                 WindowLayer::TitleBar(identifier, bar) => {
                     part_at(bar, location).map(|part| Hit::TitleBar((identifier, part)))
                 }

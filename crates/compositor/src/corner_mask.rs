@@ -2,7 +2,7 @@ use std::iter::once;
 
 use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::Rectangle;
-use smithay::utils::{Logical, Physical, Rectangle as SmithayRectangle, Size};
+use smithay::utils::{Logical, Physical, Point, Rectangle as SmithayRectangle, Size};
 
 use crate::physical_area::physical_area;
 
@@ -39,6 +39,14 @@ impl CornerMask {
 
     pub(crate) fn area(&self) -> SmithayRectangle<i32, Physical> {
         self.area
+    }
+
+    pub(crate) fn covers(&self, pixel: Point<i32, Physical>) -> bool {
+        let from_left = pixel.x - self.area.loc.x;
+        let column = from_left.min(self.area.size.w - 1 - from_left);
+        let row = self.area.loc.y + self.area.size.h - 1 - pixel.y;
+        let steps = |index: i32| u16::try_from(index).unwrap_or(u16::MAX);
+        self.area.contains(pixel) && self.coverage(steps(column), steps(row)) > 0.0
     }
 
     pub(crate) fn solid_areas(&self) -> impl Iterator<Item = SmithayRectangle<i32, Physical>> {
@@ -92,7 +100,7 @@ impl CornerMask {
 
     fn coverage(&self, column: u16, row: u16) -> f32 {
         let radius = f32::from(self.radius);
-        let from_centre = |index: u16| radius - f32::from(index) - 0.5;
+        let from_centre = |index: u16| (radius - f32::from(index) - 0.5).max(0.0);
         let distance = from_centre(column).hypot(from_centre(row));
         (radius + 0.5 - distance).clamp(0.0, 1.0)
     }
