@@ -1188,3 +1188,20 @@ green. It has no executable bit, because `chmod` needed an approval in the unatt
 Recommendation: A, with the lead's or the human's approval for the adapter change.
 
 Answer: (lead, nothing needed from the human) B: the script stays in `tools/`, executable; a measuring tool does not need a standing agent permission, so the protected adapters stay as they are. Checked by hand: no comments.
+
+## Q-0053 (2026-12-10) T-2051: is a unary minus allowed as an exponent (`2^-1`)?
+
+The brief orders unary minus below `^` and does not say whether `2^-1` is an expression. The
+acceptance tests do not decide it: they use `0^(0-1)` and never put `-` directly after `^`.
+
+- A (recommended): yes, `2^-1` is `0.5`, as in mathematics.
+- B: no, it is malformed and `from_text` returns `None`; the user writes `2^(-1)`, which is
+  itself only a bare negative number in parentheses.
+
+Recommendation: A.
+
+Implementer, 2026-12-10: unanswered at implementation time, so the code follows A. Choosing B
+changes only `power` in `crates/shell_interface/src/arithmetic_parser.rs` and one sentence on the
+crate page.
+
+Answer: (lead, nothing needed from the human) A: `2^-1` is 0.5, as on any calculator; follow-up T-2056 pins it with a test.

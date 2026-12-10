@@ -3209,6 +3209,29 @@
       "routing": {}
     },
     {
+      "id": "T-1117",
+      "title": "A process test that times out waiting for an exit records what the process was doing",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1115"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/exit_diagnosis.rs::a_process_that_ignores_sigterm_is_reported_with_its_threads_states_and_wait_channels",
+        "crates/end_to_end_testing/tests/exit_diagnosis.rs::the_report_is_printed_before_the_process_is_killed"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1052",
       "title": "Services runtime: tokio worker thread, supervised tasks, channel into calloop",
       "milestone": "M1",
@@ -4916,8 +4939,24 @@
         "docs/architecture/crates/shell_interface.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-2052",
@@ -5015,6 +5054,29 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "On the DRM session: Alt+Space, type the start of an installed app's name, Enter opens it",
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-2056",
+      "title": "Spotlight arithmetic follow-ups: negative exponents pinned, a speed test, the whitespace rule written down",
+      "milestone": "M2",
+      "crate": "shell_interface",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-2051"
+      ],
+      "acceptance_tests": [
+        "crates/shell_interface/tests/arithmetic.rs::negative_exponent_is_allowed",
+        "crates/shell_interface/tests/arithmetic.rs::a_hundred_character_expression_takes_under_a_millisecond"
+      ],
+      "files": [
+        "crates/shell_interface/src/",
+        "crates/shell_interface/tests/",
+        "docs/architecture/crates/shell_interface.md"
+      ],
+      "manual_check": null,
       "status": "todo",
       "routing": {}
     },

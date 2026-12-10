@@ -1,7 +1,16 @@
+mod arithmetic_error;
+mod arithmetic_operator;
+mod arithmetic_parser;
+mod arithmetic_query;
+mod arithmetic_result;
+mod arithmetic_token;
 mod boundary_outcome;
 mod box_blur;
 mod panic_boundary;
 
+pub use arithmetic_error::ArithmeticError;
+pub use arithmetic_query::ArithmeticQuery;
+pub use arithmetic_result::ArithmeticResult;
 pub use boundary_outcome::BoundaryOutcome;
 pub use panic_boundary::PanicBoundary;
 mod painted_image;
