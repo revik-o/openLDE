@@ -1,7 +1,7 @@
-Task: T-1118 The title bar's rounded top corners pass the pointer through too
+Task: T-2056 Spotlight arithmetic follow-ups: negative exponents pinned, a speed test, the whitespace rule written down
 Branch: main
 Step: 4 of 4, merged
-Last green commit: 14981c5
+Last green commit: 2198a02
 Next action: pick the next task
 Blockers: none
-Updated: 2026-12-10 07:54 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-10 08:16 UTC by lead (claude-opus-5-5)

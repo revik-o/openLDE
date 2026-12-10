@@ -1,3 +1,6 @@
+use std::hint::black_box;
+use std::time::{Duration, Instant};
+
 use openlde_shell_interface::{ArithmeticError, ArithmeticQuery};
 use proptest::prelude::*;
 
@@ -32,6 +35,11 @@ const RULE_RESULTS: &[(&str, &str)] = &[
     ("10^15", "1e+15"),
     ("0-10^15", "-1e+15"),
 ];
+
+const NEGATIVE_EXPONENTS: &[(&str, &str)] =
+    &[("2^-1", "0.5"), ("2^-2^2", "0.0625"), ("-2^-1", "-0.5")];
+
+const HUNDRED_CHARACTERS: &str = "((((12.5+7)*(3-1))/(4+(2^3-5)))*((9%4)+(8/(1+3)))-((6.25*4)-(2^(1+1))))*(((15-5)/(2+3))+0.5)+1111111";
 
 const NOT_EXPRESSIONS: &[&str] = &[
     "firefox",
@@ -182,4 +190,35 @@ fn assert_any_accepted_expression_evaluates() {
             prop_assert!(is_well_formed(&display), "{text} shows {display}");
         }
     });
+}
+
+#[test]
+fn negative_exponent_is_allowed() {
+    let actual: Vec<_> = NEGATIVE_EXPONENTS
+        .iter()
+        .map(|&(text, _)| (text, shown(text)))
+        .collect();
+    let expected: Vec<_> = NEGATIVE_EXPONENTS
+        .iter()
+        .map(|&(text, display)| (text, Some(display.to_owned())))
+        .collect();
+    assert_eq!(actual, expected, "(text, shown result) pairs differ");
+}
+
+fn time_to_show(text: &str) -> Duration {
+    let started = Instant::now();
+    let display = black_box(shown(black_box(text)));
+    let elapsed = started.elapsed();
+    assert!(display.is_some(), "{text} must show a result");
+    elapsed
+}
+
+#[test]
+fn a_hundred_character_expression_takes_under_a_millisecond() {
+    assert_eq!(HUNDRED_CHARACTERS.chars().count(), 100);
+    let fastest = (0..20).map(|_| time_to_show(HUNDRED_CHARACTERS)).min();
+    assert!(
+        fastest.is_some_and(|time| time < Duration::from_millis(1)),
+        "the fastest of 20 repetitions took {fastest:?}, the limit is 1 ms"
+    );
 }
