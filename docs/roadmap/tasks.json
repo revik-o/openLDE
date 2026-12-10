@@ -2948,7 +2948,7 @@
       "acceptance_tests": [
         "docs/research/exit-deadlines-under-load.md records the exit times of openlde --headless and the nested session after SIGTERM, idle and with every core busy (stress or a parallel cargo build), 50 runs each",
         "crates/end_to_end_testing/tests/exit_deadline.rs::exit_deadline_comes_from_one_constant_shared_by_every_process_test",
-        "headless_when_requested and nested_session_quits_cleanly_with_a_window_open pass 50 runs in a row with every core busy"
+        "headless_when_requested, nested_session_quits_cleanly_with_a_window_open and environment_withdrawal.rs::hung_publisher_still_leaves_the_withdrawal_time_to_finish pass 50 runs in a row with every core busy; a bound widened for that is recorded in a decision record, as acceptance tests change only that way"
       ],
       "files": [
         "crates/end_to_end_testing/src/",
