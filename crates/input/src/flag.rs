@@ -16,7 +16,7 @@ impl From<bool> for Flag {
 }
 
 impl Flag {
-    pub(crate) fn is_on(self) -> bool {
+    pub(crate) fn is_enabled(self) -> bool {
         self == Flag::Enabled
     }
 }

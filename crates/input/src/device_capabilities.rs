@@ -18,19 +18,19 @@ pub struct DeviceCapabilities {
 
 impl DeviceCapabilities {
     pub fn keyboard(&self) -> bool {
-        self.keyboard.is_on()
+        self.keyboard.is_enabled()
     }
 
     pub fn pointer(&self) -> bool {
-        self.pointer.is_on()
+        self.pointer.is_enabled()
     }
 
     pub fn touch(&self) -> bool {
-        self.touch.is_on()
+        self.touch.is_enabled()
     }
 
     pub fn gesture(&self) -> bool {
-        self.gesture.is_on()
+        self.gesture.is_enabled()
     }
 
     pub fn tap_finger_count(&self) -> u32 {

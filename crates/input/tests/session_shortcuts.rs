@@ -40,6 +40,7 @@ fn virtual_terminal_keysyms_switch_terminals() {
 const RETURN_KEYSYM: u32 = 0xFF0D;
 const ESCAPE_KEYSYM: u32 = 0xFF1B;
 const LOWER_Q_KEYSYM: u32 = 0x71;
+const UPPER_Q_KEYSYM: u32 = 0x51;
 
 fn nothing() -> ShortcutModifiers {
     ShortcutModifiers::builder().build()
@@ -107,6 +108,25 @@ fn super_q_closes_the_focused_window() {
         SessionShortcut::from_chord(LOWER_Q_KEYSYM, logo_and_control()),
         None,
         "Super+Control+Q has an extra modifier and must not close the window"
+    );
+}
+
+#[test]
+fn super_upper_case_q_closes_the_focused_window() {
+    assert_eq!(
+        SessionShortcut::from_chord(UPPER_Q_KEYSYM, logo()),
+        Some(SessionShortcut::CloseWindow),
+        "Super+Q with Caps Lock on must close the focused window"
+    );
+    assert_eq!(
+        SessionShortcut::from_chord(UPPER_Q_KEYSYM, nothing()),
+        None,
+        "upper-case Q alone must reach the client"
+    );
+    assert_eq!(
+        SessionShortcut::from_chord(UPPER_Q_KEYSYM, logo_and_shift()),
+        None,
+        "Super+Shift+Q has an extra modifier and must not close the window"
     );
 }
 
