@@ -1148,3 +1148,16 @@ when it is merged.
 Recommendation: A.
 
 Answer: (lead, nothing needed from the human) A, ADR-0038: inset window geometry, assertions unchanged.
+
+## Q-0051 (2026-12-10) T-2051: is a unary minus allowed as an exponent (`2^-1`)?
+
+The brief orders unary minus below `^` and does not say whether `2^-1` is an expression. The
+acceptance tests do not decide it: they use `0^(0-1)` and never put `-` directly after `^`.
+
+- A (recommended): yes, `2^-1` is `0.5`, as in mathematics.
+- B: no, it is malformed and `from_text` returns `None`; the user writes `2^(-1)`, which is
+  itself only a bare negative number in parentheses.
+
+Recommendation: A.
+
+Answer:
