@@ -3,7 +3,11 @@ use std::io::Result as InputOutputResult;
 use std::path::Path;
 
 const SPAWN: &str = concat!("Command", "::new(");
-const STANDARD_ERROR_IS_SET: [&str; 2] = [".stderr(", "CapturedProcess::start("];
+const STANDARD_ERROR_IS_SET: [&str; 3] = [
+    ".stderr(",
+    "CapturedProcess::start(",
+    "CapturedProcess::start_with_drain_delay(",
+];
 const TEST_BINARY_AGAIN: &str = "current_exe()";
 
 fn bound_name(head: &str) -> Option<&str> {

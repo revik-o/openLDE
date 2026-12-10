@@ -17,6 +17,7 @@ mod event_log;
 mod flush_requests;
 mod frame_requests;
 mod gravity;
+mod group_guardian;
 mod ignored_events;
 mod image_buffer;
 mod image_comparison;

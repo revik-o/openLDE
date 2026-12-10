@@ -3554,7 +3554,8 @@
       ],
       "acceptance_tests": [
         "crates/end_to_end_testing/tests/captured_output.rs::an_interrupted_test_binary_leaves_no_captured_process_running",
-        "crates/end_to_end_testing/tests/captured_output.rs::a_slow_drain_of_a_closed_pipe_is_not_reported_as_a_holder"
+        "crates/end_to_end_testing/tests/captured_output.rs::a_slow_drain_of_a_closed_pipe_is_not_reported_as_a_holder",
+        "crates/end_to_end_testing/tests/captured_output.rs::a_slow_drain_of_a_closed_pipe_still_prints_its_output"
       ],
       "files": [
         "crates/end_to_end_testing/src/",
@@ -3562,8 +3563,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "Ctrl-C during scripts/test while nested tests run leaves no openlde window open",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "google",
+          "model": "gemini-4-neon-high",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "google",
+          "model": "gemini-4-hydrogen-high",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "google",
+          "model": "gemini-4-carbon-high",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1125",

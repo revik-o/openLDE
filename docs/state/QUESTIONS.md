@@ -59,6 +59,27 @@ Recommendation: A.
 
 Answer: (lead, nothing needed from the human) A, recorded in ADR-0042.
 
+## Q-0058 (2026-12-10) T-1124: test hook `CapturedProcess::start_with_drain_delay` for acceptance test 2
+
+For the lead. The tests are committed on the assumption A.
+
+Acceptance test 2 (`tests/captured_output.rs::a_slow_drain_of_a_closed_pipe_is_not_reported_as_a_holder`)
+runs as an integration test against the public interface of `CapturedProcess`. Once a child exits,
+at most 64 KiB can remain in the kernel pipe buffer, which the drain thread copies in under a
+millisecond on an idle machine, so an integration test cannot deterministically make the drain
+thread outlast `STANDARD_ERROR_DEADLINE` (250 ms) without a hook. Added the test hook
+`CapturedProcess::start_with_drain_delay(command, delay)` (mirroring `TestClient::registry_states`),
+which sleeps `delay` in the drain thread before copying (`start` delegates to it with
+`Duration::ZERO`), and updated `docs/architecture/crates/end_to_end_testing.md`.
+
+- A (recommended, done): keep `CapturedProcess::start_with_drain_delay` as a test hook.
+- B: move acceptance test 2 to a unit test inside `crates/end_to_end_testing/src/` through a
+  decision record, removing the public method.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A: openlde_end_to_end_testing exists for tests, and TestClient::registry_states is the same kind of hook.
+
 ## Q-0050 (2026-12-10) T-1111: two tests still miss 50 of 50 when the machine swaps
 
 For the lead. The 600 ms publisher wait is in. Under three batches of two clean build-and-test
