@@ -3003,11 +3003,12 @@
         "headless_when_requested, nested_session_quits_cleanly_with_a_window_open, the clipboard.rs tests and environment_withdrawal.rs::hung_publisher_still_leaves_the_withdrawal_time_to_finish pass 50 runs in a row with every core busy; a bound widened for that is recorded in a decision record, as acceptance tests change only that way"
       ],
       "files": [
+        "crates/compositor/tests/",
         "crates/end_to_end_testing/src/",
         "crates/end_to_end_testing/tests/",
         "crates/session/tests/",
-        "crates/compositor/tests/",
         "docs/architecture/crates/end_to_end_testing.md",
+        "docs/decisions/",
         "docs/research/"
       ],
       "manual_check": null,
