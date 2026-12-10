@@ -6,10 +6,18 @@ use smithay::utils::{Logical, Point, Serial};
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::compositor_state::HeadlessState;
+use crate::corner_mask::CornerMask;
 
 const LEFT_BUTTON: u32 = 0x110;
 
-pub(crate) fn part_at(bar: Rectangle, location: Point<f64, Logical>) -> Option<TitleBarPart> {
+pub(crate) fn part_at(
+    bar: Rectangle,
+    (location, scale): (Point<f64, Logical>, f64),
+) -> Option<TitleBarPart> {
+    let pixel = location.to_physical(scale).to_i32_floor::<i32>();
+    if !CornerMask::covering(bar, scale).covers_below_top_corners(pixel) {
+        return None;
+    }
     let layout = TitleBarLayout::builder()
         .window_width(bar.width.cast_unsigned())
         .tokens(TitleBarTokens::for_scheme(ColourScheme::DEFAULT))

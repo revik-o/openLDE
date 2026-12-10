@@ -1205,3 +1205,15 @@ changes only `power` in `crates/shell_interface/src/arithmetic_parser.rs` and on
 crate page.
 
 Answer: (lead, nothing needed from the human) A: `2^-1` is 0.5, as on any calculator; follow-up T-2056 pins it with a test.
+
+## Q-0054 (2026-12-10) T-1118: which pixel is "(2, 2) in" from a bottom corner?
+
+The brief's second acceptance test names the pixel (2, 2) in from a bottom corner and says the
+5 px mask covers it partly. Counted from 0, as the test helpers count insets, `CornerMask`
+covers (2, 2) fully; the partly covered diagonal pixel is (1, 1), the second one in on each axis.
+
+- A (recommended): read "(2, 2)" as counted from 1, so the test samples inset 1. This keeps the
+  test's name and the brief's reason true.
+- B: sample inset 2, a fully covered pixel, and drop "partly covered" from the name and brief.
+
+Recommendation: A. The test follows A.

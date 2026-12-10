@@ -178,14 +178,16 @@ impl HeadlessState {
             .layers_top_to_bottom()
             .find_map(|layer| match layer {
                 WindowLayer::Surface((surface, origin), content) => content
-                    .is_none_or(|content| CornerMask::covering(content, scale).covers(pixel))
+                    .is_none_or(|content| {
+                        CornerMask::covering(content, scale).covers_above_bottom_corners(pixel)
+                    })
                     .then(|| {
                         under_from_surface_tree(&surface, location, origin, WindowSurfaceType::ALL)
                     })
                     .flatten()
                     .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64()))),
                 WindowLayer::TitleBar(identifier, bar) => {
-                    part_at(bar, location).map(|part| Hit::TitleBar((identifier, part)))
+                    part_at(bar, (location, scale)).map(|part| Hit::TitleBar((identifier, part)))
                 }
                 WindowLayer::Shadow { .. } => None,
             })

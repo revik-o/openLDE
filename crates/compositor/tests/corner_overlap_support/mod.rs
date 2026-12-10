@@ -8,20 +8,30 @@ use tempfile::TempDir;
 
 use crate::background_support::start_on_background;
 
+const LEFT_BUTTON: u32 = 0x110;
+
+type Events = [Vec<PointerEvent>; 2];
+type Pixel = (i32, i32);
+
 #[derive(Builder)]
 pub struct CornerOverlap {
     client: TestClient,
     windows: [TestWindow; 2],
     contents: [Rectangle; 2],
     running: RunningCompositor,
+    #[builder(skip)]
+    front: Option<TestWindow>,
     _runtime_directory: TempDir,
 }
 
-fn open_decorated(client: &mut TestClient, (title, height): (&str, u32)) -> Option<TestWindow> {
+fn open_decorated(
+    client: &mut TestClient,
+    (title, width, height): (&str, u32, u32),
+) -> Option<TestWindow> {
     let request = WindowRequest::builder()
         .title(title)
         .application_identifier("org.openlde.Overlapping")
-        .width(200)
+        .width(width)
         .height(height)
         .colour(Colour::opaque(90, 60, 30))
         .decoration(DecorationPreference::ServerSide)
@@ -42,8 +52,8 @@ fn contents_bottom_to_top(running: &RunningCompositor) -> Option<[Rectangle; 2]>
 pub fn open_corner_overlap() -> Option<CornerOverlap> {
     let (mut client, running, runtime_directory) =
         start_on_background("openlde-corner-overlap-test-", [0, 0, 0, 255])?;
-    let lower = open_decorated(&mut client, ("Beneath", 160))?;
-    let upper = open_decorated(&mut client, ("Above", 60))?;
+    let lower = open_decorated(&mut client, ("Beneath", 200, 160))?;
+    let upper = open_decorated(&mut client, ("Above", 200, 60))?;
     let contents = contents_bottom_to_top(&running)?;
     let overlap = CornerOverlap::builder()
         .client(client)
@@ -55,23 +65,36 @@ pub fn open_corner_overlap() -> Option<CornerOverlap> {
     Some(overlap)
 }
 
+pub fn open_corner_overlap_behind_a_third_window() -> Option<CornerOverlap> {
+    let mut overlap = open_corner_overlap()?;
+    overlap.front = Some(open_decorated(&mut overlap.client, ("Front", 60, 20))?);
+    Some(overlap)
+}
+
 impl CornerOverlap {
-    fn pixel_in_from_upper_corner(&self, inset: i32) -> (i32, i32) {
+    pub fn bottom_corner_pixel(&self, inset: i32) -> Pixel {
         let [_, upper] = self.contents;
         (upper.x + inset, upper.y + upper.height - 1 - inset)
     }
 
-    pub fn upper_corner_lies_over_lower_content(&self, inset: i32) -> bool {
-        let [lower, _] = self.contents;
-        [0, inset].into_iter().all(|inward| {
-            let (x, y) = self.pixel_in_from_upper_corner(inward);
-            (lower.x..lower.x + lower.width).contains(&x)
-                && (lower.y..lower.y + lower.height).contains(&y)
-        })
+    pub fn title_bar_corner_pixel(&self, inset: i32) -> Option<Pixel> {
+        let frame = self.running.window_frame("Above").ok()??;
+        Some((frame.x + inset, frame.y + inset))
     }
 
-    pub fn point_in_from_upper_corner(&mut self, inset: i32) -> Option<[Vec<PointerEvent>; 2]> {
-        let (x, y) = self.pixel_in_from_upper_corner(inset);
+    pub fn lies_over_lower_content(&self, (x, y): Pixel) -> bool {
+        let [lower, _] = self.contents;
+        (lower.x..lower.x + lower.width).contains(&x)
+            && (lower.y..lower.y + lower.height).contains(&y)
+    }
+
+    pub fn upper_corner_lies_over_lower_content(&self, inset: i32) -> bool {
+        [0, inset]
+            .into_iter()
+            .all(|inward| self.lies_over_lower_content(self.bottom_corner_pixel(inward)))
+    }
+
+    pub fn point_at(&mut self, (x, y): Pixel) -> Option<Events> {
         self.running
             .move_pointer_to(f64::from(x), f64::from(y))
             .ok()?;
@@ -80,21 +103,46 @@ impl CornerOverlap {
         Some(self.windows.each_ref().map(TestWindow::pointer_events))
     }
 
-    fn enter_at(&self, content: Rectangle, inset: i32) -> Vec<PointerEvent> {
-        let (x, y) = self.pixel_in_from_upper_corner(inset);
-        vec![PointerEvent::Enter {
-            x: f64::from(x - content.x),
-            y: f64::from(y - content.y),
-        }]
+    pub fn click_at(&mut self, pixel: Pixel) -> Option<(Events, Vec<String>)> {
+        let entered = self.point_at(pixel)?;
+        self.running.press_pointer_button(LEFT_BUTTON).ok()?;
+        self.running.release_pointer_button(LEFT_BUTTON).ok()?;
+        let titles = self
+            .running
+            .window_list_snapshot()
+            .ok()?
+            .into_iter()
+            .map(|record| record.title)
+            .collect();
+        Some((entered, titles))
     }
 
-    pub fn entering_lower(&self, inset: i32) -> [Vec<PointerEvent>; 2] {
+    pub fn point_in_from_upper_corner(&mut self, inset: i32) -> Option<Events> {
+        self.point_at(self.bottom_corner_pixel(inset))
+    }
+
+    pub fn entering_lower_at(&self, pixel: Pixel) -> Events {
         let [lower, _] = self.contents;
-        [self.enter_at(lower, inset), Vec::new()]
+        [enter_at(lower, pixel), Vec::new()]
     }
 
-    pub fn entering_upper(&self, inset: i32) -> [Vec<PointerEvent>; 2] {
+    pub fn entering_upper_at(&self, pixel: Pixel) -> Events {
         let [_, upper] = self.contents;
-        [Vec::new(), self.enter_at(upper, inset)]
+        [Vec::new(), enter_at(upper, pixel)]
     }
+
+    pub fn entering_lower(&self, inset: i32) -> Events {
+        self.entering_lower_at(self.bottom_corner_pixel(inset))
+    }
+
+    pub fn entering_upper(&self, inset: i32) -> Events {
+        self.entering_upper_at(self.bottom_corner_pixel(inset))
+    }
+}
+
+fn enter_at(content: Rectangle, (x, y): Pixel) -> Vec<PointerEvent> {
+    vec![PointerEvent::Enter {
+        x: f64::from(x - content.x),
+        y: f64::from(y - content.y),
+    }]
 }
