@@ -3,11 +3,24 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 HOOK = REPOSITORY / ".agents/hooks/run_hook"
 CASES = REPOSITORY / ".agents/hooks/guard_cases.jsonl"
+RUN_ROLE = REPOSITORY / "scripts/run_role"
+RESET_CASES = [
+    ("2026-12-10T13:00+00:00", "hit your weekly limit \u00b7 resets Dec 13, 5am (Europe/Kyiv)", "2026-12-13T03:00+00:00"),
+    ("2026-12-10T13:00+00:00", "resets Dec 13 at 5:30pm (Europe/Kyiv)", "2026-12-13T15:30+00:00"),
+    ("2026-12-30T13:00+00:00", "resets Jan 2, 5am (Europe/Kyiv)", "2027-01-02T03:00+00:00"),
+    ("2026-12-10T13:00+00:00", "resets 5am (Europe/Kyiv)", "2026-12-11T03:00+00:00"),
+    ("2026-12-10T13:00+00:00", "resets 4:30pm (Europe/Kyiv)", "2026-12-10T14:30+00:00"),
+    ("2026-12-13T03:01+00:00", "resets Dec 13, 5am (Europe/Kyiv)", "2026-12-13T03:00+00:00"),
+    ("2026-12-10T13:00+00:00", "resets Foo 13, 5am (Europe/Kyiv)", None),
+]
 
 
 def verdict(case):
@@ -27,13 +40,35 @@ def verdict(case):
     return "deny" if denied else "allow"
 
 
+def load_run_role():
+    loader = SourceFileLoader("run_role", str(RUN_ROLE))
+    module = module_from_spec(spec_from_loader("run_role", loader))
+    sys.dont_write_bytecode = True
+    loader.exec_module(module)
+    return module
+
+
+def reset_failures():
+    run_role = load_run_role()
+    failures = []
+    for moment, message, expected in RESET_CASES:
+        run_role.now = lambda fixed=datetime.fromisoformat(moment): fixed
+        found = run_role.claude_reset(message)
+        if found != (expected and datetime.fromisoformat(expected)):
+            failures.append(f"expected {expected} at {moment}, found {found}: {message}")
+    return failures
+
+
 def main():
     cases = [json.loads(line) for line in CASES.read_text().splitlines() if line.strip()]
     failures = [case for case in cases if verdict(case) != case["expect"]]
     for case in failures:
         print(f"expected {case['expect']}: {case['vendor']} {case['role'] or 'interactive'} {json.dumps(case['event'])}")
     print(f"guards: {len(cases) - len(failures)} of {len(cases)} cases behave as expected")
-    sys.exit(1 if failures else 0)
+    wrong_resets = reset_failures()
+    print(*wrong_resets, sep="\n", end="\n" if wrong_resets else "")
+    print(f"limit resets: {len(RESET_CASES) - len(wrong_resets)} of {len(RESET_CASES)} messages read as expected")
+    sys.exit(1 if failures or wrong_resets else 0)
 
 
 if __name__ == "__main__":

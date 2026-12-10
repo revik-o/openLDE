@@ -26,8 +26,11 @@ LIMIT_PATTERN = re.compile(
     re.IGNORECASE,
 )
 LIMIT_PAUSE = timedelta(hours=1)
+HALF_YEAR = timedelta(days=183)
 RESET_MARGIN = timedelta(minutes=2)
-CLAUDE_RESET = re.compile(r"resets (\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*\(([^)]+)\)", re.IGNORECASE)
+CLAUDE_RESET = re.compile(
+    r"resets (?:([A-Z][a-z]{2}) (\d{1,2}),? (?:at )?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*\(([^)]+)\)", re.IGNORECASE
+)
 CODEX_RESET = re.compile(
     r"try again at (?:([A-Z][a-z]{2}) (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}),? )?(\d{1,2}):(\d{2})\s*(AM|PM)", re.IGNORECASE
 )
@@ -92,6 +95,19 @@ def next_occurrence(zone, hour, minute):
     return candidate if candidate > local_now else candidate + timedelta(days=1)
 
 
+def nearest_year(month_and_day, zone, clock):
+    local_now = now().astimezone(zone)
+    for year in (local_now.year, local_now.year + 1):
+        try:
+            date = datetime.strptime(f"{month_and_day} {year}", "%b %d %Y")
+        except ValueError:
+            continue
+        candidate = date.replace(tzinfo=zone, **clock)
+        if candidate > local_now - HALF_YEAR:
+            return candidate
+    return None
+
+
 def zone_named(name):
     try:
         return ZoneInfo(name.strip())
@@ -103,8 +119,12 @@ def claude_reset(output):
     found = CLAUDE_RESET.findall(output)
     if not found:
         return None
-    hour, minute, meridiem, zone = found[-1]
-    return next_occurrence(zone_named(zone), hour_of_day(int(hour), meridiem), int(minute or 0))
+    month, day, hour, minute, meridiem, zone_name = found[-1]
+    zone = zone_named(zone_name)
+    clock = {"hour": hour_of_day(int(hour), meridiem), "minute": int(minute or 0)}
+    if not month:
+        return next_occurrence(zone, **clock)
+    return nearest_year(f"{month} {day}", zone, clock)
 
 
 def codex_reset(output):

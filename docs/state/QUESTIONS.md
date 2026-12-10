@@ -1007,7 +1007,9 @@ Recommendation: A.
 
 Lead note: T-1103 waits for this trace (status blocked); T-1108 fixes the focus defect meanwhile.
 
-Answer:
+Answer: (Human answer) A.
+
+Lead note: T-1103 stays blocked until the human has made the trace.
 
 ## Q-0041 (2026-12-09) T-1105: the implementer cannot copy the two Noto Sans files
 
@@ -1286,6 +1288,8 @@ until 2026-12-11 20:17 UTC.
 
 Recommendation: A.
 
+Answer: (Human answer) A.
+
 ## Q-0060 (2026-12-10) `scripts/run_role` misreads Claude's weekly reset date
 
 For the human, because `scripts/run_role` is protected. `claude_reset` understands "resets 5am
@@ -1298,3 +1302,7 @@ tries Claude again every hour until the real reset. The lead set the real reset 
 - B: leave it; the lead corrects the limits file by hand when it happens.
 
 Recommendation: A.
+
+Answer: (Human answer) A.
+
+Lead note: done 2026-12-10; `scripts/test_guards` reads seven reset messages.
