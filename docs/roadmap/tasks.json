@@ -3550,6 +3550,28 @@
       "routing": {}
     },
     {
+      "id": "T-1125",
+      "title": "A new window shows in the next frame: configure at once, first buffer drawn without waiting, open time in the log",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [],
+      "acceptance_tests": [
+        "crates/compositor/tests/window_open.rs::initial_configure_arrives_in_the_same_roundtrip",
+        "crates/compositor/tests/window_open.rs::first_buffer_is_drawn_in_the_next_frame",
+        "crates/compositor/tests/window_open.rs::open_time_is_logged_with_the_application_id"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1052",
       "title": "Services runtime: tokio worker thread, supervised tasks, channel into calloop",
       "milestone": "M1",
@@ -5082,7 +5104,8 @@
       "acceptance_tests": [
         "crates/portal_backend/tests/settings_portal.rs::color_scheme_reads_prefer_dark_in_dark_mode",
         "crates/portal_backend/tests/settings_portal.rs::scheme_change_emits_setting_changed",
-        "crates/session/tests/portal_service.rs::session_owns_the_openlde_portal_name"
+        "crates/session/tests/portal_service.rs::session_owns_the_openlde_portal_name",
+        "crates/portal_backend/tests/settings_portal.rs::read_all_answers_within_a_millisecond: GTK and Qt applications read these settings before their first window, so a slow answer delays every application start"
       ],
       "files": [
         "crates/portal_backend/Cargo.toml",
@@ -5963,6 +5986,109 @@
       ]
     },
     {
+      "id": "T-3037",
+      "title": "Shake detector: fast back-and-forth pointer motion gives a find-the-pointer size (ADR-0041)",
+      "milestone": "M3",
+      "crate": "input",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [],
+      "acceptance_tests": [
+        "crates/input/tests/shake_detector.rs::steady_fast_motion_in_one_direction_is_not_a_shake",
+        "crates/input/tests/shake_detector.rs::slow_back_and_forth_motion_is_not_a_shake",
+        "crates/input/tests/shake_detector.rs::four_fast_reversals_within_800_ms_start_a_shake",
+        "crates/input/tests/shake_detector.rs::longer_shaking_grows_the_size_up_to_four_times",
+        "crates/input/tests/shake_detector.rs::the_size_returns_to_normal_after_shaking_stops",
+        "crates/input/tests/shake_detector.rs::size_stays_between_one_and_four_for_any_motion (property test)",
+        "crates/input/tests/shake_detector.rs::one_motion_event_takes_under_a_microsecond (fastest of 1000 runs of 10000 events)"
+      ],
+      "files": [
+        "crates/input/src/",
+        "crates/input/tests/",
+        "docs/architecture/crates/input.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-3038",
+      "title": "Find the pointer: the arrow grows while the pointer is shaken and shrinks back (ADR-0041)",
+      "milestone": "M3",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-3037"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/cursor_shake.rs::shaking_the_pointer_draws_a_larger_arrow",
+        "crates/compositor/tests/cursor_shake.rs::the_arrow_tip_stays_at_the_pointer_while_enlarged",
+        "crates/compositor/tests/cursor_shake.rs::the_arrow_is_back_to_normal_one_second_after_shaking_stops",
+        "crates/compositor/tests/cursor_shake.rs::the_client_cursor_returns_after_the_shake",
+        "crates/compositor/tests/cursor_shake.rs::frames_are_scheduled_only_while_the_size_changes",
+        "crates/compositor/tests/cursor_shake.rs::an_enlarged_arrow_uses_a_larger_theme_image"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "shaking the mouse and a finger on the touchpad in a real session grows the arrow; it feels like macOS",
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-3039",
+      "title": "Ctrl+Super tapped alone pulses the arrow; pointer.shake_to_find turns shaking off (ADR-0041)",
+      "milestone": "M3",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-3038",
+        "T-2004"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/cursor_shake.rs::tapping_ctrl_super_alone_pulses_the_arrow",
+        "crates/compositor/tests/cursor_shake.rs::ctrl_super_with_another_key_plays_no_pulse",
+        "crates/compositor/tests/cursor_shake.rs::shake_to_find_off_ignores_shaking_but_keeps_the_pulse",
+        "crates/configuration/tests/configuration_file.rs::pointer_shake_to_find_defaults_to_on"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/configuration/src/",
+        "crates/configuration/tests/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/configuration.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-3040",
+      "title": "Scenario: shaking the mouse in the virtual machine enlarges the arrow",
+      "milestone": "M3",
+      "crate": "scenarios",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-3038",
+        "T-1060"
+      ],
+      "acceptance_tests": [
+        "tests/scenarios/shake_to_find.toml: a uinput mouse shakes; a screenshot during the shake shows the arrow at least 3 times its size, one 1.5 s later its normal size"
+      ],
+      "files": [
+        "tests/scenarios/"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-3013",
       "title": "The dock overview button opens the overview",
       "milestone": "M3",
@@ -6464,7 +6590,8 @@
       ],
       "acceptance_tests": [
         "crates/application_launch/tests/process_spawning.rs::execute_line_is_split_like_a_shell",
-        "crates/application_launch/tests/process_spawning.rs::working_directory_follows_path_key"
+        "crates/application_launch/tests/process_spawning.rs::working_directory_follows_path_key",
+        "crates/application_launch/tests/process_spawning.rs::spawning_takes_under_two_milliseconds: the fastest of 20 spawns of /bin/true, measured to the return of spawn; the spawn takes the posix_spawn path (no pre_exec), so the large compositor process is not copied"
       ],
       "files": [
         "crates/application_launch/src/",
@@ -9731,7 +9858,9 @@
         "docs/research/performance-review-1.0.md lists every hot path (compositor frame, input to frame, startup, shell repaint, Spotlight open, memory at rest) with its measured cost before the review",
         "every finding with a measurable gain is a task in tasks.json that T-8021 depends on, with the expected gain and the probe or benchmark that shows it",
         "findings below 2 % of their budget are listed as declined, with the reason",
-        "the corner clip of T-1104 is among the measured hot paths: frame cost with 20 server-side windows at scale 1 and 2, its per-piece crops (about 35 per window) against a GLES clip shader like niri's clipped_surface; the shadow's crop pieces of T-1113 (about 4 x radius + 8 elements per window, doubled at scale 2) and whether pieces from one MemoryRenderBuffer share a damage id"
+        "the corner clip of T-1104 is among the measured hot paths: frame cost with 20 server-side windows at scale 1 and 2, its per-piece crops (about 35 per window) against a GLES clip shader like niri's clipped_surface; the shadow's crop pieces of T-1113 (about 4 x radius + 8 elements per window, doubled at scale 2) and whether pieces from one MemoryRenderBuffer share a damage id",
+        "the window open path is among the measured hot paths: launch to spawn, spawn to the first commit, first commit to the presented frame, for a GTK 4, a Qt 6 and a terminal application, against KDE and GNOME on the same machine",
+        "pointer motion with the shake detector of ADR-0041 is among the measured hot paths"
       ],
       "files": [
         "docs/research/performance-review-1.0.md",

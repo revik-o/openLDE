@@ -42,3 +42,4 @@
 | [ADR-0038](ADR-0038-shadow-test-moves-and-render-tests-without-shadow.md) | The no-shadow test for maximized and fullscreen windows moves to T-1033; the older render tests open windows that cast no shadow |
 | [ADR-0039](ADR-0039-test-deadlines-under-load.md) | Test deadlines follow shared constants; the hung-publisher test allows 150 ms of scheduling |
 | [ADR-0040](ADR-0040-cursor-visible-state-test-is-a-unit-test.md) | T-1101's visible-state test is a unit test |
+| [ADR-0041](ADR-0041-shake-to-find-the-pointer.md) | Shaking the pointer makes it grow so it can be found; Ctrl+Super tapped alone does the same |
