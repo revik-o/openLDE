@@ -1,7 +1,7 @@
-Task: none open; session paused at the human's request (laptop needed for an hour)
+Task: none open on main; T-1123 and T-1124 wait for their reviews
 Branch: main
-Step: 0 of 0, paused between tasks
+Step: 0 of 0, waiting for the human (Q-0059)
 Last green commit: 5a5cd73
-Next action: rerun T-1124 (Ctrl-C ends the sessions tests started) and T-1123 (failed flush test) from their test-author step: worktrees target/worktrees/T-1124 and target/worktrees/T-1123 exist, clean at their start commits. T-1124's stopped test author left unfinished work on branch rescue/2026-12-10-T-1124 (unchecked; reference only). After T-1124: T-1119 (one re-run-the-test-binary helper; it touches captured_output.rs too). At most two role runs at once.
-Blockers: T-1103 waits for the human's Sublime trace (Q-0040)
-Updated: 2026-12-10 11:54 UTC by lead (claude-opus-5-5)
+Next action: if Q-0059 is A, remove "agy" from .tools/vendor_limits.json and run the reviewer for T-1123 (round 2, ADR-0042, docs only) and T-1124 (round 1), each pinned to two cores (taskset -c 8-9 and 10-11, nice 19, as the human asked while they work); if B, wait for Claude at 2026-12-13 03:00 UTC and plan meanwhile. Then T-1119 and T-1125.
+Blockers: Q-0059 (Claude weekly limit; may roles use Gemini), Q-0060 (run_role reset parser), Q-0040 (Sublime trace for T-1103)
+Updated: 2026-12-10 13:52 UTC by lead (claude-opus-5-5)

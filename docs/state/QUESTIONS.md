@@ -1265,3 +1265,36 @@ Two things found on the way, neither tested:
 Recommendation: A.
 
 Answer: (lead, nothing needed from the human) A, recorded in ADR-0040. The red and blue swap of themed cursors is T-1122.
+
+## Q-0059 (2026-12-10) Claude's weekly limit is reached until Sunday: may the roles use Gemini until then?
+
+For the human. The Claude command line that runs the roles reports "You've hit your weekly
+limit · resets Dec 13, 5am (Europe/Kyiv)", which is 2026-12-13 03:00 UTC. While it was limited,
+`scripts/run_role` fell back to Antigravity (Gemini) on its own: T-1123's three roles and
+T-1124's test author and implementer ran on Gemini. Their work looks sound: T-1123's analysis is
+precise, and T-1124's design is the safe one its brief proposed. The standing direction
+(2026-12-09) is Claude for every role, because Antigravity was then unavailable, so the lead has
+held Antigravity back in `.tools/vendor_limits.json` until this is answered. Codex stays limited
+until 2026-12-11 20:17 UTC.
+
+- A (recommended): until Claude resets, every role may use Gemini through Antigravity
+  (reviewer: `gemini-4-carbon-high`, the strongest). The lead reads each diff before merging and
+  holds back any task on the compositor thread or the renderer for a Claude review after the
+  reset. Work continues at about the usual pace.
+- B: wait for Claude. The lead only plans and writes briefs until Sunday 03:00 UTC; T-1123 and
+  T-1124 wait for their Claude reviews.
+
+Recommendation: A.
+
+## Q-0060 (2026-12-10) `scripts/run_role` misreads Claude's weekly reset date
+
+For the human, because `scripts/run_role` is protected. `claude_reset` understands "resets 5am
+(Europe/Kyiv)" but not "resets Dec 13, 5am (Europe/Kyiv)", so it records a pause of one hour and
+tries Claude again every hour until the real reset. The lead set the real reset in
+`.tools/vendor_limits.json` by hand this time.
+
+- A (recommended): let the lead change `claude_reset` to also read an optional month and day,
+  with a test in `scripts/test_guards`.
+- B: leave it; the lead corrects the limits file by hand when it happens.
+
+Recommendation: A.
