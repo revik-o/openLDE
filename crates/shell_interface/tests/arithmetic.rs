@@ -193,7 +193,6 @@ fn assert_any_accepted_expression_evaluates() {
 }
 
 #[test]
-#[ignore = "T-2056: failing until implemented"]
 fn negative_exponent_is_allowed() {
     let actual: Vec<_> = NEGATIVE_EXPONENTS
         .iter()
@@ -215,7 +214,6 @@ fn time_to_show(text: &str) -> Duration {
 }
 
 #[test]
-#[ignore = "T-2056: failing until implemented"]
 fn a_hundred_character_expression_takes_under_a_millisecond() {
     assert_eq!(HUNDRED_CHARACTERS.chars().count(), 100);
     let fastest = (0..20).map(|_| time_to_show(HUNDRED_CHARACTERS)).min();
