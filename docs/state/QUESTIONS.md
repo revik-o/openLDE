@@ -1148,3 +1148,43 @@ when it is merged.
 Recommendation: A.
 
 Answer: (lead, nothing needed from the human) A, ADR-0038: inset window geometry, assertions unchanged.
+
+## Q-0051 (2026-12-10) T-1115: acceptance test 1 reaches a session test the brief does not list
+
+Acceptance test 1 covers every `crates/*/tests/` file, but "Files that may change" lists only the
+`end_to_end_testing` and `compositor` tests. `crates/session/tests/nested_startup.rs` declared its
+own `MAPPING_TIMEOUT` of 5 s, a window wait, so the test could not pass without changing it, and
+implementers cannot edit tests.
+
+- A (recommended, done): the test uses `OPEN_WINDOW_DEADLINE` (4 s), the value measured for the
+  same wait (nested window map, at most 1.79 s under load). The bound is 1 s tighter.
+- B: restore the 5 s and narrow the acceptance test to the compositor tests, through a decision
+  record.
+
+The scan treats a `Duration` constant as an event or window wait when its name contains `EVENT`,
+`WINDOW` or `MAPPING` and ends in `TIMEOUT`, `DEADLINE` or `WAIT`. It leaves these shorter waits
+alone: `FRAME_DEADLINE` (1 s, `cursor.rs`, `frame_timing.rs`), `QUIT_TIMEOUT` (1 s,
+`shortcuts.rs`) and the inline 1 s in `headless_startup.rs`. None was measured under load.
+
+Recommendation: A, and a follow-up task only if one of the 1 s waits fails under load.
+
+Answer: (lead, nothing needed from the human) A.
+
+## Q-0052 (2026-12-10) T-1115: a new script in `scripts/` needs the protected adapters regenerated
+
+`scripts/sync_agent_adapters` allows every file of `scripts/` in `.claude/settings.json`. With
+`scripts/measure_test_deadlines` added, `scripts/check` fails at `adapters` with "adapter out of
+date: .claude/settings.json". That file is protected, so the implementer did not regenerate it.
+The script is at `tools/measure_test_deadlines` for now, where it runs unchanged and the check is
+green. It has no executable bit, because `chmod` needed an approval in the unattended session.
+
+- A (recommended): move it to `scripts/measure_test_deadlines`, set the executable bit, run
+  `scripts/sync_agent_adapters`, and change the path in
+  `docs/research/exit-deadlines-under-load.md`. This lets agents run it without a prompt: it
+  starts two heavy build loops and writes only under `target/`.
+- B: keep it in `tools/` (set the executable bit only). No adapter changes; the brief's path is
+  not met, and the script is outside the directories the no-comments check reads.
+
+Recommendation: A, with the lead's or the human's approval for the adapter change.
+
+Answer: (lead, nothing needed from the human) B: the script stays in `tools/`, executable; a measuring tool does not need a standing agent permission, so the protected adapters stay as they are. Checked by hand: no comments.

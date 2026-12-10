@@ -6,6 +6,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use bon::Builder;
+use openlde_end_to_end_testing::OPEN_WINDOW_DEADLINE;
 use tempfile::tempfile;
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_compositor::WlCompositor;
@@ -20,7 +21,6 @@ use wayland_protocols::xdg::shell::client::xdg_wm_base::XdgWmBase;
 use super::focus_events::FocusEvents;
 use crate::registry_support::GlobalNames;
 
-const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 const WINDOW_SIDE: i32 = 100;
 const BYTES_PER_PIXEL: i32 = 4;
@@ -100,7 +100,7 @@ impl FocusClient {
     }
 
     fn wait_until(&mut self, reached: impl Fn(&FocusEvents) -> bool) -> Option<()> {
-        let deadline = Instant::now() + EVENT_TIMEOUT;
+        let deadline = Instant::now() + OPEN_WINDOW_DEADLINE;
         while !reached(&self.events) {
             if Instant::now() > deadline {
                 return None;

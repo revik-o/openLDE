@@ -1,7 +1,7 @@
-Task: T-1111 Tests survive a loaded machine: exit and window-map deadlines measured under load and set from the measurement
+Task: T-1115 Every test wait uses the shared load-measured deadlines, and each test process gets its own runtime directory
 Branch: main
 Step: 4 of 4, merged
-Last green commit: db16b86
+Last green commit: 14af423
 Next action: pick the next task
 Blockers: none
-Updated: 2026-12-10 05:20 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-10 06:19 UTC by lead (claude-opus-5-5)

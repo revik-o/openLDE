@@ -141,7 +141,8 @@ one at a time.
 
 Each caller retains its error variants when a Wayland connection fails. Refreshing the registry
 for `global_interfaces` or `surface_session` returns `TestClientError::Registry`. A socket
-failure in `open_window` or `dispatch_pending` returns `InputOutput`. Output queries and
+failure in `open_window` or `dispatch_pending` returns `InputOutput`, which keeps the socket's
+own error kind, such as `BrokenPipe` when the compositor is gone (T-1115). Output queries and
 session roundtrips return `Dispatch` for transport failures.
 
 An event queued for a proxy keeps its queue alive, and the queued event is kept by that queue in
@@ -229,6 +230,12 @@ module is a thin wrapper that only fixes their prefix. The nested session's `ter
 the nested compositor tests (`nested_drop`, `nested_resize`) take their runtime directory from
 `runtime_directory` and let its `TempDir` remove it (T-1096).
 
+`process_runtime_directory(parent, name)` creates `parent/name-<process id>` and returns its path
+(T-1115). Tests that keep their sockets under `CARGO_TARGET_TMPDIR` use it, so two copies of one
+test binary started from the same target directory do not share a compositor's socket. The
+directories are not removed; `cargo clean` removes them with the target directory. The suffix
+takes at most 8 bytes, and a socket path may have at most 107, so keep the names short.
+
 ## Deadlines
 
 `deadlines.rs` holds every bound on a wait for another process (T-1111, ADR-0039). A wait returns
@@ -238,7 +245,10 @@ twice the maximum measured under load, rounded up
 `openlde` to exit after SIGTERM: the session tests pass it to `wait_for_exit`, and
 `NestedSession::terminate` uses it. `OPEN_WINDOW_DEADLINE`, 4 s, bounds `open_window`;
 `tests/window_timeouts.rs` expects it to give up there, plus a margin of 500 ms. The crate-private
-commit, popup and release deadlines take the same value.
+commit, popup and release deadlines take the same value. The compositor tests and the session's
+`nested_startup.rs` bound their event and window waits with `OPEN_WINDOW_DEADLINE` too;
+`no_test_support_module_declares_its_own_event_timeout` fails when a test declares its own
+(T-1115).
 
 ## Boundaries
 
@@ -289,6 +299,7 @@ lib.rs: use popup_request::PopupRequest
 lib.rs: use presentation_feedback::PresentationFeedback
 lib.rs: use process_waiting::wait_for_exit
 lib.rs: use rectangle::Rectangle
+lib.rs: use runtime_directory::process_runtime_directory
 lib.rs: use runtime_directory::runtime_directory
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
 lib.rs: use surface_session::SurfaceSession
@@ -326,6 +337,7 @@ rectangle.rs: struct Rectangle.height: u32
 rectangle.rs: struct Rectangle.width: u32
 rectangle.rs: struct Rectangle.x: u32
 rectangle.rs: struct Rectangle.y: u32
+runtime_directory.rs: fn process_runtime_directory(parent: &Path, name: &str) -> InputOutputResult<PathBuf>
 runtime_directory.rs: fn runtime_directory(prefix: &str) -> InputOutputResult<TempDir>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn new(width: u32, height: u32, colour: Colour) -> Result<Self, TestClientError>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn pixel_at(&self, x: u32, y: u32) -> Option<Colour>

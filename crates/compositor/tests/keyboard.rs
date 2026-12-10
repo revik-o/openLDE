@@ -1,24 +1,24 @@
-use std::fs::create_dir_all;
 use std::path::Path;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
 use openlde_configuration::KeyboardLayout;
-use openlde_end_to_end_testing::{Colour, TestClient, TestClientError, TestWindow, WindowRequest};
+use openlde_end_to_end_testing::{
+    Colour, OPEN_WINDOW_DEADLINE, TestClient, TestClientError, TestWindow, WindowRequest,
+    process_runtime_directory,
+};
 
 const KEY_CODE: u32 = 30;
-const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 
 fn start_with_layout(
     layout: KeyboardLayout,
     name: &str,
 ) -> Result<RunningCompositor, CompositorError> {
-    let runtime_directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    create_dir_all(&runtime_directory)
+    process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
         .map_err(|_| CompositorError::Unavailable)
-        .and_then(|()| {
+        .and_then(|runtime_directory| {
             Compositor::builder()
                 .runtime_directory(runtime_directory)
                 .socket_name("wl")
@@ -43,7 +43,7 @@ fn dispatch_until(
     client: &mut TestClient,
     arrived: impl Fn(&TestClient) -> bool,
 ) -> Result<(), TestClientError> {
-    let deadline = Instant::now() + EVENT_TIMEOUT;
+    let deadline = Instant::now() + OPEN_WINDOW_DEADLINE;
     while !arrived(client) && Instant::now() < deadline {
         client.dispatch_pending()?;
         sleep(POLL_INTERVAL);

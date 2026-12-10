@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use openlde_compositor::{Compositor, CompositorError, HeadlessOutput, RunningCompositor};
+use openlde_end_to_end_testing::process_runtime_directory;
 
 pub const OUTPUT_WIDTH: u32 = 640;
 pub const OUTPUT_HEIGHT: u32 = 480;
@@ -118,8 +119,9 @@ pub fn is_inside_fixture_theme(test_name: &str) -> bool {
 }
 
 pub fn start_cursor_compositor(name: &str) -> Result<RunningCompositor, CompositorError> {
-    let runtime_directory: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    create_dir_all(&runtime_directory).map_err(|_| CompositorError::Unavailable)?;
+    let runtime_directory: PathBuf =
+        process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
+            .map_err(|_| CompositorError::Unavailable)?;
     let output = HeadlessOutput::builder()
         .width(OUTPUT_WIDTH)
         .height(OUTPUT_HEIGHT)

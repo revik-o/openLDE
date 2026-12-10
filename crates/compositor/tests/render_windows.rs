@@ -1,10 +1,9 @@
-use std::fs::create_dir_all;
 use std::path::{Path, PathBuf};
 
 use openlde_compositor::{
     CapturedFrame, Compositor, CompositorError, HeadlessOutput, RunningCompositor,
 };
-use openlde_end_to_end_testing::{TestClient, TestWindow};
+use openlde_end_to_end_testing::{TestClient, TestWindow, process_runtime_directory};
 use openlde_window_management::{OutputIdentifier, OutputRecord, Rectangle};
 
 mod render_windows_support;
@@ -27,8 +26,8 @@ type WrongPixel = (u32, u32, Option<[u8; 4]>);
 type CapturedWindow = (TestClient, TestWindow, Rectangle, CapturedFrame);
 
 fn runtime_directory_for(name: &str) -> Result<PathBuf, CompositorError> {
-    let runtime_directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    create_dir_all(&runtime_directory).map_err(|_| CompositorError::Unavailable)?;
+    let runtime_directory = process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
+        .map_err(|_| CompositorError::Unavailable)?;
     Ok(runtime_directory)
 }
 

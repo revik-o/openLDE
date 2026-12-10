@@ -16,7 +16,7 @@ mod outputs;
 mod shell;
 mod surface_data;
 
-use std::fs::{create_dir_all, remove_file};
+use std::fs::remove_file;
 use std::io::Error as InputOutputError;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
@@ -26,6 +26,7 @@ use std::thread::spawn;
 use std::time::Duration;
 
 use bon::Builder;
+use openlde_end_to_end_testing::process_runtime_directory;
 use wayland_protocols::xdg::decoration::zv1::server::zxdg_decoration_manager_v1::ZxdgDecorationManagerV1;
 use wayland_protocols::xdg::shell::server::xdg_wm_base::XdgWmBase;
 use wayland_protocols::xdg::xdg_output::zv1::server::zxdg_output_manager_v1::{
@@ -98,8 +99,7 @@ pub struct FakeCompositor {
 
 impl FakeCompositor {
     pub fn start(name: &str) -> Result<Self, InputOutputError> {
-        let directory = Path::new(env!("CARGO_TARGET_TMPDIR"));
-        create_dir_all(directory)?;
+        let directory = process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), "fake")?;
         let socket_path = directory.join(name);
         let _absent = remove_file(&socket_path);
         let listener = UnixListener::bind(&socket_path)?;

@@ -1,9 +1,10 @@
+use std::fmt::Debug;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use bon::Builder;
 use openlde_compositor::{CompositorError, RunningCompositor};
-use openlde_end_to_end_testing::{TestClient, TestClientError, TestWindow};
+use openlde_end_to_end_testing::{OPEN_WINDOW_DEADLINE, TestClient, TestClientError, TestWindow};
 use openlde_window_management::Rectangle;
 
 use crate::support::start_compositor;
@@ -21,7 +22,6 @@ pub const PLAIN_TEXT: &str = "text/plain;charset=utf-8";
 pub const COPIED: &[u8] = b"copied between two applications";
 const LEFT_BUTTON: u32 = 0x110;
 const INSET: f64 = 4.0;
-const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
 const SETTLE_TIME: Duration = Duration::from_millis(200);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 const SOURCE_TITLE: &str = "Source";
@@ -38,6 +38,10 @@ fn bottom_right(bounds: Rectangle) -> (f64, f64) {
     )
 }
 
+fn described(error: impl Debug) -> String {
+    format!("{error:?}")
+}
+
 #[derive(Builder)]
 pub struct Applications {
     running: RunningCompositor,
@@ -48,19 +52,19 @@ pub struct Applications {
 }
 
 impl Applications {
-    pub fn open(name: &str) -> Option<Self> {
-        let running = start_compositor(name).ok()?;
-        let (source_client, source_window) = open_application(&running, SOURCE_TITLE).ok()?;
-        let (target_client, target_window) = open_application(&running, TARGET_TITLE).ok()?;
-        Some(
-            Self::builder()
-                .running(running)
-                .source_client(source_client)
-                .target_client(target_client)
-                .source_window(source_window)
-                .target_window(target_window)
-                .build(),
-        )
+    pub fn open(name: &str) -> Result<Self, String> {
+        let running = start_compositor(name).map_err(described)?;
+        let (source_client, source_window) =
+            open_application(&running, SOURCE_TITLE).map_err(described)?;
+        let (target_client, target_window) =
+            open_application(&running, TARGET_TITLE).map_err(described)?;
+        Ok(Self::builder()
+            .running(running)
+            .source_client(source_client)
+            .target_client(target_client)
+            .source_window(source_window)
+            .target_window(target_window)
+            .build())
     }
 
     pub fn copy_from_source(&self, selection: &Selection) -> Result<(), CompositorError> {
@@ -82,7 +86,7 @@ impl Applications {
     }
 
     pub fn wait_until(&mut self, done: impl Fn(&Self) -> bool) -> Result<(), TestClientError> {
-        let deadline = Instant::now() + EVENT_TIMEOUT;
+        let deadline = Instant::now() + OPEN_WINDOW_DEADLINE;
         while !done(self) && Instant::now() < deadline {
             self.dispatch_both()?;
             sleep(POLL_INTERVAL);
@@ -100,7 +104,7 @@ impl Applications {
     }
 
     pub fn receive_in_target(&mut self, selection: &Selection) -> Received {
-        let deadline = Instant::now() + EVENT_TIMEOUT;
+        let deadline = Instant::now() + OPEN_WINDOW_DEADLINE;
         let mut received = None;
         while received.is_none() && Instant::now() < deadline {
             self.dispatch_both().ok()?;

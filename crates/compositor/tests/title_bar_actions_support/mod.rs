@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 use bon::Builder;
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
 use openlde_end_to_end_testing::{
-    Colour, DecorationPreference, PointerEvent, TestClient, TestClientError, TestWindow,
-    WindowRequest, runtime_directory,
+    Colour, DecorationPreference, OPEN_WINDOW_DEADLINE, PointerEvent, TestClient, TestClientError,
+    TestWindow, WindowRequest, runtime_directory,
 };
 use openlde_shell_interface::{TitleBarLayout, TitleBarPart};
 use openlde_theme::{ColourScheme, TitleBarTokens};
@@ -25,7 +25,6 @@ pub const DRAG_RIGHT: i32 = 120;
 pub const DRAG_DOWN: i32 = 80;
 pub const RIGHT_BUTTON: u32 = 0x111;
 const LEFT_BUTTON: u32 = 0x110;
-const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 const AWAY_DISTANCE: i32 = 40;
 const CONTENT_INSET: i32 = 8;
@@ -59,7 +58,7 @@ pub fn poll_until<Value>(
     mut produce: impl FnMut() -> Option<Value>,
     accept: impl Fn(&Value) -> bool,
 ) -> Option<Value> {
-    let deadline = Instant::now() + EVENT_TIMEOUT;
+    let deadline = Instant::now() + OPEN_WINDOW_DEADLINE;
     repeat_with(|| {
         sleep(POLL_INTERVAL);
         (produce(), Instant::now() >= deadline)

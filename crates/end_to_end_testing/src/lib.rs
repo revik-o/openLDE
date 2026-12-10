@@ -84,6 +84,7 @@ pub use popup_request::PopupRequest;
 pub use presentation_feedback::PresentationFeedback;
 pub use process_waiting::wait_for_exit;
 pub use rectangle::Rectangle;
+pub use runtime_directory::process_runtime_directory;
 pub use runtime_directory::runtime_directory;
 pub use shared_memory_buffer::SharedMemoryBuffer;
 pub use surface_session::SurfaceSession;
