@@ -11,7 +11,7 @@ mod background_support;
 mod corner_overlap_support;
 
 use background_support::start_on_background;
-use corner_overlap_support::open_corner_overlap;
+use corner_overlap_support::{open_corner_overlap, open_corner_overlap_behind_a_third_window};
 
 const BACKGROUND_COLOUR: [u8; 4] = [0, 0, 0, 255];
 const CONTENT_COLOUR: [u8; 4] = [32, 96, 160, 255];
@@ -230,5 +230,57 @@ fn pointer_just_inside_the_curve_still_reaches_the_window() {
         received,
         (inside.entering_upper(RADIUS), outside.entering_lower(0)),
         "pointer events of (lower window, upper window), {RADIUS} px in along the diagonal from the upper window's bottom-left corner and, as the control, on the corner pixel itself: inside the curve the upper window must be entered while the clipped pixel belongs to the lower one"
+    );
+}
+
+#[test]
+fn pointer_over_a_title_bar_corner_reaches_the_window_below() {
+    let mut overlap =
+        open_corner_overlap_behind_a_third_window().expect("map three server-side windows");
+    let corner = overlap
+        .title_bar_corner_pixel(0)
+        .expect("find the upper title bar");
+    assert!(
+        overlap.lies_over_lower_content(corner),
+        "the test needs the upper window's title bar corner over the lower window's content"
+    );
+
+    let seen = overlap.click_at(corner).expect("click the corner pixel");
+
+    let lower_raised = ["Above", "Front", "Beneath"].map(str::to_owned).to_vec();
+    assert_eq!(
+        seen,
+        (overlap.entering_lower_at(corner), lower_raised),
+        "(pointer events of (lower window, upper window), titles bottom to top after a click) on the outermost top-left pixel of the upper title bar: that pixel is transparent, so the lower window must be entered and raised, and the upper one not"
+    );
+}
+
+#[test]
+fn a_partly_covered_pixel_on_the_curve_belongs_to_the_window() {
+    let mut bottom = open_corner_overlap().expect("map two server-side windows");
+    let mut title_bar =
+        open_corner_overlap_behind_a_third_window().expect("map three server-side windows");
+    let mut control = open_corner_overlap().expect("map two windows as the control");
+    let bottom_pixel = bottom.bottom_corner_pixel(1);
+    let (title_bar_pixel, clipped_pixel) = title_bar
+        .title_bar_corner_pixel(1)
+        .zip(control.title_bar_corner_pixel(0))
+        .expect("find the upper title bars");
+
+    let seen = (
+        bottom.point_at(bottom_pixel),
+        title_bar.click_at(title_bar_pixel),
+        control.point_at(clipped_pixel),
+    );
+
+    let upper_raised = ["Beneath", "Front", "Above"].map(str::to_owned).to_vec();
+    assert_eq!(
+        seen,
+        (
+            Some(bottom.entering_upper_at(bottom_pixel)),
+            Some(([Vec::new(), Vec::new()], upper_raised)),
+            Some(control.entering_lower_at(clipped_pixel)),
+        ),
+        "(events on the partly covered pixel one in from the upper content's bottom-left corner, (events, titles after a click) on the partly covered pixel one in from the upper title bar's top-left corner, events on the uncovered outermost title bar pixel as the control): partly covered pixels belong to the upper window, the uncovered one to the window below"
     );
 }

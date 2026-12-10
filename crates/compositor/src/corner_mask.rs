@@ -41,10 +41,17 @@ impl CornerMask {
         self.area
     }
 
-    pub(crate) fn covers(&self, pixel: Point<i32, Physical>) -> bool {
+    pub(crate) fn covers_above_bottom_corners(&self, pixel: Point<i32, Physical>) -> bool {
+        self.covers_in_row(pixel, self.area.loc.y + self.area.size.h - 1 - pixel.y)
+    }
+
+    pub(crate) fn covers_below_top_corners(&self, pixel: Point<i32, Physical>) -> bool {
+        self.covers_in_row(pixel, pixel.y - self.area.loc.y)
+    }
+
+    fn covers_in_row(&self, pixel: Point<i32, Physical>, row: i32) -> bool {
         let from_left = pixel.x - self.area.loc.x;
         let column = from_left.min(self.area.size.w - 1 - from_left);
-        let row = self.area.loc.y + self.area.size.h - 1 - pixel.y;
         let steps = |index: i32| u16::try_from(index).unwrap_or(u16::MAX);
         self.area.contains(pixel) && self.coverage(steps(column), steps(row)) > 0.0
     }
