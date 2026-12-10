@@ -1,5 +1,5 @@
 use std::env::split_paths;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs::metadata;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -19,20 +19,20 @@ const EXECUTE_BITS: u32 = 0o111;
 #[derive(Builder, Clone, Debug, Eq, PartialEq)]
 pub struct TerminalChoice {
     #[builder(required)]
-    preferred: Option<String>,
+    preferred: Option<OsString>,
     search_path: OsString,
 }
 
 impl TerminalChoice {
     pub fn program(&self) -> Option<PathBuf> {
         self.preferred
-            .iter()
-            .map(String::as_str)
-            .chain(CANDIDATES)
+            .as_deref()
+            .into_iter()
+            .chain(CANDIDATES.map(OsStr::new))
             .find_map(|name| self.installed(name))
     }
 
-    fn installed(&self, name: &str) -> Option<PathBuf> {
+    fn installed(&self, name: &OsStr) -> Option<PathBuf> {
         split_paths(&self.search_path)
             .map(|directory| directory.join(name))
             .find(|program| is_executable_file(program))

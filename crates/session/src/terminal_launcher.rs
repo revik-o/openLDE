@@ -1,6 +1,5 @@
-use std::env::{var, var_os};
-use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
+use std::env::var_os;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread::Builder as ThreadBuilder;
 
@@ -23,21 +22,15 @@ pub(crate) fn terminal_launcher(environment: SessionEnvironment) -> Option<Box<d
     }))
 }
 
-fn installed_terminal() -> Option<OsString> {
-    var_os(TERMINAL_VARIABLE)
-        .filter(|preferred| preferred.to_str().is_none())
-        .or_else(|| listed_terminal().map(PathBuf::into_os_string))
-}
-
-fn listed_terminal() -> Option<PathBuf> {
+fn installed_terminal() -> Option<PathBuf> {
     TerminalChoice::builder()
-        .preferred(var(TERMINAL_VARIABLE).ok())
+        .preferred(var_os(TERMINAL_VARIABLE))
         .search_path(var_os("PATH").unwrap_or_default())
         .build()
         .program()
 }
 
-fn terminal_command(environment: &SessionEnvironment, program: &OsStr) -> Command {
+fn terminal_command(environment: &SessionEnvironment, program: &Path) -> Command {
     let mut command = environment.command(SIGNAL_RESTORER);
     command
         .arg(RESTORE_TERMINATION)

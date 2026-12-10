@@ -25,7 +25,7 @@ Keyboard, pointer and touchpad gesture state machines, independent of the backen
 
 `SessionShortcut::from_chord(keysym, modifiers)` adds the built-in chords (T-1051): Super+Return is `OpenTerminal`, Super+Q (keysym `q` or `Q`) is `CloseWindow`, Super+Shift+Escape is `QuitSession`. The modifiers must equal the chord exactly, so an extra held modifier makes a chord not match. Any other keysym falls through to `from_keysym`, so the virtual terminal keysyms need no modifiers. `ShortcutModifiers` holds the four held-modifier flags (logo, shift, control, alternate) as the same private two-variant enum `DeviceCapabilities` uses.
 
-`TerminalChoice::program` returns the terminal the session opens: the preferred program when it is an executable file in the search path, otherwise the first of `foot`, `alacritty`, `kitty`, `konsole`, `gnome-terminal`, `xterm` that is, otherwise `None`. The preference (`$TERMINAL`, later the configuration file) and the search path (`$PATH`) are values the caller passes in; the crate reads no environment.
+`TerminalChoice::program` returns the terminal the session opens: the preferred program when it is an executable file in the search path, otherwise the first of `foot`, `alacritty`, `kitty`, `konsole`, `gnome-terminal`, `xterm` that is, otherwise `None`. The preference (`$TERMINAL`, later the configuration file) and the search path (`$PATH`) are values the caller passes in; the crate reads no environment. Both are `OsString`s and names are compared and joined as bytes, with no text conversion, so a preference that is not UTF-8 is checked like any other (T-1110).
 
 ## Public interface
 
