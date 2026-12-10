@@ -3346,16 +3346,19 @@
       "type": "quality",
       "tier": "small",
       "dependencies": [
-        "T-1116"
+        "T-1116",
+        "T-1120"
       ],
       "acceptance_tests": [
         "crates/end_to_end_testing/tests/announced_path.rs::the_child_announcement_arrives_with_output_captured",
-        "the cursor and runtime-directory tests use the helper; no test file spawns current_exe() itself"
+        "crates/end_to_end_testing/tests/announced_path.rs::no_test_file_runs_the_test_binary_again_by_itself"
       ],
       "files": [
         "crates/end_to_end_testing/src/",
         "crates/end_to_end_testing/tests/",
         "crates/compositor/tests/",
+        "crates/session/tests/",
+        "crates/shell_interface/tests/",
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
@@ -3403,6 +3406,29 @@
           "rounds": 1
         }
       }
+    },
+    {
+      "id": "T-1121",
+      "title": "A test that leaves a grandchild holding the standard error pipe ends at once and says so",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1120"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/captured_output.rs::a_grandchild_holding_standard_error_does_not_delay_the_test",
+        "crates/end_to_end_testing/tests/captured_output.rs::every_spawned_command_in_test_code_sets_its_standard_error"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     },
     {
       "id": "T-1052",
