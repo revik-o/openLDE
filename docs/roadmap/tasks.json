@@ -3143,14 +3143,17 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/window_shadows.rs::translucent_server_side_window_corner_is_not_darkened_by_its_shadow",
-        "crates/compositor/tests/window_shadows.rs::shadow_fills_the_outside_of_the_rounded_corner"
+        "crates/compositor/tests/window_shadows.rs::shadow_fills_the_outside_of_the_rounded_corner",
+        "crates/compositor/tests/window_corners.rs::title_bar_painter_and_corner_mask_agree_on_transparent_pixels"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/tests/",
         "crates/end_to_end_testing/src/",
+        "crates/shell_interface/src/",
         "docs/architecture/crates/compositor.md",
-        "docs/architecture/crates/end_to_end_testing.md"
+        "docs/architecture/crates/end_to_end_testing.md",
+        "docs/architecture/crates/shell_interface.md"
       ],
       "manual_check": null,
       "status": "todo",
@@ -7976,7 +7979,8 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/fractional_scale.rs::client_receives_preferred_scale_of_1_25",
-        "crates/compositor/tests/fractional_scale.rs::buffer_is_scaled_to_logical_size"
+        "crates/compositor/tests/fractional_scale.rs::buffer_is_scaled_to_logical_size",
+        "crates/compositor/tests/window_corners.rs::title_bar_corner_matches_the_hit_test_at_fractional_scales: the title bar is painted at the output scale, not stretched"
       ],
       "files": [
         "crates/compositor/src/",

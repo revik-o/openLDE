@@ -1217,3 +1217,5 @@ covers (2, 2) fully; the partly covered diagonal pixel is (1, 1), the second one
 - B: sample inset 2, a fully covered pixel, and drop "partly covered" from the name and brief.
 
 Recommendation: A. The test follows A.
+
+Answer: (lead, nothing needed from the human) A: the partly covered diagonal pixel at inset 1, which is what the brief meant.
