@@ -76,7 +76,6 @@ fn failure(text: &str) -> Option<ArithmeticError> {
 }
 
 #[test]
-#[ignore = "T-2051: failing until implemented"]
 fn evaluates_precedence_parentheses_and_unary_minus() {
     let cases = || BRIEF_RESULTS.iter().chain(RULE_RESULTS);
     let actual: Vec<_> = cases().map(|&(text, _)| (text, shown(text))).collect();
@@ -87,7 +86,6 @@ fn evaluates_precedence_parentheses_and_unary_minus() {
 }
 
 #[test]
-#[ignore = "T-2051: failing until implemented"]
 fn names_and_partial_input_are_not_expressions() {
     let accepted: Vec<_> = NOT_EXPRESSIONS
         .iter()
@@ -114,7 +112,6 @@ fn assert_any_text_is_read_without_panic() {
 }
 
 #[test]
-#[ignore = "T-2051: failing until implemented"]
 fn division_by_zero_is_an_error_not_a_panic() {
     let actual: Vec<_> = FAILURES
         .iter()
