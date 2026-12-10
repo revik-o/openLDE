@@ -1160,4 +1160,8 @@ acceptance tests do not decide it: they use `0^(0-1)` and never put `-` directly
 
 Recommendation: A.
 
+Implementer, 2026-12-10: unanswered at implementation time, so the code follows A. Choosing B
+changes only `power` in `crates/shell_interface/src/arithmetic_parser.rs` and one sentence on the
+crate page.
+
 Answer:

@@ -1,6 +1,9 @@
 mod arithmetic_error;
+mod arithmetic_operator;
+mod arithmetic_parser;
 mod arithmetic_query;
 mod arithmetic_result;
+mod arithmetic_token;
 mod boundary_outcome;
 mod box_blur;
 mod panic_boundary;
