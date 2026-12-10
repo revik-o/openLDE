@@ -3185,6 +3185,30 @@
       }
     },
     {
+      "id": "T-1116",
+      "title": "Test fixtures per process: the cursor theme fixture, and a runtime-directory test that needs both announcements",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1115"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/cursor.rs::two_processes_of_the_cursor_tests_use_different_theme_directories",
+        "crates/end_to_end_testing/tests/runtime_directory.rs::two_processes_of_one_test_binary_get_different_runtime_directories asserts that both processes announced a directory"
+      ],
+      "files": [
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1052",
       "title": "Services runtime: tokio worker thread, supervised tasks, channel into calloop",
       "milestone": "M1",
