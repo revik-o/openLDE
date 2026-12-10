@@ -1149,7 +1149,7 @@ Recommendation: A.
 
 Answer: (lead, nothing needed from the human) A, ADR-0038: inset window geometry, assertions unchanged.
 
-## Q-0051 (2026-12-10) T-2051: is a unary minus allowed as an exponent (`2^-1`)?
+## Q-0053 (2026-12-10) T-2051: is a unary minus allowed as an exponent (`2^-1`)?
 
 The brief orders unary minus below `^` and does not say whether `2^-1` is an expression. The
 acceptance tests do not decide it: they use `0^(0-1)` and never put `-` directly after `^`.
@@ -1164,4 +1164,4 @@ Implementer, 2026-12-10: unanswered at implementation time, so the code follows 
 changes only `power` in `crates/shell_interface/src/arithmetic_parser.rs` and one sentence on the
 crate page.
 
-Answer:
+Answer: (lead, nothing needed from the human) A: `2^-1` is 0.5, as on any calculator; follow-up T-2056 pins it with a test.
