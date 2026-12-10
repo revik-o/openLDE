@@ -4875,7 +4875,7 @@
         "docs/architecture/crates/shell_interface.md"
       ],
       "manual_check": null,
-      "status": "todo",
+      "status": "in_progress",
       "routing": {}
     },
     {
