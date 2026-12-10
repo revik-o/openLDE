@@ -3122,6 +3122,31 @@
       "routing": {}
     },
     {
+      "id": "T-1115",
+      "title": "Every test wait uses the shared load-measured deadlines, and each test process gets its own runtime directory",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1111"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/exit_deadline.rs::no_test_support_module_declares_its_own_event_timeout",
+        "crates/end_to_end_testing/tests/runtime_directory.rs::two_processes_of_one_test_binary_get_different_runtime_directories",
+        "crates/end_to_end_testing/tests/runtime_directory.rs::a_window_that_cannot_map_reports_the_real_error"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1052",
       "title": "Services runtime: tokio worker thread, supervised tasks, channel into calloop",
       "milestone": "M1",
