@@ -17,6 +17,9 @@ pub enum TestClientError {
 impl TestClientError {
     pub(crate) fn for_window_queue(self) -> Self {
         match self {
+            Self::Dispatch(DispatchError::Backend(WaylandError::Io(error))) => {
+                Self::InputOutput(error)
+            }
             Self::Dispatch(DispatchError::Backend(error)) => {
                 Self::InputOutput(InputOutputError::other(error))
             }

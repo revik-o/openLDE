@@ -5,7 +5,7 @@ use clipboard_support::{Applications, COPIED, PLAIN_TEXT, Selection};
 
 #[test]
 fn copied_text_is_offered_to_focused_client() {
-    let mut applications = Applications::open("clipboard-copy").expect("map two windows");
+    let mut applications = Applications::open("clipboard-copy").expect("open two applications");
 
     let (offered, received) = applications
         .paste_after_focusing_target(&Selection::Clipboard)
@@ -25,7 +25,7 @@ fn copied_text_is_offered_to_focused_client() {
 
 #[test]
 fn primary_selection_is_shared() {
-    let mut applications = Applications::open("clipboard-primary").expect("map two windows");
+    let mut applications = Applications::open("clipboard-primary").expect("open two applications");
 
     let (offered, received) = applications
         .paste_after_focusing_target(&Selection::Primary)
@@ -46,7 +46,8 @@ fn primary_selection_is_shared() {
 #[test]
 fn unfocused_client_is_not_offered_the_selection() {
     let selection = Selection::Clipboard;
-    let mut applications = Applications::open("clipboard-unfocused").expect("map two windows");
+    let mut applications =
+        Applications::open("clipboard-unfocused").expect("open two applications");
 
     applications
         .copy_from_source(&selection)

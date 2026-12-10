@@ -4,11 +4,12 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use openlde_compositor::{CompositorError, RunningCompositor};
-use openlde_end_to_end_testing::{Colour, TestClient, TestClientError, TestWindow, WindowRequest};
+use openlde_end_to_end_testing::{
+    Colour, OPEN_WINDOW_DEADLINE, TestClient, TestClientError, TestWindow, WindowRequest,
+};
 use support::start_compositor;
 
 const KEY_CODE: u32 = 30;
-const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
 const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 const DISPATCH_ATTEMPTS: usize = 400;
 const DISPATCH_INTERVAL: Duration = Duration::from_millis(5);
@@ -50,7 +51,7 @@ fn render_until(
     client: &mut TestClient,
     arrived: impl Fn() -> bool,
 ) -> Result<(), CompositorError> {
-    let deadline = Instant::now() + EVENT_TIMEOUT;
+    let deadline = Instant::now() + OPEN_WINDOW_DEADLINE;
     while !arrived() && Instant::now() < deadline {
         render_once(running, client)?;
     }

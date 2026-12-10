@@ -3,10 +3,11 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use openlde_compositor::RunningCompositor;
-use openlde_end_to_end_testing::{Colour, TestClient, TestClientError, TestWindow, WindowRequest};
+use openlde_end_to_end_testing::{
+    Colour, OPEN_WINDOW_DEADLINE, TestClient, TestClientError, TestWindow, WindowRequest,
+};
 use openlde_window_management::Rectangle;
 
-const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 
 pub fn open_coloured_window(
@@ -36,7 +37,7 @@ pub fn dispatch_while(
     client: &mut TestClient,
     waiting: impl Fn() -> bool,
 ) -> Result<(), TestClientError> {
-    let deadline = Instant::now() + EVENT_TIMEOUT;
+    let deadline = Instant::now() + OPEN_WINDOW_DEADLINE;
     repeat_with(|| waiting() && Instant::now() < deadline)
         .take_while(|&keep_going| keep_going)
         .try_for_each(|_| {

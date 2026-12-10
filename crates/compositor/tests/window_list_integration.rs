@@ -2,11 +2,12 @@ mod registry_support;
 mod support;
 mod window_list_support;
 
-use std::fs::create_dir_all;
 use std::path::Path;
 
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
-use openlde_end_to_end_testing::{Colour, TestClient, TestClientError, TestWindow, WindowRequest};
+use openlde_end_to_end_testing::{
+    Colour, TestClient, TestClientError, TestWindow, WindowRequest, process_runtime_directory,
+};
 use openlde_window_management::{
     OutputIdentifier, OutputRecord, Placement, Rectangle, Size, WindowIdentifier,
 };
@@ -44,8 +45,8 @@ fn listed_titles(windows: &[(WindowIdentifier, String)]) -> Vec<&str> {
 }
 
 fn start_without_outputs(name: &str) -> Result<RunningCompositor, CompositorError> {
-    let runtime_directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    create_dir_all(&runtime_directory).map_err(|_| CompositorError::Unavailable)?;
+    let runtime_directory = process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
+        .map_err(|_| CompositorError::Unavailable)?;
     Compositor::builder()
         .outputs(Vec::new())
         .runtime_directory(runtime_directory)

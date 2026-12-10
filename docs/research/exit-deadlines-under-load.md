@@ -71,25 +71,41 @@ build.
   deadlines T-1111 names, and its time was not measured. See Q-0050.
 
 ### "map two windows" is not always a timeout
-`Applications::open` reports every error as "map two windows". Two copies of the `clipboard.rs`
+At the time of T-1111, `Applications::open` reported every error as "map two windows"; since
+T-1115 it returns the error that stopped it, and each test process has its own runtime
+directory. Two copies of the `clipboard.rs`
 binary run at once from one target directory share their runtime directories under
 `target/tmp`: 35 of 60 such runs failed with that message, one after 0.33 s. This happened once
 during the measurements, when the measuring script and a suite used `target` together. Separate
 worktrees have separate target directories, so this does not explain failures between them.
+
+## Repeating the measurement (T-1115)
+`tools/measure_test_deadlines` (in `tools/` by Q-0052 B) runs the four
+tests of the table above, three batches of 50 runs (`--batches`, `--runs`), while two loops clean, build and run the whole suite with 7 jobs each. The
+loops use `target/b` and `target/c` and the measured tests `target/m`, so nothing shares
+`target/tmp` with `scripts/check`. The names are one letter long because a longer path pushes the
+test sockets in a worktree past the 107-byte limit of a Unix socket address. It prints the load
+average, the swap growth and the passes of each batch, keeps the output of failed runs and of the
+loops in `target/measure/`, and cleans the loop directories when it ends. It reports passes, not
+the time of each wait. A smoke run on 2026-12-10 (one batch of one run) passed 4 of 4; no full
+run has been made with this script.
 
 ## Risks and unknowns
 - The slow runs are rare (the tail of 100 runs), so the true maximum under load is likely higher
   than 1.8 s. The failed merges show that it has been above 2 s.
 - `COMMIT_DEADLINE`, `OPEN_POPUP_DEADLINE` and `RELEASE_DEADLINE` were not measured. They bound
   the same kind of wait for the compositor and take the open-window value.
-- The compositor tests keep their own 2 s waits (`EVENT_TIMEOUT` in several files), outside the
-  scope of T-1111.
+- The compositor tests kept their own 2 s waits, outside the scope of T-1111. T-1115 moved them to
+  the shared deadlines.
+- The cursor tests still write their fixture theme under `target/tmp/cursor-themes`, one path for
+  all processes, so two copies of `cursor.rs` run at once rewrite each other's files (T-1115,
+  from reading the code; no failure was observed).
 
 - A machine that swaps is slower than the load the 4 s were taken from. Neither 4 s deadline ran
   out in the 600 ms runs, but other waits did.
 
 ## Recommendation
-Keep 4 s for both deadlines. Run only one test process per target directory.
+Keep 4 s for both deadlines.
 
 ## Lead's repeat without swap (2026-12-10, Q-0050 A)
 The round 2 batches ran at load averages up to 334 with 10 to 15 GiB of swap in use: two clean

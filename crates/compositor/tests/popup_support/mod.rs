@@ -1,4 +1,3 @@
-use std::fs::create_dir_all;
 use std::path::Path;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -7,8 +6,8 @@ use openlde_compositor::{
     CapturedFrame, Compositor, CompositorError, HeadlessOutput, RunningCompositor,
 };
 use openlde_end_to_end_testing::{
-    Colour, PointerEvent, Rectangle as RelativeRectangle, TestClient, TestClientError, TestWindow,
-    WindowRequest,
+    Colour, OPEN_WINDOW_DEADLINE, PointerEvent, Rectangle as RelativeRectangle, TestClient,
+    TestClientError, TestWindow, WindowRequest, process_runtime_directory,
 };
 use openlde_window_management::Rectangle as OutputRectangle;
 
@@ -33,12 +32,11 @@ pub const MENU_SIZE: (u32, u32) = (80, 50);
 pub const PARENT_COLOUR: [u8; 4] = [200, 40, 60, 255];
 pub const POPUP_COLOUR: [u8; 4] = [240, 200, 20, 255];
 const OUTPUT_WIDTH: u32 = 640;
-const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 
 pub fn start_popup_compositor(name: &str) -> Result<RunningCompositor, CompositorError> {
-    let runtime_directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    create_dir_all(&runtime_directory).map_err(|_| CompositorError::Unavailable)?;
+    let runtime_directory = process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
+        .map_err(|_| CompositorError::Unavailable)?;
     let height = u32::try_from(OUTPUT_HEIGHT).map_err(|_| CompositorError::Unavailable)?;
     let output = HeadlessOutput::builder()
         .width(OUTPUT_WIDTH)
@@ -164,7 +162,7 @@ pub fn dispatch_while(
             }
             Ok(keep_going)
         },
-        EVENT_TIMEOUT,
+        OPEN_WINDOW_DEADLINE,
     )
 }
 

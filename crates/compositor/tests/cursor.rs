@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use bon::Builder;
 use openlde_compositor::{CapturedFrame, CompositorError, RunningCompositor};
 use openlde_end_to_end_testing::{
-    Colour, CursorShape, TestClient, TestClientError, TestWindow, WindowRequest,
+    Colour, CursorShape, OPEN_WINDOW_DEADLINE, TestClient, TestClientError, TestWindow,
+    WindowRequest,
 };
 
 use cursor_support::{
@@ -18,7 +19,6 @@ const POINTER_X: u32 = 300;
 const POINTER_Y: u32 = 200;
 const CURSOR_REACH: u32 = 16;
 const WINDOW_COLOUR: [u8; 4] = [90, 60, 30, 255];
-const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
 const FRAME_DEADLINE: Duration = Duration::from_secs(1);
 const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
@@ -79,7 +79,7 @@ fn wait_for_pointer_enter(
     window: &TestWindow,
 ) -> Result<(), TestClientError> {
     let started = Instant::now();
-    while window.pointer_events().is_empty() && started.elapsed() < EVENT_TIMEOUT {
+    while window.pointer_events().is_empty() && started.elapsed() < OPEN_WINDOW_DEADLINE {
         client.dispatch_pending()?;
         sleep(Duration::from_millis(5));
     }

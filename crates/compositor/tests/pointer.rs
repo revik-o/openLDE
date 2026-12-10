@@ -6,14 +6,14 @@ use std::time::{Duration, Instant};
 use bon::Builder;
 use openlde_compositor::{CompositorError, RunningCompositor};
 use openlde_end_to_end_testing::{
-    Colour, PointerEvent, TestClient, TestClientError, TestWindow, WindowRequest,
+    Colour, OPEN_WINDOW_DEADLINE, PointerEvent, TestClient, TestClientError, TestWindow,
+    WindowRequest,
 };
 use openlde_window_management::Rectangle;
 
 use support::start_compositor;
 
 const LEFT_BUTTON: u32 = 0x110;
-const EVENT_TIMEOUT: Duration = Duration::from_secs(2);
 const INSET: i32 = 4;
 
 #[derive(Builder)]
@@ -94,7 +94,7 @@ fn dispatch_while(
     waiting: impl Fn() -> bool,
 ) -> Result<(), TestClientError> {
     let started = Instant::now();
-    while waiting() && started.elapsed() < EVENT_TIMEOUT {
+    while waiting() && started.elapsed() < OPEN_WINDOW_DEADLINE {
         client.dispatch_pending()?;
         sleep(Duration::from_millis(5));
     }

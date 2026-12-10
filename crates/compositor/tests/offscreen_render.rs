@@ -1,12 +1,13 @@
-use std::fs::create_dir_all;
 use std::path::Path;
 
 use openlde_compositor::{Compositor, HeadlessOutput};
+use openlde_end_to_end_testing::process_runtime_directory;
 
 #[test]
 fn empty_output_renders_the_background_colour() {
-    let runtime_directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("offscreen");
-    create_dir_all(&runtime_directory).expect("create runtime directory");
+    let runtime_directory =
+        process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), "offscreen")
+            .expect("create runtime directory");
     let background_colour = [18, 22, 28, 255];
     let output = HeadlessOutput::builder()
         .width(640)

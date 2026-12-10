@@ -9,7 +9,9 @@ use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor, ToplevelSnapshot};
-use openlde_end_to_end_testing::{EXIT_DEADLINE, TestClient, TestClientError, wait_for_exit};
+use openlde_end_to_end_testing::{
+    EXIT_DEADLINE, OPEN_WINDOW_DEADLINE, TestClient, TestClientError, wait_for_exit,
+};
 use runtime_directory_support::temporary_runtime_directory;
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -17,7 +19,6 @@ const HOST_SOCKET: &str = "host";
 const NESTED_SOCKET: &str = "openlde-nested-test";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(5);
-const MAPPING_TIMEOUT: Duration = Duration::from_secs(5);
 
 type ServedClient = Result<(TestClient, Vec<String>), TestClientError>;
 
@@ -152,7 +153,7 @@ fn nested_window_is_mapped_on_the_host() {
         "openlde --nested must print WAYLAND_DISPLAY=<socket> on stdout"
     );
 
-    let mapped = poll_until(MAPPING_TIMEOUT, || {
+    let mapped = poll_until(OPEN_WINDOW_DEADLINE, || {
         host.toplevel_snapshots()
             .map(|toplevels| toplevels.into_iter().find(ToplevelSnapshot::is_mapped))
     })
