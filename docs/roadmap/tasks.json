@@ -3134,13 +3134,16 @@
       "acceptance_tests": [
         "crates/end_to_end_testing/tests/exit_deadline.rs::no_test_support_module_declares_its_own_event_timeout",
         "crates/end_to_end_testing/tests/runtime_directory.rs::two_processes_of_one_test_binary_get_different_runtime_directories",
-        "crates/end_to_end_testing/tests/runtime_directory.rs::a_window_that_cannot_map_reports_the_real_error"
+        "crates/end_to_end_testing/tests/runtime_directory.rs::a_window_that_cannot_map_reports_the_real_error",
+        "scripts/measure_test_deadlines runs the four load-sensitive tests N times under two build-and-test loops (7 jobs each, own target directories under target/measure/) and prints pass counts and swap growth; docs/research/exit-deadlines-under-load.md names it"
       ],
       "files": [
+        "crates/compositor/tests/",
         "crates/end_to_end_testing/src/",
         "crates/end_to_end_testing/tests/",
-        "crates/compositor/tests/",
-        "docs/architecture/crates/end_to_end_testing.md"
+        "docs/architecture/crates/end_to_end_testing.md",
+        "docs/research/exit-deadlines-under-load.md",
+        "scripts/measure_test_deadlines"
       ],
       "manual_check": null,
       "status": "todo",
