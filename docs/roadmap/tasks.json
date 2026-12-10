@@ -4876,7 +4876,13 @@
       ],
       "manual_check": null,
       "status": "in_progress",
-      "routing": {}
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        }
+      }
     },
     {
       "id": "T-2052",
