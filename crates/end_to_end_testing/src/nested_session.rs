@@ -1,9 +1,10 @@
 use std::path::PathBuf;
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::time::Duration;
 
 use bon::Builder;
 
+use crate::captured_process::CapturedProcess;
 use crate::deadlines::EXIT_DEADLINE;
 use crate::nested_session_error::NestedSessionError;
 use crate::process_exit::terminate_within;
@@ -22,14 +23,14 @@ pub struct NestedSession {
     #[builder(skip)]
     socket_name: String,
     #[builder(skip)]
-    process: Option<Child>,
+    process: Option<CapturedProcess>,
 }
 
 impl NestedSession {
     pub fn start(self) -> Result<Self, NestedSessionError> {
         let mut session = self;
-        let mut process = session.command().spawn()?;
-        let output = process.stdout.take();
+        let mut process = CapturedProcess::start(&mut session.command())?;
+        let output = process.child().stdout.take();
         session.process = Some(process);
         session.socket_name = output
             .ok_or(NestedSessionError::NoAnnouncement)
@@ -61,15 +62,6 @@ impl NestedSession {
             .process
             .as_mut()
             .ok_or(NestedSessionError::NotRunning)?;
-        terminate_within(process, EXIT_DEADLINE)
-    }
-}
-
-impl Drop for NestedSession {
-    fn drop(&mut self) {
-        if let Some(mut process) = self.process.take() {
-            let _ = process.kill();
-            let _ = process.wait();
-        }
+        terminate_within(process.child(), EXIT_DEADLINE)
     }
 }

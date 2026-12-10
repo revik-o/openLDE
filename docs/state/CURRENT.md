@@ -1,7 +1,7 @@
-Task: T-1116 Test fixtures per process: the cursor theme fixture, and a runtime-directory test that needs both announcements
+Task: T-1120 Process tests read the session's standard error in memory instead of inheriting it
 Branch: main
 Step: 4 of 4, merged
-Last green commit: 941e11c
+Last green commit: 5306a7b
 Next action: pick the next task
 Blockers: none
-Updated: 2026-12-10 09:14 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-10 10:23 UTC by lead (claude-opus-5-5)

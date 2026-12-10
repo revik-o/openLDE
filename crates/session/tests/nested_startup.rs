@@ -3,14 +3,15 @@ mod runtime_directory_support;
 use std::error::Error;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdout, Command, ExitStatus, Stdio};
+use std::process::{ChildStdout, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor, ToplevelSnapshot};
 use openlde_end_to_end_testing::{
-    EXIT_DEADLINE, OPEN_WINDOW_DEADLINE, TestClient, TestClientError, wait_for_exit,
+    CapturedProcess, EXIT_DEADLINE, OPEN_WINDOW_DEADLINE, TestClient, TestClientError,
+    wait_for_exit,
 };
 use runtime_directory_support::temporary_runtime_directory;
 use rustix::process::{Pid, Signal, kill_process};
@@ -23,40 +24,34 @@ const CLIENT_TIMEOUT: Duration = Duration::from_secs(5);
 type ServedClient = Result<(TestClient, Vec<String>), TestClientError>;
 
 struct NestedSession {
-    process: Child,
+    process: CapturedProcess,
 }
 
 impl NestedSession {
     fn start(runtime_directory: &Path) -> Result<Self, Box<dyn Error>> {
-        let process = Command::new(env!("CARGO_BIN_EXE_openlde"))
-            .args(["--nested", "--socket", NESTED_SOCKET])
-            .env("XDG_RUNTIME_DIR", runtime_directory)
-            .env("XDG_STATE_HOME", runtime_directory.join("state"))
-            .env("WAYLAND_DISPLAY", HOST_SOCKET)
-            .env("LIBGL_ALWAYS_SOFTWARE", "1")
-            .env("MESA_SHADER_CACHE_DISABLE", "true")
-            .env_remove("WAYLAND_SOCKET")
-            .env_remove("DISPLAY")
-            .stdout(Stdio::piped())
-            .spawn()?;
+        let process = CapturedProcess::start(
+            Command::new(env!("CARGO_BIN_EXE_openlde"))
+                .args(["--nested", "--socket", NESTED_SOCKET])
+                .env("XDG_RUNTIME_DIR", runtime_directory)
+                .env("XDG_STATE_HOME", runtime_directory.join("state"))
+                .env("WAYLAND_DISPLAY", HOST_SOCKET)
+                .env("LIBGL_ALWAYS_SOFTWARE", "1")
+                .env("MESA_SHADER_CACHE_DISABLE", "true")
+                .env_remove("WAYLAND_SOCKET")
+                .env_remove("DISPLAY")
+                .stdout(Stdio::piped()),
+        )?;
         Ok(Self { process })
     }
 
     fn announced_socket(&mut self) -> Option<String> {
-        let output = self.process.stdout.take()?;
+        let output = self.process.child().stdout.take()?;
         announcements(output).recv_timeout(STARTUP_TIMEOUT).ok()
     }
 
     fn terminate(&mut self) -> Result<Option<ExitStatus>, Box<dyn Error>> {
-        kill_process(Pid::from_child(&self.process), Signal::TERM)?;
-        Ok(wait_for_exit(&mut self.process, EXIT_DEADLINE)?)
-    }
-}
-
-impl Drop for NestedSession {
-    fn drop(&mut self) {
-        let _ = self.process.kill();
-        let _ = self.process.wait();
+        kill_process(Pid::from_child(self.process.child()), Signal::TERM)?;
+        Ok(wait_for_exit(self.process.child(), EXIT_DEADLINE)?)
     }
 }
 

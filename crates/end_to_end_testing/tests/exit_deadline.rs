@@ -1,10 +1,13 @@
-use std::fs::{Permissions, read_dir, read_to_string, set_permissions, write};
+mod test_sources;
+
+use std::fs::{Permissions, read_to_string, set_permissions, write};
 use std::io::Result as InputOutputResult;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use openlde_end_to_end_testing::{EXIT_DEADLINE, NestedSession, runtime_directory};
+use test_sources::files_of_every_tests_directory;
 
 const DEADLINE_THAT_FAILED_UNDER_LOAD: Duration = Duration::from_secs(2);
 const SCHEDULING_MARGIN: Duration = Duration::from_secs(1);
@@ -23,28 +26,6 @@ fn write_stand_in(directory: &Path, exit_delay: Duration) -> InputOutputResult<P
     write(&path, STAND_IN_SESSION.replace("EXIT_DELAY", &delay))?;
     set_permissions(&path, Permissions::from_mode(0o700))?;
     Ok(path)
-}
-
-fn rust_files_under(directory: &Path) -> InputOutputResult<Vec<PathBuf>> {
-    read_dir(directory)?.try_fold(Vec::new(), |mut files, entry| {
-        let path = entry?.path();
-        if path.is_dir() {
-            files.extend(rust_files_under(&path)?);
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            files.push(path);
-        }
-        Ok(files)
-    })
-}
-
-fn files_of_every_tests_directory(crates: &Path) -> InputOutputResult<Vec<PathBuf>> {
-    read_dir(crates)?.try_fold(Vec::new(), |mut files, entry| {
-        let tests = entry?.path().join("tests");
-        if tests.is_dir() {
-            files.extend(rust_files_under(&tests)?);
-        }
-        Ok(files)
-    })
 }
 
 fn bounds_an_event_or_window_wait(name: &str) -> bool {
@@ -72,8 +53,7 @@ fn own_waits_in(file: &Path) -> InputOutputResult<Vec<String>> {
 
 #[test]
 fn no_test_support_module_declares_its_own_event_timeout() {
-    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let files = files_of_every_tests_directory(&crates).unwrap();
+    let files = files_of_every_tests_directory().unwrap();
     assert!(
         files
             .iter()

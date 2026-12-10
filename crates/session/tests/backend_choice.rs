@@ -2,13 +2,13 @@ mod runtime_directory_support;
 
 use std::io::{BufRead, BufReader, Error as IoError};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::mpsc::channel;
 use std::thread::spawn;
 use std::time::Duration;
 
 use openlde_configuration::BackendChoice;
-use openlde_end_to_end_testing::{EXIT_DEADLINE, TestClient, wait_for_exit};
+use openlde_end_to_end_testing::{CapturedProcess, EXIT_DEADLINE, TestClient, wait_for_exit};
 use openlde_session::{DisplayEnvironment, ResolvedBackend};
 use runtime_directory_support::temporary_runtime_directory;
 use rustix::process::{Pid, Signal, kill_process};
@@ -24,23 +24,21 @@ fn environment(wayland: Option<&str>, x11: Option<&str>) -> DisplayEnvironment {
         .build()
 }
 
-struct HeadlessProcess(Child);
-
-fn start_headless(runtime_directory: &Path) -> Result<HeadlessProcess, IoError> {
-    Command::new(env!("CARGO_BIN_EXE_openlde"))
-        .args(["--headless", "--socket", HEADLESS_SOCKET])
-        .env("XDG_RUNTIME_DIR", runtime_directory)
-        .env("XDG_STATE_HOME", runtime_directory.join("state"))
-        .env_remove("WAYLAND_DISPLAY")
-        .env_remove("WAYLAND_SOCKET")
-        .env_remove("DISPLAY")
-        .stdout(Stdio::piped())
-        .spawn()
-        .map(HeadlessProcess)
+fn start_headless(runtime_directory: &Path) -> Result<CapturedProcess, IoError> {
+    CapturedProcess::start(
+        Command::new(env!("CARGO_BIN_EXE_openlde"))
+            .args(["--headless", "--socket", HEADLESS_SOCKET])
+            .env("XDG_RUNTIME_DIR", runtime_directory)
+            .env("XDG_STATE_HOME", runtime_directory.join("state"))
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("WAYLAND_SOCKET")
+            .env_remove("DISPLAY")
+            .stdout(Stdio::piped()),
+    )
 }
 
-fn announced_socket(process: &mut HeadlessProcess) -> Option<String> {
-    let output = process.0.stdout.take()?;
+fn announced_socket(process: &mut CapturedProcess) -> Option<String> {
+    let output = process.child().stdout.take()?;
     let (sender, receiver) = channel();
     spawn(move || {
         let announced = BufReader::new(output)
@@ -50,12 +48,6 @@ fn announced_socket(process: &mut HeadlessProcess) -> Option<String> {
         let _ = sender.send(announced);
     });
     receiver.recv_timeout(STARTUP_TIMEOUT).ok().flatten()
-}
-
-impl Drop for HeadlessProcess {
-    fn drop(&mut self) {
-        self.0.kill().and_then(|()| self.0.wait()).ok();
-    }
 }
 
 #[test]
@@ -120,8 +112,8 @@ fn headless_when_requested() {
         "the headless compositor must offer xdg_wm_base, got {interfaces:?}"
     );
 
-    kill_process(Pid::from_child(&process.0), Signal::TERM).unwrap();
-    let status = wait_for_exit(&mut process.0, EXIT_DEADLINE).unwrap();
+    kill_process(Pid::from_child(process.child()), Signal::TERM).unwrap();
+    let status = wait_for_exit(process.child(), EXIT_DEADLINE).unwrap();
     assert_eq!(
         status.and_then(|status| status.code()),
         Some(0),

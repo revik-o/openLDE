@@ -1,4 +1,5 @@
 mod anchor;
+mod captured_process;
 mod client_events;
 mod clipboard_protocol;
 mod colour;
@@ -55,6 +56,7 @@ mod selections;
 mod session_announcement;
 mod shared_memory_buffer;
 mod source_payload;
+mod standard_error_tail;
 mod surface_logs;
 mod surface_session;
 mod synchronize_flag;
@@ -65,6 +67,7 @@ mod test_subsurface;
 mod test_surface;
 
 pub use anchor::Anchor;
+pub use captured_process::CapturedProcess;
 pub use colour::Colour;
 pub use comparison_outcome::ComparisonOutcome;
 pub use constraint_adjustment::ConstraintAdjustment;
