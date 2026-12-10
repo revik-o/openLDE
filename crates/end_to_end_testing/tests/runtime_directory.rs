@@ -72,6 +72,10 @@ fn two_processes_of_one_test_binary_get_different_runtime_directories() {
     let second = runtime_directory_of_another_process(parent.path()).unwrap();
 
     assert!(
+        first.is_some() && second.is_some(),
+        "both processes must announce a runtime directory, got {first:?} and {second:?}"
+    );
+    assert!(
         first.as_deref().is_some_and(Path::is_dir),
         "the first process must create and announce its runtime directory, got {first:?}"
     );

@@ -11,8 +11,8 @@ use openlde_end_to_end_testing::{
 };
 
 use cursor_support::{
-    BACKGROUND_COLOUR, OUTPUT_HEIGHT, OUTPUT_WIDTH, is_inside_fixture_theme,
-    start_cursor_compositor,
+    BACKGROUND_COLOUR, OUTPUT_HEIGHT, OUTPUT_WIDTH, has_announced_theme_directory,
+    is_inside_fixture_theme, start_cursor_compositor, theme_directory_of_another_process,
 };
 
 const POINTER_X: u32 = 300;
@@ -199,5 +199,25 @@ fn client_cursor_surface_gets_frame_callbacks() {
     assert!(
         mapped.client.cursor_frame_callback_done(),
         "the client's cursor surface received no frame callback within one second of render_frame calls"
+    );
+}
+
+#[test]
+fn two_processes_of_the_cursor_tests_use_different_theme_directories() {
+    let test_name = "two_processes_of_the_cursor_tests_use_different_theme_directories";
+    if has_announced_theme_directory(test_name) {
+        return;
+    }
+
+    let first = theme_directory_of_another_process(test_name).unwrap();
+    let second = theme_directory_of_another_process(test_name).unwrap();
+
+    assert!(
+        first.is_some() && second.is_some(),
+        "both processes must report their theme directory, got {first:?} and {second:?}"
+    );
+    assert_ne!(
+        first, second,
+        "two processes of the cursor tests must not share a theme directory"
     );
 }

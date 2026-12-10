@@ -3241,8 +3241,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-1117",
@@ -3321,6 +3337,56 @@
           "rounds": 1
         }
       }
+    },
+    {
+      "id": "T-1119",
+      "title": "One helper runs the current test binary again and reads the path it announces",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1116"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/announced_path.rs::the_child_announcement_arrives_with_output_captured",
+        "the cursor and runtime-directory tests use the helper; no test file spawns current_exe() itself"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1120",
+      "title": "Process tests read the session's standard error in memory instead of inheriting it",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1117"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/captured_output.rs::a_child_blocked_on_a_full_stderr_pipe_never_happens_because_the_pipe_is_drained",
+        "crates/end_to_end_testing/tests/captured_output.rs::the_captured_stderr_is_printed_when_the_test_fails",
+        "no process test starts openlde with an inherited standard error"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/",
+        "crates/session/tests/",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     },
     {
       "id": "T-1052",

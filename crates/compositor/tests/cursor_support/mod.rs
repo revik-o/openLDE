@@ -1,6 +1,6 @@
 use std::env::{current_exe, var_os};
 use std::fs::{create_dir_all, write};
-use std::io::Error as InputOutputError;
+use std::io::{Error as InputOutputError, Write, stdout};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -13,6 +13,8 @@ pub const BACKGROUND_COLOUR: [u8; 4] = [18, 22, 28, 255];
 
 const THEMED_PROCESS: &str = "OPENLDE_CURSOR_THEMED_PROCESS";
 const THEME_NAME: &str = "fixture";
+const THEME_REPORT_PROCESS: &str = "OPENLDE_CURSOR_THEME_REPORT_PROCESS";
+const THEME_ANNOUNCEMENT: &str = "theme-directory=";
 const CURSOR_EDGE: u32 = 8;
 const ARROW_PIXEL: u32 = 0xffff_0000;
 const BEAM_PIXEL: u32 = 0xff00_00ff;
@@ -74,18 +76,52 @@ fn write_fixture_theme(root: &Path) -> Result<(), InputOutputError> {
         .try_for_each(|(name, pixel)| write(cursors.join(name), encode_cursor(pixel)))
 }
 
-fn run_in_themed_process(test_name: &str) -> Result<Output, InputOutputError> {
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join("cursor-themes")
-        .join(test_name);
+fn write_theme_of_this_process(test_name: &str) -> Result<PathBuf, InputOutputError> {
+    let themes = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cursor-themes");
+    let root = process_runtime_directory(&themes, test_name)?;
     write_fixture_theme(&root)?;
-    Command::new(current_exe()?)
-        .args([
-            test_name,
-            "--exact",
-            "--include-ignored",
-            "--test-threads=1",
-        ])
+    Ok(root)
+}
+
+fn same_test_again(test_name: &str) -> Result<Command, InputOutputError> {
+    let mut command = Command::new(current_exe()?);
+    command.args([
+        test_name,
+        "--exact",
+        "--include-ignored",
+        "--test-threads=1",
+    ]);
+    Ok(command)
+}
+
+pub fn has_announced_theme_directory(test_name: &str) -> bool {
+    if var_os(THEME_REPORT_PROCESS).is_none() {
+        return false;
+    }
+    let announced = write_theme_of_this_process(test_name)
+        .and_then(|root| writeln!(stdout(), "{THEME_ANNOUNCEMENT}{}", root.display()));
+    assert!(
+        announced.is_ok(),
+        "could not announce the theme directory: {announced:?}"
+    );
+    true
+}
+
+pub fn theme_directory_of_another_process(
+    test_name: &str,
+) -> Result<Option<PathBuf>, InputOutputError> {
+    let output = same_test_again(test_name)?
+        .env(THEME_REPORT_PROCESS, "1")
+        .output()?;
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .find_map(|line| line.split_once(THEME_ANNOUNCEMENT))
+        .map(|(_, directory)| PathBuf::from(directory)))
+}
+
+fn run_in_themed_process(test_name: &str) -> Result<Output, InputOutputError> {
+    let root = write_theme_of_this_process(test_name)?;
+    same_test_again(test_name)?
         .env("XCURSOR_PATH", &root)
         .env("XCURSOR_THEME", THEME_NAME)
         .env("XCURSOR_SIZE", CURSOR_EDGE.to_string())
