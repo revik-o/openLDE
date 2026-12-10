@@ -12,8 +12,10 @@ impl Colour {
 
     #[must_use]
     pub fn with_alpha(self, alpha: u8) -> Self {
-        let premultiplied =
-            |channel: u8| ((u16::from(channel) * u16::from(alpha) + 127) / 255).to_le_bytes()[0];
+        let premultiplied = |channel: u8| {
+            let scaled = (u16::from(channel) * u16::from(alpha) + 127) / 255;
+            u8::try_from(scaled).unwrap_or(u8::MAX)
+        };
         let [blue, green, red, _] = self.pixel;
         Self {
             pixel: [

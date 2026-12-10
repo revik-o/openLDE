@@ -1219,3 +1219,19 @@ covers (2, 2) fully; the partly covered diagonal pixel is (1, 1), the second one
 Recommendation: A. The test follows A.
 
 Answer: (lead, nothing needed from the human) A: the partly covered diagonal pixel at inset 1, which is what the brief meant.
+
+## Q-0055 (2026-12-10) T-1114: all three acceptance tests pass before the tidy-up
+
+For the lead. The tests are committed on the assumption A.
+
+The task changes no behaviour, so none of the three tests has a failing state on the current code.
+Each one was shown to fail on its assertion with a temporary break of the production code (see the
+journal).
+
+- A (recommended): keep them without `#[ignore]`, as in T-1096 and T-1097, so `scripts/check` runs
+  them while the implementer changes `shadow_quads.rs`.
+- B: mark them ignored as the role's text says; the lead removes the markers afterwards.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A: tests for a behaviour-preserving change run from the start, as in T-1096 and T-1097.

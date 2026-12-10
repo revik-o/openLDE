@@ -9,7 +9,8 @@ mod window_shadows_support;
 
 use window_shadows_support::{
     HALF_TRANSPARENT_FILL, OPAQUE_FILL, SIDES, ShadowDesktop, Side, WINDOW_HEIGHT, WINDOW_WIDTH,
-    all_background, darkness, focused_shadow, is_bare, is_shadowed, near_darkness, outside, pixel,
+    all_background, darkness, focused_shadow, inside_bottom_corners, is_bare,
+    is_shadow_over_background, is_shadowed, near_darkness, outermost_corners, outside, pixel,
     reach, start_desktop, unfocused_shadow,
 };
 
@@ -96,20 +97,27 @@ fn focused_window_shadow_is_larger() {
     );
 }
 
-fn client_side_surface(margin: u32, fill: (u8, bool)) -> Option<(CapturedFrame, Rectangle)> {
+type ShownWindow = (CapturedFrame, Rectangle);
+
+fn shown_window(
+    decoration: DecorationPreference,
+    geometry: Option<GeometryRectangle>,
+    fill: (u8, bool),
+) -> Option<ShownWindow> {
     let mut desktop = start_desktop()?;
+    let _window = desktop.open_window(TITLE, (decoration, geometry, fill))?;
+    let frame = desktop.frame(TITLE)?;
+    Some((desktop.capture()?, frame))
+}
+
+fn client_side_surface(margin: u32, fill: (u8, bool)) -> Option<ShownWindow> {
     let geometry = GeometryRectangle::builder()
         .x(margin)
         .y(margin)
         .width(WINDOW_WIDTH - 2 * margin)
         .height(WINDOW_HEIGHT - 2 * margin)
         .build();
-    let _window = desktop.open_window(
-        TITLE,
-        (DecorationPreference::ClientSide, Some(geometry), fill),
-    )?;
-    let surface = desktop.frame(TITLE)?;
-    Some((desktop.capture()?, surface))
+    shown_window(DecorationPreference::ClientSide, Some(geometry), fill)
 }
 
 #[test]
@@ -168,6 +176,47 @@ fn shadow_still_reaches_the_window_edge() {
         adjacent.map(|value| value.is_some_and(|darker| darker > 0)),
         [true; 4],
         "(darker than the background on the pixel just outside the top, bottom, left and right edges): darkness was {adjacent:?}"
+    );
+}
+
+#[test]
+fn translucent_server_side_window_corner_is_not_darkened_by_its_shadow() {
+    let (capture, frame) = shown_window(
+        DecorationPreference::ServerSide,
+        None,
+        HALF_TRANSPARENT_FILL,
+    )
+    .expect("open a translucent server-side window");
+
+    let inside = inside_bottom_corners(frame);
+    let unlike: Vec<_> = inside
+        .iter()
+        .map(|&point| (point, pixel(&capture, point)))
+        .filter(|&(_, colour)| colour != Some(BLENDED_COLOUR))
+        .collect();
+
+    assert_eq!(
+        (
+            frame.height > WINDOW_HEIGHT.cast_signed(),
+            inside.is_empty(),
+            unlike
+        ),
+        (true, false, Vec::new()),
+        "(the window has a title bar, no pixel was sampled, pixels inside the rounded bottom corners that differ from the {BLENDED_COLOUR:?} blend of the 50 % buffer and the background)"
+    );
+}
+
+#[test]
+fn shadow_fills_the_outside_of_the_rounded_corner() {
+    let (capture, frame) = shown_window(DecorationPreference::ServerSide, None, OPAQUE_FILL)
+        .expect("open a server-side window");
+
+    let colours = outermost_corners(frame).map(|point| pixel(&capture, point));
+
+    assert_eq!(
+        colours.map(|colour| colour.is_some_and(is_shadow_over_background)),
+        [true; 4],
+        "(shadow over the background, neither plain background nor window, on the outermost top left, top right, bottom left and bottom right pixels): colours were {colours:?}"
     );
 }
 

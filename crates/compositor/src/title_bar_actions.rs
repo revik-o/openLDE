@@ -2,7 +2,7 @@ use openlde_shell_interface::{TitleBarLayout, TitleBarPart};
 use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::{Rectangle, WindowIdentifier};
 use smithay::input::pointer::GrabStartData;
-use smithay::utils::{Logical, Point, Serial};
+use smithay::utils::{Logical, Physical, Point, Serial};
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::compositor_state::HeadlessState;
@@ -12,9 +12,9 @@ const LEFT_BUTTON: u32 = 0x110;
 
 pub(crate) fn part_at(
     bar: Rectangle,
-    (location, scale): (Point<f64, Logical>, f64),
+    location: Point<f64, Logical>,
+    (pixel, scale): (Point<i32, Physical>, f64),
 ) -> Option<TitleBarPart> {
-    let pixel = location.to_physical(scale).to_i32_floor::<i32>();
     if !CornerMask::covering(bar, scale).covers_below_top_corners(pixel) {
         return None;
     }

@@ -10,8 +10,10 @@ use tempfile::TempDir;
 
 use crate::background_support::start_on_background;
 
+mod corner;
 mod side;
 
+pub use corner::{inside_bottom_corners, is_shadow_over_background, outermost_corners};
 pub use side::{SIDES, Side, outside};
 
 pub const BACKGROUND_COLOUR: [u8; 4] = [220, 220, 220, 255];

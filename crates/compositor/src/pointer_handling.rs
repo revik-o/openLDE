@@ -186,9 +186,8 @@ impl HeadlessState {
                     })
                     .flatten()
                     .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64()))),
-                WindowLayer::TitleBar(identifier, bar) => {
-                    part_at(bar, (location, scale)).map(|part| Hit::TitleBar((identifier, part)))
-                }
+                WindowLayer::TitleBar(identifier, bar) => part_at(bar, location, (pixel, scale))
+                    .map(|part| Hit::TitleBar((identifier, part))),
                 WindowLayer::Shadow { .. } => None,
             })
     }

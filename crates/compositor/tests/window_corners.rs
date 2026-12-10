@@ -1,5 +1,5 @@
 use bon::Builder;
-use openlde_compositor::{CapturedFrame, RunningCompositor};
+use openlde_compositor::RunningCompositor;
 use openlde_end_to_end_testing::{
     Colour, DecorationPreference, TestClient, TestWindow, WindowRequest,
 };
@@ -9,9 +9,11 @@ use tempfile::TempDir;
 
 mod background_support;
 mod corner_overlap_support;
+mod title_bar_corner_support;
 
 use background_support::start_on_background;
 use corner_overlap_support::{open_corner_overlap, open_corner_overlap_behind_a_third_window};
+use title_bar_corner_support::{Samples, corners, sample_corner, transparency_and_passes};
 
 const BACKGROUND_COLOUR: [u8; 4] = [0, 0, 0, 255];
 const CONTENT_COLOUR: [u8; 4] = [32, 96, 160, 255];
@@ -19,8 +21,6 @@ const RADIUS: i32 = 5;
 const TITLE: &str = "Cornered";
 const CORNER_SAMPLES: [(i32, i32); 4] = [(0, 0), (RADIUS, RADIUS), (RADIUS, 0), (0, RADIUS)];
 
-type Samples = [Option<[u8; 4]>; 4];
-type Corner = ((i32, i32), (i32, i32));
 type DecoratedSamples = ([Samples; 2], [Samples; 4]);
 
 #[derive(Builder)]
@@ -54,25 +54,6 @@ fn open_desktop(preference: DecorationPreference) -> Option<CornerDesktop> {
     )
 }
 
-fn corners(area: Rectangle) -> [Corner; 4] {
-    let right = area.x + area.width - 1;
-    let bottom = area.y + area.height - 1;
-    [
-        ((area.x, area.y), (1, 1)),
-        ((right, area.y), (-1, 1)),
-        ((area.x, bottom), (1, -1)),
-        ((right, bottom), (-1, -1)),
-    ]
-}
-
-fn samples(capture: &CapturedFrame, ((x, y), (right, down)): Corner) -> Samples {
-    CORNER_SAMPLES.map(|(horizontal, vertical)| {
-        let column = u32::try_from(x + right * horizontal).ok()?;
-        let row = u32::try_from(y + down * vertical).ok()?;
-        capture.pixel_at(column, row)
-    })
-}
-
 fn rounded(colour: [u8; 4]) -> Samples {
     [
         Some(BACKGROUND_COLOUR),
@@ -104,13 +85,13 @@ impl CornerDesktop {
     fn content_corners(&self) -> Option<[Samples; 4]> {
         let content = self.content()?;
         let capture = self.running.render_frame().ok()?;
-        Some(corners(content).map(|corner| samples(&capture, corner)))
+        Some(corners(content).map(|corner| sample_corner(&capture, corner, CORNER_SAMPLES)))
     }
 
     fn title_bar_corners(&self) -> Option<[Samples; 2]> {
         let [left, right, ..] = corners(self.frame()?);
         let capture = self.running.render_frame().ok()?;
-        Some([left, right].map(|corner| samples(&capture, corner)))
+        Some([left, right].map(|corner| sample_corner(&capture, corner, CORNER_SAMPLES)))
     }
 
     fn decorated_corners(&self) -> Option<DecoratedSamples> {
@@ -282,5 +263,20 @@ fn a_partly_covered_pixel_on_the_curve_belongs_to_the_window() {
             Some(control.entering_lower_at(clipped_pixel)),
         ),
         "(events on the partly covered pixel one in from the upper content's bottom-left corner, (events, titles after a click) on the partly covered pixel one in from the upper title bar's top-left corner, events on the uncovered outermost title bar pixel as the control): partly covered pixels belong to the upper window, the uncovered one to the window below"
+    );
+}
+
+#[test]
+fn title_bar_painter_and_corner_mask_agree_on_transparent_pixels() {
+    let desktop =
+        open_desktop(DecorationPreference::ServerSide).expect("open a server-side window");
+
+    let (transparent, passed_through) = transparency_and_passes(&desktop.running, TITLE, RADIUS)
+        .expect("paint the title bar and probe its top corners");
+
+    assert_eq!(
+        (transparent.is_empty(), passed_through),
+        (false, transparent),
+        "(the painter left no corner pixel transparent, top corner pixels of the title bar on which a press does not drag the window, as the corner mask's coverage is 0 there) against the pixels the painter leaves fully transparent"
     );
 }

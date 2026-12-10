@@ -8,8 +8,6 @@ use crate::corner_mask::CornerMask;
 use crate::scene_element::SceneElement;
 use crate::shadow_textures::{ShadowTexture, ShadowTextures};
 
-const MIDDLE_QUAD: usize = 4;
-
 type Span = ((i32, i32), (i32, i32));
 
 type Covered = [SmithayRectangle<i32, Physical>];
@@ -54,11 +52,7 @@ fn quads(
     );
     rows.into_iter()
         .flat_map(move |row| columns.map(|column| quad(column, row)))
-        .enumerate()
-        .filter(|(position, (_, destination))| {
-            *position != MIDDLE_QUAD && destination.size.w > 0 && destination.size.h > 0
-        })
-        .map(|(_, quad)| quad)
+        .filter(|(_, destination)| destination.size.w > 0 && destination.size.h > 0)
 }
 
 fn spans((start, length): (i32, i32), (side, inset): (i32, i32)) -> [Span; 3] {
