@@ -131,6 +131,10 @@ impl TestClient {
         self.pointer_queue()?.set_cursor_surface()
     }
 
+    pub fn destroy_cursor_surface(&mut self) -> Result<(), TestClientError> {
+        self.pointer_queue()?.destroy_cursor_surface()
+    }
+
     pub fn cursor_frame_callback_done(&self) -> bool {
         matches!(&self.window_queue, Some(queue) if queue.cursor_frame_callback_done())
     }

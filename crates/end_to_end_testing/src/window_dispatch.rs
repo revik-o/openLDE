@@ -14,6 +14,7 @@ use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
 
 use crate::connection_wait::ClientConnection;
+use crate::cursor_requests::CursorSurface;
 use crate::frame_requests::FrameRequests;
 use crate::keyboard_events::KeyboardEvents;
 use crate::pointer_events::PointerEvents;
@@ -33,6 +34,8 @@ pub(crate) struct WindowDispatch {
     presentation: Option<WpPresentation>,
     decoration_manager: Option<ZxdgDecorationManagerV1>,
     cursor_shape_manager: Option<WpCursorShapeManagerV1>,
+    #[builder(default)]
+    cursor_surface: CursorSurface,
     error: Option<TestClientError>,
     connection: Option<ClientConnection>,
     #[builder(default)]
@@ -88,6 +91,10 @@ impl WindowDispatch {
 
     pub(crate) fn cursor_frames(&self) -> &FrameRequests {
         &self.cursor_frames
+    }
+
+    pub(crate) fn cursor_surface_slot(&mut self) -> &mut CursorSurface {
+        &mut self.cursor_surface
     }
 
     pub(crate) fn keyboard(&self) -> &KeyboardEvents {

@@ -1,6 +1,7 @@
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_pointer::WlPointer;
 use wayland_client::protocol::wl_shm::Format;
+use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_device_v1::{
     Event as DeviceEvent, WpCursorShapeDeviceV1,
@@ -17,6 +18,8 @@ use crate::test_client_error::TestClientError;
 use crate::window_dispatch::{WindowDispatch, missing_global};
 
 const CURSOR_EDGE: u32 = 8;
+
+pub(crate) type CursorSurface = Option<WlSurface>;
 
 impl WindowDispatch {
     pub(crate) fn request_cursor_shape(
@@ -43,7 +46,7 @@ impl WindowDispatch {
     }
 
     pub(crate) fn request_cursor_surface(
-        &self,
+        &mut self,
         queue: &QueueHandle<Self>,
     ) -> Result<(), TestClientError> {
         let (compositor, _) = self.surface_globals()?;
@@ -56,6 +59,17 @@ impl WindowDispatch {
         self.cursor_frames().request_callback(&surface);
         buffer.destroy();
         flush_requests(pointer);
+        *self.cursor_surface_slot() = Some(surface);
+        Ok(())
+    }
+
+    pub(crate) fn request_cursor_surface_destruction(&mut self) -> Result<(), TestClientError> {
+        let surface = self
+            .cursor_surface_slot()
+            .take()
+            .ok_or_else(|| missing_global("wl_surface"))?;
+        surface.destroy();
+        flush_requests(self.cursor_pointer()?);
         Ok(())
     }
 

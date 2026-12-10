@@ -2630,7 +2630,7 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/cursor.rs::destroyed_cursor_surface_shows_the_default_arrow",
-        "crates/compositor/tests/cursor.rs::destroyed_cursor_surface_changes_the_visible_state"
+        "crates/compositor/src/visible_state/tests.rs::destroyed_cursor_surface_changes_the_visible_state"
       ],
       "files": [
         "crates/compositor/src/",
@@ -2638,8 +2638,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      }
     },
     {
       "type": "bug",

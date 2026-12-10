@@ -6,6 +6,7 @@ use smithay::backend::input::{
 use smithay::input::keyboard::{KeyboardHandle, Keycode};
 use smithay::input::pointer::AxisFrame;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
+use tracing::warn;
 
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
@@ -144,10 +145,14 @@ impl HeadlessState {
         if let Some(shortcut) = shortcut {
             self.act_on_shortcut(shortcut);
         }
-        self.display
-            .flush_clients()
-            .map_err(|_| CompositorError::Unavailable)?;
+        self.flush_after_input();
         Ok(shortcut)
+    }
+
+    fn flush_after_input(&mut self) {
+        if let Err(error) = self.display.flush_clients() {
+            warn!(%error, "could not flush the clients after an input action");
+        }
     }
 
     fn release_held(&mut self, keyboard: &KeyboardHandle<Self>) {

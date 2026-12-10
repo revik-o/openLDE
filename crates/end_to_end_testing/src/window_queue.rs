@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use wayland_client::QueueHandle;
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
 use crate::connection_wait::{ClientConnection, synchronize};
@@ -105,19 +106,30 @@ impl WindowQueue {
     }
 
     pub(crate) fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError> {
-        let handle = self.objects.handle();
-        self.objects.state().request_cursor_shape(shape, &handle)?;
-        self.objects.roundtrip()
+        self.change_cursor(|state, handle| state.request_cursor_shape(shape, handle))
     }
 
     pub(crate) fn hide_cursor(&mut self) -> Result<(), TestClientError> {
-        self.objects.state().request_hidden_cursor()?;
-        self.objects.roundtrip()
+        self.change_cursor(|state, _| state.request_hidden_cursor())
     }
 
     pub(crate) fn set_cursor_surface(&mut self) -> Result<(), TestClientError> {
+        self.change_cursor(WindowDispatch::request_cursor_surface)
+    }
+
+    pub(crate) fn destroy_cursor_surface(&mut self) -> Result<(), TestClientError> {
+        self.change_cursor(|state, _| state.request_cursor_surface_destruction())
+    }
+
+    fn change_cursor(
+        &mut self,
+        request: impl FnOnce(
+            &mut WindowDispatch,
+            &QueueHandle<WindowDispatch>,
+        ) -> Result<(), TestClientError>,
+    ) -> Result<(), TestClientError> {
         let handle = self.objects.handle();
-        self.objects.state().request_cursor_surface(&handle)?;
+        request(self.objects.mutable_state(), &handle)?;
         self.objects.roundtrip()
     }
 

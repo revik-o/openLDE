@@ -1235,3 +1235,33 @@ journal).
 Recommendation: A.
 
 Answer: (lead, nothing needed from the human) A: tests for a behaviour-preserving change run from the start, as in T-1096 and T-1097.
+
+## Q-0056 (2026-12-10) T-1101: where acceptance test 2 lives, and what the task can change at run time
+
+For the lead. The tests are committed on the assumption A.
+
+`VisibleState` is private and the brief allows no public interface change, so no test in
+`crates/compositor/tests/` can observe it. Test 2 therefore is the unit test
+`crates/compositor/src/visible_state/tests.rs::destroyed_cursor_surface_changes_the_visible_state`.
+`tasks.json` and the brief still name `tests/cursor.rs`. Test 1 is where they say; it passes on the
+current code (the `drawn_status` fallback already exists), so it carries no `ignore` (as Q-0055).
+Both use the new `TestClient::destroy_cursor_surface` in `crates/end_to_end_testing`, which is not
+in the brief's file list.
+
+- A (recommended): keep the unit test and correct the path in `tasks.json` and the brief.
+- B: add a public query for the visible state, so the test can move to `tests/cursor.rs`.
+
+Two things found on the way, neither tested:
+
+- DRM probably redraws after the destruction already: `BackendLoop::serve` sends
+  `CONTENT_CHANGED` after every client dispatch, and `DrmDisplay` redraws all screens on it. By
+  reading the code, follow-up 2 of the T-1089 review is not a visible bug; comparing
+  `drawn_status` only makes `VisibleState` truthful. Not tried on DRM.
+- Themed cursors seem to be drawn with red and blue swapped: the fixture arrow `0xffff0000` (red)
+  is captured as `[0, 0, 255, 255]`. `memory_image.rs` uploads xcursor's `pixels_rgba` as
+  `Abgr8888`; those bytes appear to be the file's ARGB words unchanged (`Argb8888`, which anvil
+  uses). Recommendation: a small bug task with a colour test.
+
+Recommendation: A.
+
+Answer: (lead, nothing needed from the human) A, recorded in ADR-0040. The red and blue swap of themed cursors is T-1122.

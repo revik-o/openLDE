@@ -24,7 +24,7 @@ impl HeadlessState {
         if let Some(output) = self.outputs.primary_output().cloned() {
             let time = Duration::from(self.clock.now());
             let mut feedback = OutputPresentationFeedback::new(&output);
-            let cursor_surface = self.cursor.surface().cloned();
+            let cursor_surface = self.cursor.surface();
             self.windows
                 .placed_top_to_bottom()
                 .map(|(surface, _)| surface)

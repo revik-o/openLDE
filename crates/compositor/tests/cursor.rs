@@ -203,6 +203,40 @@ fn client_cursor_surface_gets_frame_callbacks() {
 }
 
 #[test]
+fn destroyed_cursor_surface_shows_the_default_arrow() {
+    if !is_inside_fixture_theme("destroyed_cursor_surface_shows_the_default_arrow") {
+        return;
+    }
+    let running = start_cursor_compositor("cursor-destroyed").expect("start headless compositor");
+    let mut mapped = hover_window(&running).expect("hover a window");
+    let probe = mapped.pointer;
+
+    let arrow = pixel_under_pointer(&running, probe);
+    let set_request = mapped.client.set_cursor_surface();
+    let client_cursor = pixel_under_pointer(&running, probe);
+    let destroy_request = mapped.client.destroy_cursor_surface();
+    let after_destruction = pixel_under_pointer(&running, probe);
+
+    assert!(
+        set_request.is_ok() && destroy_request.is_ok(),
+        "the compositor must accept the cursor surface and its destruction: {set_request:?}, {destroy_request:?}"
+    );
+    assert_ne!(
+        arrow,
+        Some(WINDOW_COLOUR),
+        "the default arrow must be drawn over the window before the client sets a surface"
+    );
+    assert_ne!(
+        client_cursor, arrow,
+        "the client's cursor surface must be drawn before it is destroyed"
+    );
+    assert_eq!(
+        after_destruction, arrow,
+        "the default arrow must be drawn at the pointer once the cursor surface is destroyed"
+    );
+}
+
+#[test]
 fn two_processes_of_the_cursor_tests_use_different_theme_directories() {
     let test_name = "two_processes_of_the_cursor_tests_use_different_theme_directories";
     if has_announced_theme_directory(test_name) {

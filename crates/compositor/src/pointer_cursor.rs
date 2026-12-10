@@ -28,11 +28,12 @@ impl PointerCursor {
         self.status = status;
     }
 
+    #[cfg(test)]
     pub(crate) fn status(&self) -> &CursorImageStatus {
         &self.status
     }
 
-    fn drawn_status(&self) -> CursorImageStatus {
+    pub(crate) fn drawn_status(&self) -> CursorImageStatus {
         match &self.status {
             CursorImageStatus::Surface(surface) if !surface.alive() => {
                 CursorImageStatus::default_named()
@@ -41,9 +42,9 @@ impl PointerCursor {
         }
     }
 
-    pub(crate) fn surface(&self) -> Option<&WlSurface> {
-        match &self.status {
-            CursorImageStatus::Surface(surface) if surface.alive() => Some(surface),
+    pub(crate) fn surface(&self) -> Option<WlSurface> {
+        match self.drawn_status() {
+            CursorImageStatus::Surface(surface) => Some(surface),
             _ => None,
         }
     }
@@ -82,9 +83,6 @@ where
     Backend: Renderer + ImportAll + ImportMem,
     Backend::TextureId: Send + Clone + 'static,
 {
-    if !surface.alive() {
-        return Vec::new();
-    }
     let hotspot = with_states(surface, |states| {
         states
             .data_map

@@ -17,7 +17,10 @@ impl HeadlessState {
         VisibleState::builder()
             .arrangement(self.windows.arrangement())
             .maybe_pointer(self.pointer_location)
-            .cursor(self.cursor.status().clone())
+            .cursor(self.cursor.drawn_status())
             .build()
     }
 }
+
+#[cfg(test)]
+mod tests;

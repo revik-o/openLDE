@@ -1,0 +1,7 @@
+approve
+
+follow-up:
+1. docs/roadmap/briefs/T-1101.md:21 and docs/roadmap/tasks.json (T-1101 acceptance tests): acceptance test 2 lives at `crates/compositor/src/visible_state/tests.rs::destroyed_cursor_surface_changes_the_visible_state`, not `crates/compositor/tests/cursor.rs`, because `VisibleState` is private and the brief allows no public interface change. Q-0056 is still unanswered; the lead answers it (A) and corrects the path in `tasks.json` and the brief, or records a decision, so the acceptance test change goes through the lead and not only through the test author.
+2. crates/end_to_end_testing/src/cursor_requests.rs:70: `request_cursor_surface_destruction` reports a missing cursor surface as `missing_global("wl_surface")`, which says a global is missing when what is missing is a surface set earlier. Only the project's test client reaches this; a dedicated error message would read truer.
+3. crates/compositor/src/input_action.rs:152: the flush change has no test (the journal says it needs libinput). Reading the code confirms `drm_input.rs:42` now always gets the shortcut, because `apply_input` fails only without a keyboard. A headless test where `flush_clients` fails would pin it, if one can be built without a fault-injection seam.
+4. Q-0056 (second bullet): themed cursors seem to be drawn with red and blue swapped (`memory_image.rs` uploads xcursor pixels as `Abgr8888`). This is outside this task; the lead files the bug task Q-0056 recommends.
