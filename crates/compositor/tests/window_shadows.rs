@@ -8,9 +8,9 @@ mod background_support;
 mod window_shadows_support;
 
 use window_shadows_support::{
-    SIDES, ShadowDesktop, Side, WINDOW_HEIGHT, WINDOW_WIDTH, all_background, darkness,
-    focused_shadow, is_bare, is_shadowed, near_darkness, outside, pixel, reach, start_desktop,
-    unfocused_shadow,
+    HALF_TRANSPARENT_FILL, OPAQUE_FILL, SIDES, ShadowDesktop, Side, WINDOW_HEIGHT, WINDOW_WIDTH,
+    all_background, darkness, focused_shadow, is_bare, is_shadowed, near_darkness, outside, pixel,
+    reach, start_desktop, unfocused_shadow,
 };
 
 const TITLE: &str = "Shadowed";
@@ -18,6 +18,7 @@ const OTHER_TITLE: &str = "Other";
 const SHADOW_MARGIN: u32 = 20;
 const AWAY: (i32, i32) = (500, 250);
 const PARKED_POINTER: (i32, i32) = (5, 5);
+const BLENDED_COLOUR: [u8; 4] = [126, 158, 190, 255];
 
 type LowerDarkness = (i32, i32);
 
@@ -95,7 +96,7 @@ fn focused_window_shadow_is_larger() {
     );
 }
 
-fn client_side_surface(margin: u32) -> Option<(CapturedFrame, Rectangle)> {
+fn client_side_surface(margin: u32, fill: (u8, bool)) -> Option<(CapturedFrame, Rectangle)> {
     let mut desktop = start_desktop()?;
     let geometry = GeometryRectangle::builder()
         .x(margin)
@@ -103,7 +104,10 @@ fn client_side_surface(margin: u32) -> Option<(CapturedFrame, Rectangle)> {
         .width(WINDOW_WIDTH - 2 * margin)
         .height(WINDOW_HEIGHT - 2 * margin)
         .build();
-    let _window = desktop.open_window(TITLE, (DecorationPreference::ClientSide, Some(geometry)))?;
+    let _window = desktop.open_window(
+        TITLE,
+        (DecorationPreference::ClientSide, Some(geometry), fill),
+    )?;
     let surface = desktop.frame(TITLE)?;
     Some((desktop.capture()?, surface))
 }
@@ -111,9 +115,9 @@ fn client_side_surface(margin: u32) -> Option<(CapturedFrame, Rectangle)> {
 #[test]
 fn client_side_window_with_shadow_margins_gets_no_second_shadow() {
     let (inset, inset_surface) =
-        client_side_surface(SHADOW_MARGIN).expect("open a window with shadow margins");
-    let (filled, filled_surface) =
-        client_side_surface(0).expect("open a window whose geometry fills its surface");
+        client_side_surface(SHADOW_MARGIN, OPAQUE_FILL).expect("open a window with shadow margins");
+    let (filled, filled_surface) = client_side_surface(0, OPAQUE_FILL)
+        .expect("open a window whose geometry fills its surface");
 
     let seen = (
         is_bare(&inset, inset_surface),
@@ -124,6 +128,46 @@ fn client_side_window_with_shadow_margins_gets_no_second_shadow() {
         seen,
         (true, true),
         "(no shadow around the client-side window with margins, shadow around the one whose geometry fills its surface)"
+    );
+}
+
+fn pixels_unlike(capture: &CapturedFrame, area: Rectangle, colour: [u8; 4]) -> Vec<(i32, i32)> {
+    (area.y..area.y + area.height)
+        .flat_map(|y| (area.x..area.x + area.width).map(move |x| (x, y)))
+        .filter(|&point| pixel(capture, point) != Some(colour))
+        .collect()
+}
+
+#[test]
+fn translucent_window_interior_is_not_darkened_by_its_shadow() {
+    let (capture, surface) = client_side_surface(0, HALF_TRANSPARENT_FILL)
+        .expect("open a translucent window whose geometry fills its surface");
+
+    let unlike = pixels_unlike(&capture, surface, BLENDED_COLOUR);
+    let first = unlike.first().map(|&point| (point, pixel(&capture, point)));
+
+    assert_eq!(
+        ((surface.width, surface.height), unlike.len(), first),
+        (
+            (WINDOW_WIDTH.cast_signed(), WINDOW_HEIGHT.cast_signed()),
+            0,
+            None
+        ),
+        "(surface size, interior pixels that differ from the {BLENDED_COLOUR:?} blend of the 50 % buffer and the background, first of them with its colour)"
+    );
+}
+
+#[test]
+fn shadow_still_reaches_the_window_edge() {
+    let (capture, surface) = client_side_surface(0, HALF_TRANSPARENT_FILL)
+        .expect("open a translucent window whose geometry fills its surface");
+
+    let adjacent = SIDES.map(|side| darkness(&capture, outside(surface, side, 0)));
+
+    assert_eq!(
+        adjacent.map(|value| value.is_some_and(|darker| darker > 0)),
+        [true; 4],
+        "(darker than the background on the pixel just outside the top, bottom, left and right edges): darkness was {adjacent:?}"
     );
 }
 

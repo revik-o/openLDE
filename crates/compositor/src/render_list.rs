@@ -56,8 +56,17 @@ where
                 .element(renderer, (identifier, bar, scale))
                 .into_iter()
                 .collect(),
-            WindowLayer::Shadow(frame, focused) => {
-                shadow_elements(renderer, scene.shadows, (frame, focused, scale))
+            WindowLayer::Shadow {
+                frame,
+                focused,
+                rounded,
+            } => {
+                let window = if rounded {
+                    CornerMask::covering(frame, scale)
+                } else {
+                    CornerMask::square(frame, scale)
+                };
+                shadow_elements(renderer, scene.shadows, (&window, focused, scale))
             }
         })
         .collect()

@@ -11,5 +11,5 @@ render_elements! {
     Memory = MemoryRenderBufferRenderElement<Backend>,
     Solid = SolidColorRenderElement,
     Clipped = CropRenderElement<WaylandSurfaceRenderElement<Backend>>,
-    Stretched = RescaleRenderElement<MemoryRenderBufferRenderElement<Backend>>,
+    Shadow = CropRenderElement<RescaleRenderElement<MemoryRenderBufferRenderElement<Backend>>>,
 }

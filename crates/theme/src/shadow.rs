@@ -1,12 +1,18 @@
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shadow {
     offset: (i32, i32),
-    strength: (u32, f32),
+    spread: ShadowSpread,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ShadowSpread {
+    pub(crate) blur_radius: u32,
+    pub(crate) opacity: f32,
 }
 
 impl Shadow {
-    pub(crate) const fn new(offset: (i32, i32), strength: (u32, f32)) -> Self {
-        Self { offset, strength }
+    pub(crate) const fn new(offset: (i32, i32), spread: ShadowSpread) -> Self {
+        Self { offset, spread }
     }
 
     pub const fn offset(&self) -> (i32, i32) {
@@ -14,10 +20,10 @@ impl Shadow {
     }
 
     pub const fn blur_radius(&self) -> u32 {
-        self.strength.0
+        self.spread.blur_radius
     }
 
     pub const fn opacity(&self) -> f32 {
-        self.strength.1
+        self.spread.opacity
     }
 }

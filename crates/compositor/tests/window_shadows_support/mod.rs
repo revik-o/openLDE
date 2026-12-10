@@ -17,9 +17,13 @@ pub use side::{SIDES, Side, outside};
 pub const BACKGROUND_COLOUR: [u8; 4] = [220, 220, 220, 255];
 pub const WINDOW_WIDTH: u32 = 200;
 pub const WINDOW_HEIGHT: u32 = 120;
+pub const OPAQUE_FILL: (u8, bool) = (255, true);
+pub const HALF_TRANSPARENT_FILL: (u8, bool) = (128, false);
 const NEAR: i32 = 2;
 const LEFT_BUTTON: u32 = 0x110;
 const GRIP: (i32, i32) = (20, 14);
+
+type Appearance = (DecorationPreference, Option<GeometryRectangle>, (u8, bool));
 
 #[derive(Builder)]
 pub struct ShadowDesktop {
@@ -98,15 +102,15 @@ impl ShadowDesktop {
     pub fn open_window(
         &mut self,
         title: &str,
-        (decoration, window_geometry): (DecorationPreference, Option<GeometryRectangle>),
+        (decoration, window_geometry, (alpha, opaque_buffer)): Appearance,
     ) -> Option<TestWindow> {
         let request = WindowRequest::builder()
             .title(title)
             .application_identifier("org.openlde.Shadows")
             .width(WINDOW_WIDTH)
             .height(WINDOW_HEIGHT)
-            .colour(Colour::opaque(32, 96, 160))
-            .opaque_buffer(true)
+            .colour(Colour::opaque(32, 96, 160).with_alpha(alpha))
+            .opaque_buffer(opaque_buffer)
             .decoration(decoration)
             .maybe_window_geometry(window_geometry)
             .build();
@@ -114,7 +118,7 @@ impl ShadowDesktop {
     }
 
     pub fn open_decorated(&mut self, title: &str) -> Option<TestWindow> {
-        self.open_window(title, (DecorationPreference::ServerSide, None))
+        self.open_window(title, (DecorationPreference::ServerSide, None, OPAQUE_FILL))
     }
 
     pub fn frame(&self, title: &str) -> Option<Rectangle> {

@@ -1,14 +1,39 @@
+use crate::shadow::ShadowSpread;
 use crate::{ColourScheme, Shadow};
 
 type FocusedAndUnfocused = (Shadow, Shadow);
 
 const LIGHT: FocusedAndUnfocused = (
-    Shadow::new((0, 16), (48, 0.45)),
-    Shadow::new((0, 6), (24, 0.22)),
+    Shadow::new(
+        (0, 16),
+        ShadowSpread {
+            blur_radius: 48,
+            opacity: 0.45,
+        },
+    ),
+    Shadow::new(
+        (0, 6),
+        ShadowSpread {
+            blur_radius: 24,
+            opacity: 0.22,
+        },
+    ),
 );
 const DARK: FocusedAndUnfocused = (
-    Shadow::new((0, 16), (48, 0.60)),
-    Shadow::new((0, 6), (24, 0.35)),
+    Shadow::new(
+        (0, 16),
+        ShadowSpread {
+            blur_radius: 48,
+            opacity: 0.60,
+        },
+    ),
+    Shadow::new(
+        (0, 6),
+        ShadowSpread {
+            blur_radius: 24,
+            opacity: 0.35,
+        },
+    ),
 );
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

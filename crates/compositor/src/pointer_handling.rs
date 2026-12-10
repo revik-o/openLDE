@@ -184,7 +184,7 @@ impl HeadlessState {
                 WindowLayer::TitleBar(identifier, bar) => {
                     part_at(bar, location).map(|part| Hit::TitleBar((identifier, part)))
                 }
-                WindowLayer::Shadow(..) => None,
+                WindowLayer::Shadow { .. } => None,
             })
     }
 

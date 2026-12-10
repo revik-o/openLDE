@@ -1,15 +1,18 @@
-use openlde_window_management::Rectangle;
 use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
-use smithay::backend::renderer::element::utils::RescaleRenderElement;
+use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRenderElement};
 use smithay::backend::renderer::{ImportAll, ImportMem, Renderer};
 use smithay::utils::{Logical, Physical, Rectangle as SmithayRectangle, Scale, Size};
 
-use crate::physical_area::physical_area;
+use crate::corner_mask::CornerMask;
 use crate::scene_element::SceneElement;
 use crate::shadow_textures::{ShadowTexture, ShadowTextures};
 
+const MIDDLE_QUAD: usize = 4;
+
 type Span = ((i32, i32), (i32, i32));
+
+type Covered = [SmithayRectangle<i32, Physical>];
 
 type Quad = (
     SmithayRectangle<i32, Logical>,
@@ -19,7 +22,7 @@ type Quad = (
 pub(crate) fn shadow_elements<Backend>(
     renderer: &mut Backend,
     textures: &ShadowTextures,
-    (frame, focused, scale): (Rectangle, bool, f64),
+    (window, focused, scale): (&CornerMask, bool, f64),
 ) -> Vec<SceneElement<Backend>>
 where
     Backend: Renderer + ImportAll + ImportMem,
@@ -28,8 +31,9 @@ where
     let Some(texture) = textures.texture(scale, focused) else {
         return Vec::new();
     };
-    quads(&texture, physical_area(frame, scale))
-        .filter_map(|quad| quad_element(renderer, &texture, (quad, scale)))
+    let covered: Vec<_> = window.solid_areas().collect();
+    quads(&texture, window.area())
+        .flat_map(|quad| uncovered_elements(renderer, &texture, (quad, &covered, scale)))
         .collect()
 }
 
@@ -50,7 +54,11 @@ fn quads(
     );
     rows.into_iter()
         .flat_map(move |row| columns.map(|column| quad(column, row)))
-        .filter(|(_, destination)| destination.size.w > 0 && destination.size.h > 0)
+        .enumerate()
+        .filter(|(position, (_, destination))| {
+            *position != MIDDLE_QUAD && destination.size.w > 0 && destination.size.h > 0
+        })
+        .map(|(_, quad)| quad)
 }
 
 fn spans((start, length): (i32, i32), (side, inset): (i32, i32)) -> [Span; 3] {
@@ -78,11 +86,31 @@ fn quad(column: Span, row: Span) -> Quad {
     )
 }
 
+fn uncovered_elements<Backend>(
+    renderer: &mut Backend,
+    texture: &ShadowTexture,
+    (quad, covered, scale): (Quad, &Covered, f64),
+) -> Vec<SceneElement<Backend>>
+where
+    Backend: Renderer + ImportAll + ImportMem,
+    Backend::TextureId: Send + Clone + 'static,
+{
+    let (_, destination) = quad;
+    destination
+        .subtract_rects(covered.iter().copied())
+        .into_iter()
+        .filter_map(|piece| {
+            let element = quad_element(renderer, texture, (quad, scale))?;
+            CropRenderElement::from_element(element, scale, piece).map(SceneElement::from)
+        })
+        .collect()
+}
+
 fn quad_element<Backend>(
     renderer: &mut Backend,
     texture: &ShadowTexture,
     ((source, destination), scale): (Quad, f64),
-) -> Option<SceneElement<Backend>>
+) -> Option<RescaleRenderElement<MemoryRenderBufferRenderElement<Backend>>>
 where
     Backend: Renderer + ImportAll + ImportMem,
     Backend::TextureId: Send + Clone + 'static,
@@ -97,12 +125,11 @@ where
         Kind::Unspecified,
     )
     .ok()?;
-    let stretched = RescaleRenderElement::from_element(
+    Some(RescaleRenderElement::from_element(
         element,
         destination.loc,
         stretch(source.size, destination.size, scale),
-    );
-    Some(SceneElement::from(stretched))
+    ))
 }
 
 fn stretch(source: Size<i32, Logical>, destination: Size<i32, Physical>, scale: f64) -> Scale<f64> {

@@ -1,0 +1,7 @@
+approve
+
+follow-up:
+1. crates/end_to_end_testing/src/colour.rs:14 and docs/architecture/crates/end_to_end_testing.md were changed by the test author (`Colour::with_alpha`) although the brief's "Files that may change" does not list them; the brief should have listed them. In the same function `.to_le_bytes()[0]` indexes an array where `u8::try_from(...).unwrap_or(u8::MAX)` says the intent without indexing (rule 9 spirit; clippy accepts the constant index).
+2. crates/compositor/src/shadow_quads.rs:103 builds one memory-buffer element per crop piece, so a server-side window's shadow is now about four pieces per corner arc row (roughly 4 × radius + 8 elements, doubled at scale 2) every frame, all from the same `MemoryRenderBuffer`. Elements from one buffer probably share one element id in the damage tracker; worth measuring element count and damage with many windows open and, if needed, merging each corner's arc rows into fewer rectangles.
+3. crates/compositor/src/shadow_quads.rs:11: `MIDDLE_QUAD = 4` depends on the row-major order of the 3 × 3 grid built in `quads`; the subtraction of `solid_areas` already removes the middle quad entirely, so the index filter could go, or the grid could be built without its middle cell.
+4. No test covers the server-side case of the brief's corner note (shadow fills the outside of the rounded corner curve but not the window); the acceptance tests use a square client-side window only. A test for a translucent server-side window's corner pixels would guard `CornerMask::solid_areas`.

@@ -13,7 +13,7 @@ Design tokens taken from the exports in `app-refs/`: colours, spacing, radii and
 
 `ColourScheme` selects light or dark values. `TitleBarTokens::for_scheme` returns the corresponding `Colour` values and geometry; callers pass those values to title-bar rendering. The tokens are compile-time constants, so runtime code does not read design exports.
 
-`ShadowTokens::for_scheme` returns the `Shadow` of a focused and of an unfocused window (ADR-0035): offset, blur radius and opacity, in logical pixels: focused 0/16 px, 48 px blur, opacity 0.45 (dark 0.60); unfocused 0/6 px, 24 px blur, opacity 0.22 (dark 0.35).
+`ShadowTokens::for_scheme` returns the `Shadow` of a focused and of an unfocused window (ADR-0035): offset, blur radius and opacity (the last two held together as the crate-private `ShadowSpread`), in logical pixels: focused 0/16 px, 48 px blur, opacity 0.45 (dark 0.60); unfocused 0/6 px, 24 px blur, opacity 0.22 (dark 0.35).
 
 ## Boundaries
 

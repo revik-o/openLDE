@@ -30,6 +30,30 @@ impl CornerMask {
         }
     }
 
+    pub(crate) fn square(frame: Rectangle, scale: f64) -> Self {
+        Self {
+            area: physical_area(frame, scale),
+            radius: 0,
+        }
+    }
+
+    pub(crate) fn area(&self) -> SmithayRectangle<i32, Physical> {
+        self.area
+    }
+
+    pub(crate) fn solid_areas(&self) -> impl Iterator<Item = SmithayRectangle<i32, Physical>> {
+        let radius = i32::from(self.radius);
+        let mut middle = self.area;
+        middle.loc.y += radius;
+        middle.size.h = (middle.size.h - 2 * radius).max(0);
+        once(middle).chain((0..self.radius).flat_map(|row| {
+            let bottom = self.solid_span(row, self.solid_start(row));
+            let mut top = bottom;
+            top.loc.y = self.area.loc.y + i32::from(row);
+            [top, bottom]
+        }))
+    }
+
     pub(crate) fn pieces(&self) -> impl Iterator<Item = MaskPiece> {
         let mut body = self.area;
         body.size.h -= i32::from(self.radius);
@@ -37,17 +61,25 @@ impl CornerMask {
     }
 
     fn row_pieces(&self, row: u16) -> impl Iterator<Item = MaskPiece> {
-        let solid = (0..self.radius)
-            .find(|column| self.coverage(*column, row) >= 1.0)
-            .unwrap_or(self.radius);
-        let inset = i32::from(solid);
-        let span = self.strip(row, (inset, self.area.size.w - 2 * inset));
+        let solid = self.solid_start(row);
+        let span = self.solid_span(row, solid);
         let edges = (0..solid).flat_map(move |column| {
             let coverage = self.coverage(column, row);
             let mirrored = self.area.size.w - 1 - i32::from(column);
             [i32::from(column), mirrored].map(|offset| (self.strip(row, (offset, 1)), coverage))
         });
         once((span, 1.0)).chain(edges.filter(|(_, coverage)| *coverage > 0.0))
+    }
+
+    fn solid_start(&self, row: u16) -> u16 {
+        (0..self.radius)
+            .find(|column| self.coverage(*column, row) >= 1.0)
+            .unwrap_or(self.radius)
+    }
+
+    fn solid_span(&self, row: u16, start: u16) -> SmithayRectangle<i32, Physical> {
+        let inset = i32::from(start);
+        self.strip(row, (inset, self.area.size.w - 2 * inset))
     }
 
     fn strip(&self, row: u16, (offset, width): (i32, i32)) -> SmithayRectangle<i32, Physical> {

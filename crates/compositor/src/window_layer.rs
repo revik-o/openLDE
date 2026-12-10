@@ -13,7 +13,11 @@ use crate::window_registry::WindowRegistry;
 pub(crate) enum WindowLayer {
     Surface(PlacedSurface, Option<Rectangle>),
     TitleBar(WindowIdentifier, Rectangle),
-    Shadow(Rectangle, bool),
+    Shadow {
+        frame: Rectangle,
+        focused: bool,
+        rounded: bool,
+    },
 }
 
 impl WindowLayer {
@@ -32,7 +36,7 @@ impl WindowLayer {
     pub(crate) fn surface(self) -> Option<PlacedSurface> {
         match self {
             Self::Surface(placed, _) => Some(placed),
-            Self::TitleBar(..) | Self::Shadow(..) => None,
+            Self::TitleBar(..) | Self::Shadow { .. } => None,
         }
     }
 }
@@ -55,9 +59,13 @@ impl WindowRegistry {
 
     fn shadow(&self, identifier: WindowIdentifier) -> Option<WindowLayer> {
         let frame = self.frame(identifier)?;
-        let casts = self.title_bar(identifier).is_some()
-            || fills_its_surface(self.toplevel(identifier)?.wl_surface());
-        casts.then(|| WindowLayer::Shadow(frame, self.focused() == Some(identifier)))
+        let rounded = self.title_bar(identifier).is_some();
+        let casts = rounded || fills_its_surface(self.toplevel(identifier)?.wl_surface());
+        casts.then(|| WindowLayer::Shadow {
+            frame,
+            focused: self.focused() == Some(identifier),
+            rounded,
+        })
     }
 }
 
