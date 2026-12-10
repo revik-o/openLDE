@@ -3511,6 +3511,29 @@
       "routing": {}
     },
     {
+      "id": "T-1124",
+      "title": "Ctrl-C during the tests also ends the sessions they started",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1121"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/captured_output.rs::an_interrupted_test_binary_leaves_no_captured_process_running",
+        "crates/end_to_end_testing/tests/captured_output.rs::a_slow_drain_of_a_closed_pipe_is_not_reported_as_a_holder"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": "Ctrl-C during scripts/test while nested tests run leaves no openlde window open",
+      "status": "todo",
+      "routing": {}
+    },
+    {
       "id": "T-1052",
       "title": "Services runtime: tokio worker thread, supervised tasks, channel into calloop",
       "milestone": "M1",
