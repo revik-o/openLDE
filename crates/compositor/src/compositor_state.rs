@@ -28,6 +28,7 @@ use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
 
 use crate::input_action::InputAction;
+use crate::linux_dmabuf::LinuxDmabuf;
 use crate::offscreen_output::OffscreenOutput;
 use crate::output_registry::OutputRegistry;
 use crate::pointer_cursor::PointerCursor;
@@ -65,6 +66,8 @@ pub(crate) struct HeadlessState {
     pub(crate) popups: PopupManager,
     pub(crate) popup_grab: Option<PopupGrab<Self>>,
     pub(crate) shared_memory: ShmState,
+    #[builder(default)]
+    pub(crate) linux_dmabuf: LinuxDmabuf,
     pub(crate) data_device: DataDeviceState,
     pub(crate) primary_selection: PrimarySelectionState,
     pub(crate) surfaces: HashMap<WlSurface, SurfaceIdentifier>,

@@ -2,6 +2,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use bon::Builder;
 use openlde_configuration::KeyboardLayout;
+use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::reexports::calloop::{EventLoop, EventSource};
 use smithay::reexports::wayland_server::ListeningSocket;
 
@@ -28,6 +29,8 @@ pub(crate) trait MessageHandler: Sized + 'static {
     type Message: Copy + 'static;
 
     const CONTENT_CHANGED: Self::Message;
+
+    fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool;
 
     fn handle(
         &mut self,
@@ -100,6 +103,7 @@ impl<Handler: MessageHandler> BackendLoop<Handler> {
         let mut outcome = Ok(());
         event_loop
             .run(None, &mut state, |state| {
+                state.answer_dmabuf_imports(|dmabuf| handler.import_dmabuf(dmabuf));
                 let handled = messages
                     .try_iter()
                     .try_for_each(|message| handler.handle(message, state));

@@ -1450,3 +1450,13 @@ For the lead; nothing waits for an answer.
 
 
 Answer: (lead) 1 done (cc53b54). 2 A: `TryExec` is the plain path. 3 A: follow the specification; a prefix with `%` is rare enough to leave unverified.
+
+## Q-0064 (2026-12-13) T-1046: the brief's test name `invalid_dmabuf_params_are_rejected`
+
+For the lead; nothing waits for an answer.
+
+The brief and `tasks.json` name the test `invalid_dmabuf_params_are_rejected`, which the
+`full-names` rule rejects (`params` -> `parameters`). The test is written as
+`invalid_dmabuf_parameters_are_rejected`. Recommendation: rename it in both files.
+
+Answer: (lead) done in the brief and `tasks.json`.

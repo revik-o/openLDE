@@ -2,12 +2,14 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
 use bon::Builder;
+use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::allocator::format::FormatSet;
 use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
 use smithay::backend::drm::{
     DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmEvent, DrmNode, NodeType,
 };
+use smithay::backend::renderer::ImportDma;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
 use smithay::backend::renderer::multigpu::{GpuManager, MultiRenderer};
@@ -91,6 +93,25 @@ impl DrmGraphics {
         let mut renderer = self.renderer()?;
         let gles: &mut GlesRenderer = renderer.as_mut();
         Ok(gles.egl_context().dmabuf_render_formats().clone())
+    }
+
+    pub(crate) fn advertise_dmabuf(
+        &mut self,
+        state: &mut HeadlessState,
+    ) -> Result<(), CompositorError> {
+        let formats = self.render_formats()?;
+        state.advertise_dmabuf(Some(self.render_node.dev_id()), formats)
+    }
+
+    pub(crate) fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool {
+        let render_node = self.render_node;
+        let imported = self
+            .renderer()
+            .is_ok_and(|mut renderer| renderer.import_dmabuf(dmabuf, None).is_ok());
+        if imported && dmabuf.node().is_none() {
+            dmabuf.set_node(render_node);
+        }
+        imported
     }
 
     pub(crate) fn scanout_allocator(&self) -> ScanoutAllocator {

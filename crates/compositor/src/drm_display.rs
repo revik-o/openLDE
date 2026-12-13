@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use bon::Builder;
 use openlde_window_management::OutputIdentifier;
+use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::renderer::Color32F;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
@@ -125,6 +126,10 @@ impl MessageHandler for DrmDisplay {
     type Message = DrmMessage;
 
     const CONTENT_CHANGED: DrmMessage = DrmMessage::ContentChanged;
+
+    fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool {
+        self.graphics.import_dmabuf(dmabuf)
+    }
 
     fn handle(
         &mut self,

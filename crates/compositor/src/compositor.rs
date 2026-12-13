@@ -148,6 +148,7 @@ fn run(
     (ready, requests): ThreadChannels,
 ) -> Result<(), CompositorError> {
     let (mut event_loop, mut state, display) = serve_clients(socket, offscreen, || {})?;
+    state.advertise_offscreen_dmabuf()?;
     state.add_keyboard(&keyboard_layout)?;
     state.open_terminal = open_terminal;
     outputs
@@ -159,7 +160,9 @@ fn run(
         .send(stop_channel(&loop_handle, event_loop.get_signal())?)
         .map_err(|_| CompositorError::Unavailable)?;
     event_loop
-        .run(None, &mut state, |_| {})
+        .run(None, &mut state, |state| {
+            state.answer_dmabuf_imports(|_| false);
+        })
         .map_err(|_| CompositorError::Unavailable)?;
     let clients = state.disconnect_clients();
     with_display(&display, |display| {

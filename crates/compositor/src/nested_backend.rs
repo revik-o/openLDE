@@ -1,9 +1,11 @@
 use bon::Builder;
 use openlde_window_management::OutputRecord;
-use smithay::backend::renderer::Color32F;
+use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::backend::egl::EGLDevice;
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::RenderElementStates;
 use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::backend::renderer::{Color32F, ImportDma};
 use smithay::backend::winit::{WinitEventLoop, WinitGraphicsBackend, init_from_attributes};
 use smithay::reexports::wayland_server::ListeningSocket;
 use smithay::reexports::winit::dpi::LogicalSize;
@@ -51,6 +53,8 @@ impl NestedBackend {
         let (window, host_events) = open_window(inputs.0.background())?;
         let record = window.output_record()?;
         Self::serve(socket, inputs, |event_loop, state, sender| {
+            let mut window = window;
+            window.advertise_dmabuf(state)?;
             state.connect_output(record)?;
             follow_host(event_loop, (host_events, window.view), sender)?;
             Ok(window)
@@ -62,6 +66,10 @@ impl MessageHandler for HostWindow {
     type Message = HostMessage;
 
     const CONTENT_CHANGED: HostMessage = HostMessage::ContentChanged;
+
+    fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool {
+        self.backend.renderer().import_dmabuf(dmabuf, None).is_ok()
+    }
 
     fn handle(
         &mut self,
@@ -81,6 +89,16 @@ impl MessageHandler for HostWindow {
 impl HostWindow {
     fn output_record(&self) -> Result<OutputRecord, CompositorError> {
         self.view.output_record(self.backend.window_size())
+    }
+
+    fn advertise_dmabuf(&mut self, state: &mut HeadlessState) -> Result<(), CompositorError> {
+        let renderer = self.backend.renderer();
+        let formats = renderer.dmabuf_formats();
+        let render_node = EGLDevice::device_for_display(renderer.egl_context().display())
+            .and_then(|device| device.try_get_render_node())
+            .ok()
+            .flatten();
+        state.advertise_dmabuf(render_node.map(|node| node.dev_id()), formats)
     }
 
     fn draw(&mut self, state: &mut HeadlessState) -> Result<(), CompositorError> {
