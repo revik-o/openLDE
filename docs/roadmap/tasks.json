@@ -1920,7 +1920,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "T-1021 audit item 1: the next initial configure is sent during unmap, so a later empty commit gets none."
     },
     {
       "id": "T-1079",
@@ -10539,6 +10540,32 @@
           "rounds": 1
         }
       }
+    },
+    {
+      "id": "T-1126",
+      "title": "xdg-decoration follow-ups from the T-1021 audit",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1021"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/decorations.rs::version_one_rejects_a_decoration_for_a_mapped_toplevel",
+        "crates/compositor/tests/decorations.rs::mode_changes_at_commit_after_acknowledgement",
+        "crates/compositor/tests/decorations.rs::server_side_mode_survives_a_remap",
+        "crates/compositor/tests/decorations.rs::destroying_the_decoration_during_unmap_shows_client_side"
+      ],
+      "files": [
+        "crates/compositor/src/decoration_handler.rs",
+        "crates/compositor/src/compositor_state.rs",
+        "crates/compositor/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
