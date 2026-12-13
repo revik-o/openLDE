@@ -124,10 +124,18 @@ impl DecorationClient {
     }
 
     pub fn request_mode(&mut self, mode: Mode) -> ClientResult<()> {
-        self.decoration
-            .as_ref()
-            .ok_or("no decoration")?
-            .set_mode(mode);
+        self.send_to_decoration(|decoration| decoration.set_mode(mode))
+    }
+
+    pub fn unset_mode(&mut self) -> ClientResult<()> {
+        self.send_to_decoration(ZxdgToplevelDecorationV1::unset_mode)
+    }
+
+    fn send_to_decoration(
+        &mut self,
+        send: impl FnOnce(&ZxdgToplevelDecorationV1),
+    ) -> ClientResult<()> {
+        send(self.decoration.as_ref().ok_or("no decoration")?);
         self.roundtrip()
     }
 

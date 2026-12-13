@@ -5,9 +5,8 @@ use openlde_shell_interface::{TitleBarLayout, TitleBarPart};
 use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::Rectangle;
 
-use crate::decorations_support::{area_pixels, pixels_where, whole_frame_pixels};
+use crate::decorations_support::{area_pixels, pixels_where, whole_frame_pixels, window_request};
 use crate::support::start_compositor;
-use crate::window_request;
 
 pub const WINDOW_WIDTH: i32 = 200;
 pub const WINDOW_HEIGHT: i32 = 120;
@@ -129,4 +128,35 @@ pub fn assert_without_title_bar(observed: &Observed, preference: DecorationPrefe
         "a window at {:?} in {preference:?} mode must have its frame equal to its content and no pixel of the surface/titlebar colour",
         observed.content
     );
+}
+
+pub fn resized_bar_findings(
+    capture: &CapturedFrame,
+    content: Rectangle,
+    window_width: i32,
+) -> (bool, bool) {
+    let colours = title_bar_colours();
+    let added = band_pixels(
+        content,
+        content.x + WINDOW_WIDTH,
+        window_width - WINDOW_WIDTH,
+    );
+    let close = close_button_pixels(&layout_for(window_width), content);
+    let drawn = |colour: [u8; 4]| !colours.contains(&colour) && colour != BACKGROUND_COLOUR;
+    (
+        pixels_where(capture, &added, |colour| colours.contains(&colour)) > 0,
+        pixels_where(capture, &close, drawn) > 0,
+    )
+}
+
+pub fn shown_title_bar(running: &RunningCompositor, title: &str) -> Option<(i32, bool)> {
+    let content = content_geometry(running, title)?;
+    let frame = frame_of(running, title)?;
+    let capture = running.render_frame().ok()?;
+    let colours = title_bar_colours();
+    let painted = pixels_where(&capture, &whole_frame_pixels(&capture), |colour| {
+        colours.contains(&colour)
+    });
+    let half_a_bar = (WINDOW_WIDTH * TITLE_BAR_HEIGHT / 2).unsigned_abs() as usize;
+    Some((frame.height - content.height, painted > half_a_bar))
 }

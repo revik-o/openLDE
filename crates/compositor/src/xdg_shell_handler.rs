@@ -130,13 +130,13 @@ impl HeadlessState {
         match (committed_size(committed), listed) {
             (Some(_), false) => self.enter_window_list(committed),
             (None, true) => self.unmap(committed),
-            (Some(size), true) => self.follow_size(committed, size),
+            (Some(size), true) => self.follow_commit(committed, size),
             (None, false) => {}
         }
     }
 
-    fn follow_size(&mut self, committed: &WlSurface, size: Size) {
-        if self.windows.follow_size(committed, size) {
+    fn follow_commit(&mut self, committed: &WlSurface, size: Size) {
+        if self.windows.follow_commit(committed, size) {
             self.refresh_title_bars(None);
             self.refresh_pointer_focus();
         }

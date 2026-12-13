@@ -1,4 +1,5 @@
-use openlde_compositor::CapturedFrame;
+use openlde_compositor::{CapturedFrame, DecorationMode as CompositorMode, ToplevelSnapshot};
+use openlde_end_to_end_testing::{Colour, DecorationPreference, WindowRequest};
 
 pub fn pixels_where(
     frame: &CapturedFrame,
@@ -22,4 +23,22 @@ pub fn area_pixels((left, top, width, height): (i32, i32, u32, u32)) -> Vec<(u32
         .flat_map(|y| (left..left + width.cast_signed()).map(move |x| (x, y)))
         .filter_map(|(x, y)| Some((u32::try_from(x).ok()?, u32::try_from(y).ok()?)))
         .collect()
+}
+
+pub fn window_request(title: &str, preference: DecorationPreference) -> WindowRequest {
+    WindowRequest::builder()
+        .title(title)
+        .application_identifier("org.openlde.Decorations")
+        .width(200)
+        .height(120)
+        .colour(Colour::opaque(32, 96, 160))
+        .decoration(preference)
+        .build()
+}
+
+pub fn recorded_mode(snapshots: &[ToplevelSnapshot], title: &str) -> Option<CompositorMode> {
+    snapshots
+        .iter()
+        .find(|snapshot| snapshot.title() == title)
+        .map(ToplevelSnapshot::decoration_mode)
 }

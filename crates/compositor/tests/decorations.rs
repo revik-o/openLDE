@@ -7,10 +7,8 @@ mod support;
 mod title_bar_findings_support;
 mod toplevel_support;
 
-use openlde_compositor::{DecorationMode as CompositorMode, ToplevelSnapshot};
-use openlde_end_to_end_testing::{
-    Colour, DecorationMode as ClientMode, DecorationPreference, TestClient, WindowRequest,
-};
+use openlde_compositor::DecorationMode as CompositorMode;
+use openlde_end_to_end_testing::{DecorationMode as ClientMode, DecorationPreference, TestClient};
 use openlde_window_management::Rectangle;
 use wayland_client::Proxy;
 use wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1::{
@@ -22,35 +20,16 @@ use activation_support::{
     two_windows_apart,
 };
 use decoration_client_support::{DecorationClient, mapped_and_mode, show_server_side_window};
-use decorations_support::pixels_where;
+use decorations_support::{recorded_mode, window_request};
 use support::start_compositor;
 use title_bar_findings_support::{
-    BACKGROUND_COLOUR, TITLE_BAR_HEIGHT, WINDOW_WIDTH, assert_without_title_bar, band_pixels,
-    close_button_pixels, content_geometry, expected_frame, frame_of, layout_for, observe_window,
-    title_bar_colours, title_bar_findings,
+    TITLE_BAR_HEIGHT, assert_without_title_bar, content_geometry, expected_frame, frame_of,
+    observe_window, resized_bar_findings, shown_title_bar, title_bar_findings,
 };
 
 const RESIZED_WIDTH: i32 = 320;
 const RESIZED_HEIGHT: i32 = 160;
 const CONTENT_COLOUR: [u8; 4] = [32, 96, 160, 255];
-
-fn window_request(title: &str, preference: DecorationPreference) -> WindowRequest {
-    WindowRequest::builder()
-        .title(title)
-        .application_identifier("org.openlde.Decorations")
-        .width(200)
-        .height(120)
-        .colour(Colour::opaque(32, 96, 160))
-        .decoration(preference)
-        .build()
-}
-
-fn recorded_mode(snapshots: &[ToplevelSnapshot], title: &str) -> Option<CompositorMode> {
-    snapshots
-        .iter()
-        .find(|snapshot| snapshot.title() == title)
-        .map(ToplevelSnapshot::decoration_mode)
-}
 
 #[test]
 fn server_side_mode_is_negotiated() {
@@ -163,14 +142,6 @@ fn title_bar_follows_a_window_that_resizes_itself() {
 
     let content = content_geometry(&running, "Growing").expect("read the resized content");
     let capture = running.render_frame().expect("render a frame");
-    let colours = title_bar_colours();
-    let added = band_pixels(
-        content,
-        content.x + WINDOW_WIDTH,
-        RESIZED_WIDTH - WINDOW_WIDTH,
-    );
-    let close = close_button_pixels(&layout_for(RESIZED_WIDTH), content);
-    let drawn = |colour: [u8; 4]| !colours.contains(&colour) && colour != BACKGROUND_COLOUR;
     let expected = Rectangle::builder()
         .x(before.x)
         .y(before.y)
@@ -180,10 +151,9 @@ fn title_bar_follows_a_window_that_resizes_itself() {
     assert_eq!(
         (
             frame_of(&running, "Growing"),
-            pixels_where(&capture, &added, |colour| colours.contains(&colour)) > 0,
-            pixels_where(&capture, &close, drawn) > 0,
+            resized_bar_findings(&capture, content, RESIZED_WIDTH),
         ),
-        (Some(expected), true, true),
+        (Some(expected), (true, true)),
         "a server-side window framed at {before:?} that commits {RESIZED_WIDTH}x{RESIZED_HEIGHT} must keep its frame origin, have a frame of the new width with the {TITLE_BAR_HEIGHT} px bar on top, the surface/titlebar colour above the added width and its close button drawn at the new right edge"
     );
 }
@@ -291,5 +261,34 @@ fn title_bar_repaints_when_the_window_is_activated() {
             [Some(ACTIVE_INKS), Some(INACTIVE_INKS)]
         ),
         "[title, glyph] inks of the [first, second] bars, before and after the first window is clicked: each bar must be repainted as active or inactive when its window gains or loses activation"
+    );
+}
+
+#[test]
+fn mode_change_after_mapping_adds_or_removes_the_title_bar() {
+    let title = "decor_switch";
+    let (running, mut client) = show_server_side_window(title).expect("show a server-side window");
+    let observe = || shown_title_bar(&running, title);
+
+    client
+        .request_mode(Mode::ClientSide)
+        .expect("ask for client-side mode");
+    client.acknowledge().expect("acknowledge client-side mode");
+    let uncommitted = observe();
+    client.commit().expect("commit client-side mode");
+    let client_side = observe();
+    client.unset_mode().expect("unset the mode");
+    client.acknowledge().expect("acknowledge the default mode");
+    client.commit().expect("commit the default mode");
+    let unset = observe();
+    client.destroy_decoration();
+    client.commit().expect("commit without the decoration");
+
+    let with_bar = Some((TITLE_BAR_HEIGHT, true));
+    let without_bar = Some((0, false));
+    assert_eq!(
+        [uncommitted, client_side, unset, observe()],
+        [with_bar, without_bar, with_bar, without_bar],
+        "(frame height above the content, title bar drawn) before the client-side commit, after it, after unset_mode and after destroying the decoration"
     );
 }

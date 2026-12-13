@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::iter::successors;
+use std::mem::replace;
 
 use bon::Builder;
 use openlde_shell_interface::TitleBarPart;
@@ -58,15 +59,9 @@ impl WindowRegistry {
             .application_identifier(application_identifier)
             .build();
         self.windows.add(record);
-        let title_bar_height = match decoration_mode(&toplevel) {
-            DecorationMode::ServerSide => TitleBarTokens::for_scheme(ColourScheme::DEFAULT)
-                .height()
-                .cast_signed(),
-            DecorationMode::ClientSide => 0,
-        };
         let listed = ListedToplevel::builder()
+            .title_bar_height(decorated_bar_height(&toplevel))
             .toplevel(toplevel)
-            .title_bar_height(title_bar_height)
             .build();
         self.toplevels.insert(identifier, listed);
     }
@@ -88,10 +83,23 @@ impl WindowRegistry {
         self.remember_origins();
     }
 
-    pub(crate) fn follow_size(&mut self, surface: &WlSurface, content: Size) -> bool {
+    pub(crate) fn follow_commit(&mut self, surface: &WlSurface, content: Size) -> bool {
         let Some(identifier) = self.identifier_of(surface) else {
             return false;
         };
+        let decoration_changed = self.follow_decoration(identifier);
+        let resized = self.follow_size(identifier, content);
+        decoration_changed || resized
+    }
+
+    fn follow_decoration(&mut self, identifier: WindowIdentifier) -> bool {
+        self.toplevels.get_mut(&identifier).is_some_and(|listed| {
+            let height = decorated_bar_height(&listed.toplevel);
+            replace(&mut listed.title_bar_height, height) != height
+        })
+    }
+
+    fn follow_size(&mut self, identifier: WindowIdentifier, content: Size) -> bool {
         let Some(frame) = self.windows.geometry(identifier) else {
             return false;
         };
@@ -276,5 +284,14 @@ impl WindowRegistry {
                 let geometry = self.windows.geometry(*identifier);
                 listed.origin = geometry.map(|geometry| (geometry.x, geometry.y));
             });
+    }
+}
+
+fn decorated_bar_height(toplevel: &ToplevelSurface) -> i32 {
+    match decoration_mode(toplevel) {
+        DecorationMode::ServerSide => TitleBarTokens::for_scheme(ColourScheme::DEFAULT)
+            .height()
+            .cast_signed(),
+        DecorationMode::ClientSide => 0,
     }
 }
