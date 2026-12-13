@@ -119,6 +119,7 @@ impl HeadlessState {
             .or(on_title_bar);
         if clicked.is_some_and(|identifier| self.windows.focus(identifier)) {
             self.synchronize_keyboard_focus();
+            self.refresh_title_bars(None);
         }
     }
 
@@ -157,8 +158,9 @@ impl HeadlessState {
         };
         if self.pressed_buttons.is_empty() && self.surface_under(location) != self.pointer_focus {
             self.move_pointer(location, InputTime::now());
+        } else {
+            self.follow_title_bar_hover();
         }
-        self.follow_title_bar_hover();
     }
 
     pub(crate) fn title_bar_under_pointer(&self) -> Option<TitleBarTarget> {

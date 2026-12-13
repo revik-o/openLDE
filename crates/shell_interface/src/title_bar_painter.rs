@@ -148,14 +148,24 @@ fn paint_button(canvas: &mut Pixmap, layout: &TitleBarLayout, part: TitleBarPart
                 width: layout.tokens().button_glyph_stroke(),
                 ..Stroke::default()
             };
+            let (_, colour) = title_and_glyph_colours(layout);
             canvas.stroke_path(
                 &path,
-                &paint_for(layout.tokens().button_glyph()),
+                &paint_for(colour),
                 &stroke,
                 Transform::identity(),
                 None,
             );
         }
+    }
+}
+
+fn title_and_glyph_colours(layout: &TitleBarLayout) -> (Colour, Colour) {
+    let tokens = layout.tokens();
+    if layout.active() {
+        (tokens.title_text(), tokens.active_button_glyph())
+    } else {
+        (tokens.inactive_title_text(), tokens.button_glyph())
     }
 }
 
@@ -191,7 +201,7 @@ fn paint_title(canvas: &mut Pixmap, layout: &TitleBarLayout, title: &str) {
     };
     let mut cache = SwashCache::new();
     let top = top.saturating_add(text.capital_centring_shift(&mut cache));
-    let colour = layout.tokens().title_text();
+    let (colour, _) = title_and_glyph_colours(layout);
     let base = Color::rgba(colour.red(), colour.green(), colour.blue(), colour.alpha());
     let columns = 0..i64::from(width);
     buffer.draw(

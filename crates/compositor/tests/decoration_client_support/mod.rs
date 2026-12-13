@@ -3,6 +3,7 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 
 use bon::Builder;
+use openlde_compositor::{DecorationMode as CompositorMode, RunningCompositor};
 use wayland_client::{
     Connection, Dispatch, EventQueue, QueueHandle, WEnum,
     backend::protocol::ProtocolError,
@@ -24,6 +25,7 @@ use wayland_protocols::xdg::shell::client::{
 
 use crate::buffer_support::attach_buffer;
 use crate::registry_support::GlobalNames;
+use crate::support::start_compositor;
 use crate::toplevel_support::create_toplevel;
 
 const WIDTH: i32 = 200;
@@ -182,4 +184,21 @@ impl DecorationClient {
     pub fn protocol_error(&self) -> Option<ProtocolError> {
         self.connection.protocol_error()
     }
+}
+
+pub fn mapped_and_mode(running: &RunningCompositor) -> Option<(bool, CompositorMode)> {
+    running
+        .toplevel_snapshots()
+        .ok()?
+        .first()
+        .map(|snapshot| (snapshot.is_mapped(), snapshot.decoration_mode()))
+}
+
+pub fn show_server_side_window(name: &str) -> Option<(RunningCompositor, DecorationClient)> {
+    let running = start_compositor(name).ok()?;
+    let mut client = DecorationClient::connect(running.socket_path(), name).ok()?;
+    client.decorate();
+    client.show().ok()?;
+    let shown = mapped_and_mode(&running) == Some((true, CompositorMode::ServerSide));
+    shown.then_some((running, client))
 }

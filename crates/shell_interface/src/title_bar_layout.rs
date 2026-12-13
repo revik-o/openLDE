@@ -8,6 +8,8 @@ pub struct TitleBarLayout {
     window_width: u32,
     tokens: TitleBarTokens,
     hovered: Option<TitleBarPart>,
+    #[builder(default)]
+    active: bool,
 }
 
 impl TitleBarLayout {
@@ -17,6 +19,10 @@ impl TitleBarLayout {
 
     pub(crate) fn hovered(&self) -> Option<TitleBarPart> {
         self.hovered
+    }
+
+    pub(crate) fn active(&self) -> bool {
+        self.active
     }
 
     pub(crate) fn window_width(&self) -> u32 {

@@ -1,0 +1,4 @@
+changes required:
+1. crates/shell_interface/src/title_bar_painter.rs:202 breaks the brief's inactive title style. When a user switches focus to another window, the former window's title still uses `text/primary`. Use `text/secondary` for inactive titles. Both acceptance checks fail on this colour.
+2. crates/shell_interface/src/title_bar_painter.rs:164 breaks the brief's active glyph token requirement. When a window becomes active, its button glyphs take their colour from `text/primary`. The current values match `icon/strong` in both schemes, but the painter must use the `icon/strong` token. Q-0065 tracks the theme scope needed for both colour changes.
+3. docs/roadmap/briefs/T-1091.md:21 names an acceptance test that selects zero tests when run by that name. Update the brief and `docs/roadmap/tasks.json:10406` to name the existing `inactive_title_bar_has_a_dimmed_title_and_buttons` test at `crates/shell_interface/tests/title_bar.rs:107`.

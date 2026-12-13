@@ -7,7 +7,7 @@ Design tokens taken from the exports in `app-refs/`: colours, spacing, radii and
 - One token set per scheme, chosen at runtime; switching announces the colour scheme to apps through the portal backend.
 - Tokens are data, not code paths: shell code asks for `surface_background`, never for a hex value.
 - `Colour` stores four RGBA byte channels constructed from `[red, green, blue, alpha]` and exposes each channel as a `u8`.
-- `TitleBarTokens::for_scheme` provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `icon/default`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (28 px height, 12 px button diameter, 20 px button spacing, 5 px corner radius, per ADR-0028 and ADR-0032). The provisional button glyphs use a 6 px square and a 1 px stroke. `ColourScheme::DEFAULT` is `Dark` (ADR-0029). The title is set at 13 px in weight 500 (Medium).
+- `TitleBarTokens::for_scheme` provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `text/secondary`, `icon/default`, `icon/strong`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (28 px height, 12 px button diameter, 20 px button spacing, 5 px corner radius, per ADR-0028 and ADR-0032). The provisional button glyphs use a 6 px square and a 1 px stroke. `ColourScheme::DEFAULT` is `Dark` (ADR-0029). The title is set at 13 px in weight 500 (Medium). An active bar uses `title_text` (`text/primary`) and `active_button_glyph` (`icon/strong`), an inactive one `inactive_title_text` (`text/secondary`) and `button_glyph` (`icon/default`).
 
 ## Main types and data flow
 
@@ -46,6 +46,7 @@ shadow_tokens.rs: impl ShadowTokens: const fn focused(&self) -> Shadow
 shadow_tokens.rs: impl ShadowTokens: const fn for_scheme(scheme: ColourScheme) -> Self
 shadow_tokens.rs: impl ShadowTokens: const fn unfocused(&self) -> Shadow
 shadow_tokens.rs: struct ShadowTokens
+title_bar_tokens.rs: impl TitleBarTokens: const fn active_button_glyph(&self) -> Colour
 title_bar_tokens.rs: impl TitleBarTokens: const fn background(&self) -> Colour
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_diameter(&self) -> u32
 title_bar_tokens.rs: impl TitleBarTokens: const fn button_glyph(&self) -> Colour
@@ -57,6 +58,7 @@ title_bar_tokens.rs: impl TitleBarTokens: const fn close_hover_background(&self)
 title_bar_tokens.rs: impl TitleBarTokens: const fn corner_radius(&self) -> u32
 title_bar_tokens.rs: impl TitleBarTokens: const fn for_scheme(scheme: ColourScheme) -> Self
 title_bar_tokens.rs: impl TitleBarTokens: const fn height(&self) -> u32
+title_bar_tokens.rs: impl TitleBarTokens: const fn inactive_title_text(&self) -> Colour
 title_bar_tokens.rs: impl TitleBarTokens: const fn title_font_size(&self) -> f32
 title_bar_tokens.rs: impl TitleBarTokens: const fn title_font_weight(&self) -> u16
 title_bar_tokens.rs: impl TitleBarTokens: const fn title_text(&self) -> Colour

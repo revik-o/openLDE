@@ -20,6 +20,7 @@ pub(crate) struct TitleBarKey {
     width: u32,
     scheme: ColourScheme,
     hovered: Option<TitleBarPart>,
+    active: bool,
 }
 
 impl TitleBarKey {
@@ -36,6 +37,7 @@ impl TitleBarKey {
             .window_width(self.width)
             .tokens(self.tokens())
             .maybe_hovered(self.hovered)
+            .active(self.active)
             .build();
         TitleBarPainter::paint_with_title(&layout, &self.title)
     }

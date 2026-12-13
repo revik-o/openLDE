@@ -12,12 +12,16 @@ const TITLE_FONT_WEIGHT: u16 = 500;
 const LIGHT_BACKGROUND: Colour = Colour::from_rgba([238, 241, 245, 255]);
 const LIGHT_TITLE_TEXT: Colour = Colour::from_rgba([52, 64, 84, 255]);
 const LIGHT_BUTTON_GLYPH: Colour = Colour::from_rgba([102, 113, 133, 255]);
+const LIGHT_INACTIVE_TITLE_TEXT: Colour = Colour::from_rgba([98, 110, 128, 255]);
+const LIGHT_ACTIVE_BUTTON_GLYPH: Colour = Colour::from_rgba([52, 64, 84, 255]);
 const LIGHT_BUTTON_HOVER_BACKGROUND: Colour = Colour::from_rgba([27, 36, 48, 18]);
 const LIGHT_CLOSE_HOVER_BACKGROUND: Colour = Colour::from_rgba([217, 59, 59, 255]);
 
 const DARK_BACKGROUND: Colour = Colour::from_rgba([29, 33, 41, 255]);
 const DARK_TITLE_TEXT: Colour = Colour::from_rgba([232, 236, 243, 255]);
 const DARK_BUTTON_GLYPH: Colour = Colour::from_rgba([180, 189, 204, 255]);
+const DARK_INACTIVE_TITLE_TEXT: Colour = Colour::from_rgba([163, 173, 189, 255]);
+const DARK_ACTIVE_BUTTON_GLYPH: Colour = Colour::from_rgba([232, 236, 243, 255]);
 const DARK_BUTTON_HOVER_BACKGROUND: Colour = Colour::from_rgba([255, 255, 255, 23]);
 const DARK_CLOSE_HOVER_BACKGROUND: Colour = Colour::from_rgba([255, 107, 107, 255]);
 
@@ -37,6 +41,14 @@ impl TitleBarTokens {
 
     pub const fn title_text(&self) -> Colour {
         self.choose_colour(LIGHT_TITLE_TEXT, DARK_TITLE_TEXT)
+    }
+
+    pub const fn inactive_title_text(&self) -> Colour {
+        self.choose_colour(LIGHT_INACTIVE_TITLE_TEXT, DARK_INACTIVE_TITLE_TEXT)
+    }
+
+    pub const fn active_button_glyph(&self) -> Colour {
+        self.choose_colour(LIGHT_ACTIVE_BUTTON_GLYPH, DARK_ACTIVE_BUTTON_GLYPH)
     }
 
     pub const fn button_glyph(&self) -> Colour {

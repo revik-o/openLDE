@@ -6,8 +6,9 @@ use openlde_window_management::Rectangle;
 use title_bar_actions_support::{
     DRAG_DOWN, DRAG_RIGHT, RIGHT_BUTTON, TYPED, TitleBarDesktop, bounded_pixels,
     button_event_count, close_button_bounds, close_button_centre, close_hover_count, colours_at,
-    content_point, dispatch_until, drag_area_point, frame_of, is_lit, lower_right_inside,
-    point_beside, poll_until, settled_close_hover, shifted, start_desktop, titles_bottom_to_top,
+    content_point, dispatch_until, drag_area_point, frame_of, holds_pointer, is_lit,
+    lower_right_inside, point_beside, poll_until, settled_close_hover, shifted, start_desktop,
+    titles_bottom_to_top,
 };
 
 const RESTING_WIDTH: u32 = 200;
@@ -254,5 +255,39 @@ fn move_request_needs_a_current_press_serial() {
         (after_foreign, after_stale, after_current),
         (Some(before), Some(before), Some(shifted(before))),
         "xdg_toplevel.move on the window framed at {before:?} followed by a drag of ({DRAG_RIGHT}, {DRAG_DOWN}) must leave it in place with another window's press serial {foreign} or a released press serial {stale}, and move it by the drag with the serial {current} of the press still held on it"
+    );
+}
+
+#[test]
+fn window_opening_and_closing_under_a_resting_pointer_takes_and_returns_it() {
+    let mut desktop =
+        start_desktop("title-bar-covering").expect("start the compositor and connect");
+    let below = desktop.open_window("Below").expect("open the lower window");
+    let centred = frame_of(&desktop.running, "Below").expect("read the lower frame");
+    let pointer = close_button_centre(centred).expect("locate the next window's close button");
+    let grab = drag_area_point(centred);
+    desktop.press_at(grab).expect("press on the drag area");
+    desktop
+        .release_at((grab.0 + 100, grab.1 - 60))
+        .expect("drag the window so that its content covers the point");
+    desktop.move_pointer(pointer).expect("rest the pointer");
+    let entered = dispatch_until(&mut desktop.client, || holds_pointer(&below));
+
+    let above = desktop.open_window("Above").expect("open the upper window");
+    let frame = frame_of(&desktop.running, "Above").expect("read the upper frame");
+    let lit = settled_close_hover(&desktop.running, frame, true);
+    let left = dispatch_until(&mut desktop.client, || !holds_pointer(&below));
+    drop(above);
+    let running = &desktop.running;
+    let closed = dispatch_until(&mut desktop.client, || !is_listed(running, "Above"));
+    let returned = dispatch_until(&mut desktop.client, || holds_pointer(&below));
+
+    assert!(
+        entered
+            && lit.is_some_and(|(hover, total)| is_lit(hover, total))
+            && left
+            && closed
+            && returned,
+        "with the pointer resting at {pointer:?}, the window opening over it at {frame:?} must take it from the content below (entered {entered}, left {left}) and light its close button ({lit:?} as hover and total pixels), and closing it (closed {closed}) must return the pointer below (returned {returned}), all without pointer motion"
     );
 }

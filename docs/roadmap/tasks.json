@@ -10404,7 +10404,7 @@
         "T-1026"
       ],
       "acceptance_tests": [
-        "crates/shell_interface/tests/title_bar.rs::inactive_title_bar_dims_its_title_and_buttons",
+        "crates/shell_interface/tests/title_bar.rs::inactive_title_bar_has_a_dimmed_title_and_buttons",
         "crates/compositor/tests/decorations.rs::title_bar_repaints_when_the_window_is_activated"
       ],
       "files": [
@@ -10413,11 +10413,30 @@
         "crates/compositor/src/",
         "crates/compositor/tests/",
         "docs/architecture/crates/shell_interface.md",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/theme/src/",
+        "crates/theme/tests/",
+        "docs/architecture/crates/theme.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1092",

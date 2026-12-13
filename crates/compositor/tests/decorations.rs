@@ -1,3 +1,4 @@
+mod activation_support;
 mod buffer_support;
 mod decoration_client_support;
 mod decorations_support;
@@ -6,7 +7,7 @@ mod support;
 mod title_bar_findings_support;
 mod toplevel_support;
 
-use openlde_compositor::{DecorationMode as CompositorMode, RunningCompositor, ToplevelSnapshot};
+use openlde_compositor::{DecorationMode as CompositorMode, ToplevelSnapshot};
 use openlde_end_to_end_testing::{
     Colour, DecorationMode as ClientMode, DecorationPreference, TestClient, WindowRequest,
 };
@@ -16,7 +17,11 @@ use wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1
     Error as DecorationError, Mode, ZxdgToplevelDecorationV1,
 };
 
-use decoration_client_support::DecorationClient;
+use activation_support::{
+    ACTIVE_INKS, INACTIVE_INKS, LOWER, UPPER, click_title_bar, title_and_glyph_inks,
+    two_windows_apart,
+};
+use decoration_client_support::{DecorationClient, mapped_and_mode, show_server_side_window};
 use decorations_support::pixels_where;
 use support::start_compositor;
 use title_bar_findings_support::{
@@ -183,23 +188,6 @@ fn title_bar_follows_a_window_that_resizes_itself() {
     );
 }
 
-fn mapped_and_mode(running: &RunningCompositor) -> Option<(bool, CompositorMode)> {
-    running
-        .toplevel_snapshots()
-        .ok()?
-        .first()
-        .map(|snapshot| (snapshot.is_mapped(), snapshot.decoration_mode()))
-}
-
-fn show_server_side_window(name: &str) -> Option<(RunningCompositor, DecorationClient)> {
-    let running = start_compositor(name).ok()?;
-    let mut client = DecorationClient::connect(running.socket_path(), name).ok()?;
-    client.decorate();
-    client.show().ok()?;
-    let shown = mapped_and_mode(&running) == Some((true, CompositorMode::ServerSide));
-    shown.then_some((running, client))
-}
-
 #[test]
 fn version_one_rejects_a_decoration_for_a_mapped_toplevel() {
     let running = start_compositor("decor_mapped").expect("start headless compositor");
@@ -283,5 +271,25 @@ fn destroying_the_decoration_during_unmap_shows_client_side() {
         mapped_and_mode(&running),
         Some((true, CompositorMode::ClientSide)),
         "a window whose decoration object was destroyed during unmap must show client-side"
+    );
+}
+
+#[test]
+fn title_bar_repaints_when_the_window_is_activated() {
+    let (running, _client, _windows) =
+        two_windows_apart("decor_activation").expect("open two windows side by side");
+    let observe = || [LOWER, UPPER].map(|title| title_and_glyph_inks(&running, title));
+
+    let second_active = observe();
+    click_title_bar(&running, LOWER).expect("click the first window's title bar");
+    let first_active = observe();
+
+    assert_eq!(
+        (second_active, first_active),
+        (
+            [Some(INACTIVE_INKS), Some(ACTIVE_INKS)],
+            [Some(ACTIVE_INKS), Some(INACTIVE_INKS)]
+        ),
+        "[title, glyph] inks of the [first, second] bars, before and after the first window is clicked: each bar must be repainted as active or inactive when its window gains or loses activation"
     );
 }

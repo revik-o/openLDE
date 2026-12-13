@@ -108,8 +108,12 @@ fn long_title_is_elided_before_the_buttons() {
 
 #[test]
 fn titled_bar_matches_approved_light_image() {
-    let painted =
-        TitleBarPainter::paint_with_title(&layout(SNAPSHOT_WIDTH, ColourScheme::Light), "Files");
+    let active = TitleBarLayout::builder()
+        .window_width(SNAPSHOT_WIDTH)
+        .tokens(TitleBarTokens::for_scheme(ColourScheme::Light))
+        .active(true)
+        .build();
+    let painted = TitleBarPainter::paint_with_title(&active, "Files");
     assert_matches_approved(&painted, "title_bar_titled_light");
 }
 

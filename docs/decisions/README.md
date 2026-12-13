@@ -46,3 +46,4 @@
 | [ADR-0042](ADR-0042-failed-flush-is-not-testable.md) | T-1123 closes without a test, because flushing all clients cannot fail |
 | [ADR-0043](ADR-0043-largest-mode-fastest-refresh-automatic-scale.md) | Each screen starts at its largest mode and fastest refresh, with an automatic scale |
 | [ADR-0044](ADR-0044-remap-test-forgets-the-recorded-mode.md) | The decoration remap test forgets the mode recorded before the remap, so it proves a new configure |
+| [ADR-0045](ADR-0045-titled-snapshot-shows-an-active-bar.md) | The titled title bar snapshot shows an active bar; a layout is inactive unless set active |

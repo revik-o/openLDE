@@ -146,6 +146,19 @@ pub fn button_event_count(window: &TestWindow) -> usize {
     buttons_where(window, |_| true)
 }
 
+pub fn holds_pointer(window: &TestWindow) -> bool {
+    window
+        .pointer_events()
+        .iter()
+        .rev()
+        .find_map(|event| match event {
+            PointerEvent::Enter { .. } => Some(true),
+            PointerEvent::Leave => Some(false),
+            _ => None,
+        })
+        .unwrap_or(false)
+}
+
 fn buttons_where(window: &TestWindow, accept: impl Fn(bool) -> bool) -> usize {
     window
         .pointer_events()

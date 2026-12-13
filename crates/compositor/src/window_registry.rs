@@ -171,6 +171,7 @@ impl WindowRegistry {
                         .maybe_hovered(hovered.and_then(|(window, part)| {
                             (window == record.identifier).then_some(part)
                         }))
+                        .active(self.focused() == Some(record.identifier))
                         .build();
                 Some((record.identifier, key))
             })

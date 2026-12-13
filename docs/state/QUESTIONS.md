@@ -1479,3 +1479,34 @@ Answer: (lead) A. The task may change anything in `crates/compositor/src/` (incl
 add `drm-ffi = "0.9"` (MIT, already in the lock through Smithay's `drm` 0.14) to build the
 1280x720 CVT fallback as `drm::control::Mode::from(drm_mode_modeinfo { .. })`. A screen whose
 modes are all refused stays dark and the others still light. (Renumbered from a duplicate Q-0064.)
+
+## Q-0066 (2026-12-13) T-1091: the theme crate is not in the task's files
+
+For the lead; the implementer needs the answer.
+
+`TitleBarTokens` has `title_text` (`text/primary`) and `button_glyph` (`icon/default`) only. The
+painter needs `text/secondary` and `icon/strong` too, and may not use literal colours, but
+`crates/theme/src/` and `docs/architecture/crates/theme.md` are not in the files of T-1091.
+
+- A (recommended): add both to the brief and `tasks.json`. The implementer adds the two tokens;
+  `title_text` and `button_glyph` keep their values, which `theme/tests/decoration_tokens.rs`
+  checks. The T-1091 tests hard-code the design values and name no new accessor.
+- B: a theme task first.
+
+The test author also added ADR-0045 (the titled snapshot changes) and a test for the brief's
+Notes, `title_bar_actions.rs::window_opening_and_closing_under_a_resting_pointer_takes_and_returns_it`,
+which already passes and is therefore not ignored.
+
+Acceptance test 1 is written as `inactive_title_bar_has_a_dimmed_title_and_buttons`, because the
+`full-names` rule rejects `dims` (`dims` -> `dimensions`). Recommendation: rename it in the brief
+and `tasks.json`.
+
+Implementer (2026-12-13): everything that needs no new token is done; the question is still open.
+Acceptance tests 1 and 2 fail on one value only, the inactive title, which needs
+`text/secondary`. Active button glyphs use `title_text()` as a stand-in, because its value equals
+`icon/strong`. With option A, what remains is the two tokens, two colour choices in
+`title_bar_painter.rs` and one sentence on each crate page.
+
+Answer: (lead) A: `crates/theme/src/`, `crates/theme/tests/` (test author) and `docs/architecture/crates/theme.md`
+join the task's files; the implementer adds the two tokens. The test name is renamed in the brief and
+`tasks.json`. (Renumbered from a duplicate Q-0065.)
