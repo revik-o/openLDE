@@ -10603,7 +10603,7 @@
       "id": "T-1127",
       "title": "Developer install follow-ups: target directory, quoted Exec path, install order",
       "milestone": "M1",
-      "crate": "none",
+      "crate": "packaging",
       "type": "bug",
       "tier": "small",
       "dependencies": [
