@@ -36,6 +36,7 @@ impl HeadlessState {
                 0,
                 Kind::empty(),
             );
+            self.open_timings.log_presented(states);
         }
         let _ = self.display.flush_clients();
     }

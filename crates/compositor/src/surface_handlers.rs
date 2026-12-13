@@ -44,6 +44,7 @@ impl CompositorHandler for HeadlessState {
     }
 
     fn commit(&mut self, surface: &WlSurface) {
+        self.note_toplevel_commit(surface);
         on_commit_buffer_handler::<Self>(surface);
         self.send_initial_popup_configure(surface);
         self.follow_mapping(surface);

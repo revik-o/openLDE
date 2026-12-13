@@ -109,6 +109,19 @@ impl HeadlessState {
             .map_err(|_| CompositorError::Unavailable)
     }
 
+    pub(crate) fn note_toplevel_commit(&mut self, surface: &WlSurface) {
+        if self.windows.identifier_of(surface).is_none() && self.is_live_toplevel(surface) {
+            self.open_timings.note_commit(surface);
+        }
+    }
+
+    fn is_live_toplevel(&self, surface: &WlSurface) -> bool {
+        self.shell
+            .toplevel_surfaces()
+            .iter()
+            .any(|toplevel| toplevel.wl_surface() == surface)
+    }
+
     pub(crate) fn follow_mapping(&mut self, committed: &WlSurface) {
         let listed = self.windows.identifier_of(committed).is_some();
         match (committed_size(committed), listed) {
@@ -127,6 +140,7 @@ impl HeadlessState {
     }
 
     pub(crate) fn leave_window_list(&mut self, surface: &WlSurface) {
+        self.open_timings.forget(surface);
         if self.windows.remove(surface) {
             self.synchronize_keyboard_focus();
         }
@@ -150,6 +164,7 @@ impl HeadlessState {
             return;
         };
         self.windows.add(toplevel.clone());
+        self.open_timings.mark_mapped(committed);
         self.place_waiting_windows();
         self.windows.focus_surface(committed);
         self.synchronize_keyboard_focus();

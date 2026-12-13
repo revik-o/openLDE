@@ -60,6 +60,7 @@ mod title_bars;
 mod toplevel_snapshot;
 mod visible_state;
 mod window_layer;
+mod window_open_timing;
 mod window_registry;
 mod xdg_shell_handler;
 

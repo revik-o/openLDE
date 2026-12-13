@@ -3602,8 +3602,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "google",
+          "model": "gemini-4-neon-high",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "google",
+          "model": "gemini-4-hydrogen-high",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-1052",

@@ -37,6 +37,7 @@ use crate::shadow_textures::ShadowTextures;
 use crate::shortcut_actions::TerminalLauncher;
 use crate::title_bar_worker::PaintedTitleBar;
 use crate::title_bars::TitleBars;
+use crate::window_open_timing::WindowOpenTimings;
 use crate::window_registry::{TitleBarTarget, WindowRegistry};
 use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot, ToplevelSnapshot};
 
@@ -89,6 +90,8 @@ pub(crate) struct HeadlessState {
     #[builder(default)]
     pub(crate) outputs: OutputRegistry,
     pub(crate) windows: WindowRegistry,
+    #[builder(default)]
+    pub(crate) open_timings: WindowOpenTimings,
     pub(crate) title_bars: TitleBars,
     #[builder(default)]
     pub(crate) shadows: ShadowTextures,
