@@ -1,10 +1,9 @@
 use std::time::Duration;
 
+use openlde_window_management::OutputIdentifier;
 use smithay::backend::renderer::element::RenderElementStates;
 use smithay::desktop::utils::{
-    OutputPresentationFeedback, send_frames_surface_tree, surface_primary_scanout_output,
-    take_presentation_feedback_surface_tree, update_surface_primary_scanout_output,
-    with_surfaces_surface_tree,
+    OutputPresentationFeedback, send_frames_surface_tree, take_presentation_feedback_surface_tree,
 };
 use smithay::output::Output;
 use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback::Kind;
@@ -13,23 +12,32 @@ use smithay::utils::Monotonic;
 use smithay::wayland::presentation::Refresh;
 
 use crate::compositor_state::HeadlessState;
+use crate::popup_placement::PlacedSurface;
 
 const NANOSECONDS_PER_MILLIHERTZ_SECOND: u64 = 1_000_000_000_000;
 
 impl HeadlessState {
-    pub(crate) fn send_frame_feedback(&mut self, states: &RenderElementStates) {
+    pub(crate) fn send_primary_frame_feedback(&mut self, states: &RenderElementStates) {
+        if let Some(identifier) = self.outputs.primary_identifier() {
+            self.send_frame_feedback(states, identifier);
+        }
+    }
+
+    pub(crate) fn send_frame_feedback(
+        &mut self,
+        states: &RenderElementStates,
+        identifier: OutputIdentifier,
+    ) {
         if self.session_paused {
             return;
         }
-        if let Some(output) = self.outputs.primary_output().cloned() {
+        if let Some(output) = self.outputs.output_of(identifier).cloned() {
             let time = Duration::from(self.clock.now());
             let mut feedback = OutputPresentationFeedback::new(&output);
-            let cursor_surface = self.cursor.surface();
-            self.windows
-                .placed_top_to_bottom()
-                .map(|(surface, _)| surface)
-                .chain(cursor_surface)
-                .for_each(|surface| deliver(&surface, (&output, time, states), &mut feedback));
+            self.shown_surfaces().for_each(|placed| {
+                self.send_frame_callbacks(&placed, (&output, time));
+                collect_feedback(&placed.0, (&output, states), &mut feedback);
+            });
             feedback.presented::<_, Monotonic>(
                 self.clock.now(),
                 refresh_of(&output),
@@ -40,29 +48,28 @@ impl HeadlessState {
         }
         let _ = self.display.flush_clients();
     }
+
+    fn send_frame_callbacks(&self, placed: &PlacedSurface, (output, time): (&Output, Duration)) {
+        if self.presenting_output(placed) == Some(output) {
+            let always = |_: &WlSurface, _: &_| Some(output.clone());
+            send_frames_surface_tree(&placed.0, output, time, None, always);
+        }
+    }
 }
 
-fn deliver(
+fn collect_feedback(
     surface: &WlSurface,
-    (output, time, states): (&Output, Duration, &RenderElementStates),
+    (output, states): (&Output, &RenderElementStates),
     feedback: &mut OutputPresentationFeedback,
 ) {
-    with_surfaces_surface_tree(surface, |tree_surface, data| {
-        update_surface_primary_scanout_output(
-            tree_surface,
-            output,
-            data,
-            None,
-            states,
-            |current, _, _, _| current,
-        );
-    });
-    let always = |_: &WlSurface, _: &_| Some(output.clone());
-    send_frames_surface_tree(surface, output, time, None, always);
     take_presentation_feedback_surface_tree(
         surface,
         feedback,
-        surface_primary_scanout_output,
+        |tree_surface, _| {
+            states
+                .element_was_presented(tree_surface)
+                .then(|| output.clone())
+        },
         |_, _| Kind::empty(),
     );
 }

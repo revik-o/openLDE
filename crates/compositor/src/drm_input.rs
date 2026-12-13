@@ -9,6 +9,7 @@ use smithay::backend::session::libseat::LibSeatSession;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::input::{Device as LibinputDevice, DeviceCapability, Libinput};
 use smithay::utils::Point;
+use tracing::warn;
 
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
@@ -52,8 +53,10 @@ pub(crate) fn listen_to_devices(
 }
 
 fn switch_terminal(session: &mut LibSeatSession, shortcut: Option<SessionShortcut>) {
-    if let Some(SessionShortcut::SwitchToVirtualTerminal(terminal)) = shortcut {
-        let _ = session.change_vt(i32::from(terminal));
+    if let Some(SessionShortcut::SwitchToVirtualTerminal(terminal)) = shortcut
+        && let Err(error) = session.change_vt(i32::from(terminal))
+    {
+        warn!(terminal, ?error, "virtual terminal switch failed");
     }
 }
 

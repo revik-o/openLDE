@@ -1,4 +1,6 @@
-use openlde_compositor::{ConnectorMode, modes_in_order};
+use openlde_compositor::{ConnectorMode, FrameFailures, modes_in_order};
+
+const FAILURE_LIMIT: usize = 100;
 
 fn mode(size: (u32, u32), refresh_millihertz: u32, preferred: bool) -> ConnectorMode {
     ConnectorMode::builder()
@@ -7,6 +9,32 @@ fn mode(size: (u32, u32), refresh_millihertz: u32, preferred: bool) -> Connector
         .refresh_millihertz(refresh_millihertz)
         .preferred(preferred)
         .build()
+}
+
+fn retries_before_giving_up(failures: &mut FrameFailures) -> usize {
+    (0..FAILURE_LIMIT).take_while(|_| failures.failed()).count()
+}
+
+#[test]
+fn failed_frame_is_retried_before_giving_up() {
+    let retries = retries_before_giving_up(&mut FrameFailures::default());
+    assert!(
+        retries >= 1,
+        "one failed frame must schedule another frame, not stop the backend"
+    );
+    assert!(
+        retries < FAILURE_LIMIT,
+        "repeated failed frames must stop the backend"
+    );
+
+    let mut recovered = FrameFailures::default();
+    recovered.failed();
+    recovered.succeeded();
+    assert_eq!(
+        retries_before_giving_up(&mut recovered),
+        retries,
+        "a frame that succeeds must clear the earlier failures"
+    );
 }
 
 #[test]

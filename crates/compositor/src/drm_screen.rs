@@ -1,32 +1,38 @@
+use std::fmt::Debug;
 use std::mem::take;
 
 use bon::Builder;
-use openlde_window_management::{OutputIdentifier, OutputRecord, automatic_scale};
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::drm::DrmDeviceFd;
-use smithay::backend::drm::compositor::{DrmCompositor, FrameFlags, RenderFrameResult};
+use openlde_window_management::{OutputIdentifier, OutputRecord};
+use smithay::backend::drm::compositor::{FrameFlags, RenderFrameResult};
 use smithay::backend::renderer::Color32F;
 use smithay::backend::renderer::element::RenderElementStates;
-use smithay::backend::renderer::element::utils::{Relocate, RelocateRenderElement};
-use smithay::output::{Mode as OutputMode, OutputModeSource};
+use smithay::output::Mode as OutputMode;
 use smithay::reexports::drm::control::Mode as DisplayMode;
 use smithay::reexports::drm::control::crtc::Handle as CrtcHandle;
-use smithay::utils::{Logical, Physical, Point, Scale, Transform};
 use tracing::{info, warn};
 
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
 use crate::drm_connectors::ConnectedConnector;
-use crate::drm_graphics::{DrmGraphics, ScanoutAllocator, ScanoutExporter, unavailable};
-use crate::render_list::render_list;
+use crate::drm_graphics::DrmGraphics;
+use crate::frame_retry::FrameRetry;
+use crate::render_list::screen_list;
+use crate::screen_compositor::{ScreenCompositor, scale_of_mode, screen_compositor};
 
-const COLOUR_FORMATS: [Fourcc; 2] = [Fourcc::Xrgb8888, Fourcc::Argb8888];
 const MODE_ATTEMPTS: usize = 4;
 
-type ScreenCompositor = DrmCompositor<ScanoutAllocator, ScanoutExporter, (), DrmDeviceFd>;
+pub(crate) type LitScreen = (DrmScreen, OutputRecord);
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Drawn {
+#[derive(Clone, Copy)]
+pub(crate) enum FollowUp {
+    Idle,
+    Redraw,
+    EstimateFrame,
+    Retry,
+}
+
+#[derive(Clone, Copy)]
+enum Drawn {
     Queued,
     Unchanged,
 }
@@ -42,6 +48,8 @@ pub(crate) struct DrmScreen {
     #[builder(default)]
     redraw_wanted: bool,
     shown_states: Option<RenderElementStates>,
+    #[builder(default)]
+    retry: FrameRetry,
 }
 
 impl DrmScreen {
@@ -49,7 +57,7 @@ impl DrmScreen {
         graphics: &mut DrmGraphics,
         connected: &ConnectedConnector,
         (crtc, identifier, background): (CrtcHandle, OutputIdentifier, Color32F),
-    ) -> Result<(Self, OutputRecord), CompositorError> {
+    ) -> Result<LitScreen, CompositorError> {
         let name = connected.name();
         let (screen, mode) = connected
             .modes
@@ -68,22 +76,26 @@ impl DrmScreen {
                     .map(|screen| (screen, *mode))
             })
             .ok_or(CompositorError::Unavailable)?;
+        let record = screen.record(name, mode);
+        Ok((screen, record))
+    }
+
+    fn record(&self, name: String, mode: DisplayMode) -> OutputRecord {
         let (width, height) = mode.size();
         let refresh = OutputMode::from(mode).refresh;
         info!(
             "{name}: {width}x{height} at {:.3} Hz, scale {}",
             f64::from(refresh) / 1000.0,
-            screen.scale
+            self.scale
         );
-        let record = OutputRecord::builder()
-            .identifier(identifier)
+        OutputRecord::builder()
+            .identifier(self.identifier)
             .name(name)
             .pixel_width(u32::from(width))
             .pixel_height(u32::from(height))
             .refresh_millihertz(u32::try_from(refresh).unwrap_or(60_000))
-            .scale(screen.scale)
-            .build();
-        Ok((screen, record))
+            .scale(self.scale)
+            .build()
     }
 
     fn first_frame(
@@ -97,9 +109,7 @@ impl DrmScreen {
             .background(background)
             .scale(scale)
             .build();
-        if graphics.is_active() {
-            screen.draw(graphics, None)?;
-        }
+        screen.draw(graphics, None)?;
         Ok(screen)
     }
 
@@ -111,24 +121,40 @@ impl DrmScreen {
         &mut self,
         graphics: &mut DrmGraphics,
         state: &HeadlessState,
-    ) -> Result<Option<Drawn>, CompositorError> {
+    ) -> Result<FollowUp, CompositorError> {
+        if self.retry.is_pending() {
+            return Ok(FollowUp::Idle);
+        }
         if self.flip_pending {
             self.redraw_wanted = true;
-            return Ok(None);
+            return Ok(FollowUp::Idle);
         }
-        self.draw(graphics, Some(state)).map(Some)
+        match self.draw(graphics, Some(state)) {
+            Ok(Drawn::Queued) => Ok(FollowUp::Idle),
+            Ok(Drawn::Unchanged) => {
+                self.retry.succeeded();
+                Ok(FollowUp::EstimateFrame)
+            }
+            Err(error) => self.retry_after(error),
+        }
     }
 
     pub(crate) fn frame_shown(
         &mut self,
         state: &mut HeadlessState,
-    ) -> Result<bool, CompositorError> {
-        if self.flip_pending {
-            self.compositor.frame_submitted().map_err(unavailable)?;
-            self.flip_pending = false;
+    ) -> Result<FollowUp, CompositorError> {
+        if take(&mut self.flip_pending) {
+            if let Err(error) = self.compositor.frame_submitted() {
+                return self.retry_after(reported(error));
+            }
+            self.retry.succeeded();
         }
         self.frame_due(state);
-        Ok(take(&mut self.redraw_wanted))
+        Ok(if take(&mut self.redraw_wanted) {
+            FollowUp::Redraw
+        } else {
+            FollowUp::Idle
+        })
     }
 
     pub(crate) fn frame_due(&mut self, state: &mut HeadlessState) {
@@ -136,14 +162,35 @@ impl DrmScreen {
             return;
         }
         if let Some(states) = self.shown_states.take() {
-            state.send_frame_feedback(&states);
+            state.send_frame_feedback(&states, self.identifier);
         }
     }
 
-    pub(crate) fn reset(&mut self) -> Result<(), CompositorError> {
+    pub(crate) fn retry_due(&mut self) -> Result<FollowUp, CompositorError> {
+        if !self.retry.take_pending() {
+            return Ok(FollowUp::Idle);
+        }
+        self.reset_compositor(FollowUp::Redraw)
+    }
+
+    pub(crate) fn reset(&mut self) -> Result<FollowUp, CompositorError> {
         self.flip_pending = false;
         self.redraw_wanted = false;
-        self.compositor.reset_state().map_err(unavailable)
+        self.retry = FrameRetry::default();
+        self.reset_compositor(FollowUp::Idle)
+    }
+
+    fn reset_compositor(&mut self, then: FollowUp) -> Result<FollowUp, CompositorError> {
+        match self.compositor.reset_state() {
+            Ok(()) => Ok(then),
+            Err(error) => self.retry_after(reported(error)),
+        }
+    }
+
+    fn retry_after(&mut self, error: CompositorError) -> Result<FollowUp, CompositorError> {
+        self.retry.failed(error)?;
+        self.shown_states = None;
+        Ok(FollowUp::Retry)
     }
 
     fn draw(
@@ -159,12 +206,7 @@ impl DrmScreen {
                     .outputs
                     .logical_origin(self.identifier)
                     .unwrap_or_default();
-                let offset = offset_of(origin, self.scale);
-                render_list(&mut renderer, &state.scene(), self.scale)
-                    .into_iter()
-                    .map(move |element| {
-                        RelocateRenderElement::from_element(element, offset, Relocate::Relative)
-                    })
+                screen_list(&mut renderer, &state.scene(), (origin, self.scale))
             })
             .collect();
         let RenderFrameResult {
@@ -177,54 +219,18 @@ impl DrmScreen {
                 self.background,
                 FrameFlags::DEFAULT,
             )
-            .map_err(unavailable)?;
+            .map_err(reported)?;
         self.shown_states = Some(states);
         if is_empty {
             return Ok(Drawn::Unchanged);
         }
-        self.compositor.queue_frame(()).map_err(unavailable)?;
+        self.compositor.queue_frame(()).map_err(reported)?;
         self.flip_pending = true;
         Ok(Drawn::Queued)
     }
 }
 
-fn scale_of_mode(mode: DisplayMode) -> f64 {
-    let (width, height) = mode.size();
-    automatic_scale(u32::from(width), u32::from(height))
-}
-
-fn offset_of((x, y): (i32, i32), scale: f64) -> Point<i32, Physical> {
-    Point::<i32, Logical>::from((-x, -y))
-        .to_f64()
-        .to_physical(scale)
-        .to_i32_round()
-}
-
-fn screen_compositor(
-    graphics: &mut DrmGraphics,
-    connected: &ConnectedConnector,
-    (crtc, mode): (CrtcHandle, DisplayMode),
-) -> Result<ScreenCompositor, CompositorError> {
-    let (width, height) = mode.size();
-    let surface = graphics
-        .device_mutable()
-        .create_surface(crtc, mode, &[connected.connector.handle()])
-        .map_err(unavailable)?;
-    let mode_source = OutputModeSource::Static {
-        size: (i32::from(width), i32::from(height)).into(),
-        scale: Scale::from(scale_of_mode(mode)),
-        transform: Transform::Normal,
-    };
-    DrmCompositor::new(
-        mode_source,
-        surface,
-        None,
-        graphics.scanout_allocator(),
-        graphics.scanout_exporter(),
-        COLOUR_FORMATS,
-        graphics.render_formats()?,
-        graphics.device().cursor_size(),
-        Some(graphics.gbm()),
-    )
-    .map_err(unavailable)
+fn reported<Failure: Debug>(failure: Failure) -> CompositorError {
+    warn!(?failure, "DRM frame failed");
+    CompositorError::Unavailable
 }

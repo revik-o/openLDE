@@ -2,7 +2,9 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender as ReplySender, channel};
 
 use bon::Builder;
-use openlde_window_management::{OutputRecord, Rectangle, WindowIdentifier, WindowRecord};
+use openlde_window_management::{
+    OutputIdentifier, OutputRecord, Rectangle, WindowIdentifier, WindowRecord,
+};
 use smithay::backend::input::{ButtonState, KeyState};
 use smithay::reexports::calloop::EventSource;
 use smithay::reexports::calloop::channel::Sender;
@@ -76,6 +78,18 @@ impl RunningCompositor {
 
     pub fn render_frame(&self) -> Result<CapturedFrame, CompositorError> {
         self.request(CompositorRequest::RenderFrame)?
+    }
+
+    pub fn present_output(&self, identifier: OutputIdentifier) -> Result<(), CompositorError> {
+        self.request(|reply| CompositorRequest::PresentOutput(identifier, reply))?
+    }
+
+    pub fn fail_frames(
+        &self,
+        identifier: OutputIdentifier,
+        count: u32,
+    ) -> Result<(), CompositorError> {
+        self.request(|reply| CompositorRequest::FailFrames(identifier, count, reply))?
     }
 
     pub fn surface_snapshots(&self) -> Result<Vec<SurfaceSnapshot>, CompositorError> {

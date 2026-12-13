@@ -1552,3 +1552,46 @@ Recommendation: A.
 
 Answer: (lead) A, done inside T-1129 (review round 1 and acceptance test 4): surfaces get
 `wl_surface.enter` and `preferred_buffer_scale`.
+
+## Q-0069 (2026-12-13) T-1088: two public test seams (test author)
+
+For the lead; nothing waits for an answer.
+
+The T-1088 brief says "Public interface: No change", but its acceptance tests are integration
+tests and could not reach the behaviour through the existing interface. The failing tests add two
+public items, both listed on the compositor crate page:
+
+- `FrameFailures` (`failed() -> bool`: draw another frame; `succeeded()`), the retry policy, in
+  the way `modes_in_order` exposes the mode choice.
+- `RunningCompositor::present_output(identifier)`, the headless stand-in for one screen's page
+  flip.
+
+No test can reach the DRM code, so the reviewer has to check by reading that the DRM backend uses
+`FrameFailures`, that each screen's page flip feeds back for its own output, and that a first
+modeset deferred until libseat activation still goes through the mode retry (task note).
+
+- A (recommended): accept the two items and correct the brief's "Public interface" section.
+- B: redesign the tests around another seam.
+
+Recommendation: A.
+
+Answer: (lead) A: `FrameFailures` and `RunningCompositor::present_output` are public, as
+`modes_in_order` is; the brief says so. For review round 1 item 3, the headless backend uses the
+same retry path as DRM (FrameFailures and the retry timer), so a test can inject a render failure
+and see the retry draw. (Renumbered from Q-T1088-1.)
+
+## Q-0070 (2026-12-13) T-1088: a third public test seam, to inject a render failure (test author)
+
+For the lead; nothing waits for an answer.
+
+Q-0069 says a test can inject a render failure into the headless backend, but the brief's two
+public items cannot do it: no public call makes a draw fail once and succeed later. The round 2
+tests add `RunningCompositor::fail_frames(identifier, count)`: the next `count` frames of that
+headless output fail to render. It is a stub now, listed on the compositor crate page.
+
+- A (recommended): accept it and add it to the brief's "Public interface" section.
+- B: redesign the retry tests around another seam.
+
+Recommendation: A, so that review item 4 does not come back for this item.
+
+Answer: (lead) A: `RunningCompositor::fail_frames(identifier, count)` is public too; the brief says so.

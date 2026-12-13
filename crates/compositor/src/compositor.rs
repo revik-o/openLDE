@@ -162,8 +162,10 @@ fn run(
     event_loop
         .run(None, &mut state, |state| {
             state.answer_dmabuf_imports(|_| false);
+            state.schedule_retries(&loop_handle);
         })
         .map_err(|_| CompositorError::Unavailable)?;
+    let failure = state.failure.take();
     let clients = state.disconnect_clients();
     with_display(&display, |display| {
         clients.into_iter().for_each(|client| {
@@ -171,7 +173,8 @@ fn run(
         });
         Ok(())
     })
-    .map_err(|_| CompositorError::Unavailable)
+    .map_err(|_| CompositorError::Unavailable)?;
+    failure.map_or(Ok(()), Err)
 }
 
 pub(crate) fn serve_clients(

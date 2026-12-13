@@ -2270,7 +2270,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1088-round-2.md items 1 and 2: complete wl_surface.frame callbacks per output when a window spans monitors (not when the monitor with the larger, covered overlap presents first), and track presentation requests against the commit queued for each flip, not the surface's current commit."
     },
     {
       "id": "T-1046",
@@ -10346,8 +10347,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 3
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1128-round-3.md: presentation feedback must use the output that presented the frame (a 144 Hz monitor beside a 60 Hz panel), and a first modeset deferred until libseat reports activation must still go through T-1128's mode retry."
     },
     {

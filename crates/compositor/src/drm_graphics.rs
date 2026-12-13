@@ -20,6 +20,7 @@ use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::input::Libinput;
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::utils::DeviceFd;
+use tracing::error;
 
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
@@ -180,7 +181,9 @@ fn forward_session_events(
                     DrmMessage::SessionPaused
                 }
                 SessionEvent::ActivateSession => {
-                    let _ = devices.resume();
+                    if devices.resume().is_err() {
+                        error!("input devices stay closed after the session was activated");
+                    }
                     let _ = state.activate_session();
                     DrmMessage::SessionActivated
                 }

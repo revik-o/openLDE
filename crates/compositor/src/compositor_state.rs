@@ -4,7 +4,7 @@ use std::sync::mpsc::Sender;
 
 use bon::Builder;
 use openlde_window_management::{
-    OutputLayout, OutputRecord, Rectangle, WindowIdentifier, WindowRecord,
+    OutputIdentifier, OutputLayout, OutputRecord, Rectangle, WindowIdentifier, WindowRecord,
 };
 use smithay::delegate_dispatch2;
 use smithay::desktop::{PopupGrab, PopupManager};
@@ -27,6 +27,7 @@ use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
 
+use crate::headless_screens::HeadlessScreens;
 use crate::input_action::InputAction;
 use crate::linux_dmabuf::LinuxDmabuf;
 use crate::offscreen_output::OffscreenOutput;
@@ -51,6 +52,8 @@ pub(crate) enum CompositorRequest {
     ToplevelSnapshots(Sender<Vec<ToplevelSnapshot>>),
     RenderFrame(Sender<Result<CapturedFrame, CompositorError>>),
     ConnectOutput(OutputRecord, Sender<Result<(), CompositorError>>),
+    PresentOutput(OutputIdentifier, Sender<Result<(), CompositorError>>),
+    FailFrames(OutputIdentifier, u32, Sender<Result<(), CompositorError>>),
     WindowListSnapshot(Sender<Vec<WindowRecord>>),
     WindowGeometry(WindowIdentifier, Sender<Option<Rectangle>>),
     WindowFrame(String, Sender<Option<Rectangle>>),
@@ -73,7 +76,7 @@ pub(crate) struct HeadlessState {
     pub(crate) primary_selection: PrimarySelectionState,
     pub(crate) surfaces: HashMap<WlSurface, SurfaceIdentifier>,
     pub(crate) next_identifier: u64,
-    offscreen: OffscreenOutput,
+    pub(crate) offscreen: OffscreenOutput,
     pub(crate) display: DisplayHandle,
     pub(crate) seat_state: SeatState<Self>,
     pub(crate) seat: Seat<Self>,
@@ -110,6 +113,9 @@ pub(crate) struct HeadlessState {
     pub(crate) swallowed_keys: HashSet<Keycode>,
     pub(crate) open_terminal: Option<TerminalLauncher>,
     pub(crate) loop_signal: Option<LoopSignal>,
+    #[builder(default)]
+    pub(crate) headless_screens: HeadlessScreens,
+    pub(crate) failure: Option<CompositorError>,
 }
 
 impl HeadlessState {
@@ -177,39 +183,39 @@ impl HeadlessState {
     pub(crate) fn answer(&mut self, request: CompositorRequest) {
         match request {
             CompositorRequest::Input(action, reply) => {
-                let _ = reply.send(self.apply_input(action).map(|_shortcut| ()));
+                respond(&reply, self.apply_input(action).map(|_shortcut| ()));
             }
             CompositorRequest::ConnectOutput(record, reply) => {
-                let _ = reply.send(self.connect_output(record));
+                respond(&reply, self.connect_output(record));
             }
-            CompositorRequest::SurfaceSnapshots(reply) => {
-                let _ = reply.send(self.surface_snapshots());
+            CompositorRequest::PresentOutput(identifier, reply) => {
+                respond(&reply, self.present_output(identifier));
             }
+            CompositorRequest::FailFrames(identifier, count, reply) => {
+                respond(&reply, self.fail_frames(identifier, count));
+            }
+            CompositorRequest::SurfaceSnapshots(reply) => respond(&reply, self.surface_snapshots()),
             CompositorRequest::ToplevelSnapshots(reply) => {
-                let _ = reply.send(self.toplevel_snapshots());
+                respond(&reply, self.toplevel_snapshots());
             }
             CompositorRequest::RenderFrame(reply) => {
                 self.waiting_renders.push(reply);
                 self.answer_waiting_renders();
             }
             CompositorRequest::WindowListSnapshot(reply) => {
-                let _ = reply.send(self.windows.snapshot());
+                respond(&reply, self.windows.snapshot());
             }
             CompositorRequest::WindowGeometry(identifier, reply) => {
-                let _ = reply.send(self.windows.geometry(identifier));
+                respond(&reply, self.windows.geometry(identifier));
             }
             CompositorRequest::WindowFrame(title, reply) => {
-                let _ = reply.send(self.windows.frame_titled(&title));
+                respond(&reply, self.windows.frame_titled(&title));
             }
             CompositorRequest::ResizeToplevel(title, size, reply) => {
-                let _ = reply.send(self.resize_toplevel(&title, size));
+                respond(&reply, self.resize_toplevel(&title, size));
             }
-            CompositorRequest::PauseSession(reply) => {
-                let _ = reply.send(self.pause_session());
-            }
-            CompositorRequest::ActivateSession(reply) => {
-                let _ = reply.send(self.activate_session());
-            }
+            CompositorRequest::PauseSession(reply) => respond(&reply, self.pause_session()),
+            CompositorRequest::ActivateSession(reply) => respond(&reply, self.activate_session()),
         }
     }
 
@@ -240,9 +246,13 @@ impl HeadlessState {
             self.pointer_location,
         );
         let (frame, states) = self.offscreen.render(&scene, advertised)?;
-        self.send_frame_feedback(&states);
+        self.send_primary_frame_feedback(&states);
         Ok(frame)
     }
+}
+
+fn respond<Reply>(reply: &Sender<Reply>, value: Reply) {
+    let _ = reply.send(value);
 }
 
 #[derive(Default)]

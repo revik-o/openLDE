@@ -120,7 +120,7 @@ impl HostWindow {
         self.backend
             .submit(damage.as_deref())
             .map_err(|_| CompositorError::Unavailable)?;
-        state.send_frame_feedback(&states);
+        state.send_primary_frame_feedback(&states);
         Ok(())
     }
 

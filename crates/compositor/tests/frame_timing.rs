@@ -1,8 +1,10 @@
+mod client_support;
 mod support;
 
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use client_support::exchange_with_compositor;
 use openlde_compositor::{CompositorError, RunningCompositor};
 use openlde_end_to_end_testing::{
     Colour, PresentationFeedback, TestClient, TestClientError, TestWindow, WindowRequest,
@@ -35,11 +37,6 @@ fn open_sized_window(
     height: u32,
 ) -> Result<TestWindow, TestClientError> {
     open_window(client, (width, height), false)
-}
-
-fn exchange_with_compositor(client: &mut TestClient) -> Result<(), TestClientError> {
-    client.global_interfaces()?;
-    client.dispatch_pending()
 }
 
 fn render_until(

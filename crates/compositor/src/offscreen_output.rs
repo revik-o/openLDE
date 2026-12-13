@@ -8,7 +8,7 @@ use smithay::backend::renderer::{Bind, Color32F, ExportMem, Offscreen};
 use smithay::reexports::pixman::Image;
 use smithay::utils::{Physical, Rectangle as SmithayRectangle, Size, Transform};
 
-use crate::render_list::render_list;
+use crate::render_list::screen_list;
 use crate::scene::Scene;
 use crate::{CapturedFrame, CompositorError, HeadlessOutput};
 
@@ -17,6 +17,7 @@ const MAXIMUM_EDGE: i32 = 16_384;
 
 type DrawnFrame = (PixmanMapping, Vec<Rectangle>, RenderElementStates);
 pub(crate) type RenderedFrame = (CapturedFrame, RenderElementStates);
+pub(crate) type ScreenArea = ((i32, i32), Size<i32, Physical>, f64);
 
 #[derive(Builder)]
 pub(crate) struct OffscreenOutput {
@@ -60,7 +61,7 @@ impl OffscreenOutput {
             Some(canvas) => canvas,
             None => Canvas::new(size, output.scale, self.background())?,
         };
-        let (mapping, damage, states) = canvas.draw(scene)?;
+        let (mapping, damage, states) = canvas.draw(scene, (0, 0))?;
         let pixels = canvas.pixels(&mapping)?;
         self.canvas = Some(canvas);
         let frame = CapturedFrame::builder()
@@ -70,6 +71,15 @@ impl OffscreenOutput {
             .damage(damage)
             .build();
         Ok((frame, states))
+    }
+
+    pub(crate) fn screen_states(
+        &self,
+        scene: &Scene,
+        (origin, size, scale): ScreenArea,
+    ) -> Result<RenderElementStates, CompositorError> {
+        let mut canvas = Canvas::new(size, scale, self.background())?;
+        canvas.draw(scene, origin).map(|(_, _, states)| states)
     }
 
     pub(crate) fn background(&self) -> Color32F {
@@ -100,8 +110,8 @@ impl Canvas {
             .build())
     }
 
-    fn draw(&mut self, scene: &Scene) -> Result<DrawnFrame, CompositorError> {
-        let elements = render_list(&mut self.renderer, scene, self.scale);
+    fn draw(&mut self, scene: &Scene, origin: (i32, i32)) -> Result<DrawnFrame, CompositorError> {
+        let elements = screen_list(&mut self.renderer, scene, (origin, self.scale));
         let mut target = self
             .renderer
             .bind(&mut self.image)

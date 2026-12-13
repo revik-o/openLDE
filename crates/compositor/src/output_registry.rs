@@ -84,8 +84,12 @@ impl OutputRegistry {
             .and_then(|identifier| area_of(&self.layout, identifier))
     }
 
+    pub(crate) fn primary_identifier(&self) -> Option<OutputIdentifier> {
+        self.layout.output_at(0.0, 0.0)
+    }
+
     pub(crate) fn primary_output(&self) -> Option<&Output> {
-        self.output_of(self.layout.output_at(0.0, 0.0)?)
+        self.output_of(self.primary_identifier()?)
     }
 
     pub(crate) fn logical_origin(&self, identifier: OutputIdentifier) -> Option<(i32, i32)> {
@@ -116,7 +120,7 @@ impl OutputRegistry {
             .reduce(union)
     }
 
-    fn output_of(&self, identifier: OutputIdentifier) -> Option<&Output> {
+    pub(crate) fn output_of(&self, identifier: OutputIdentifier) -> Option<&Output> {
         self.outputs
             .iter()
             .find(|(_, candidate)| **candidate == identifier)
@@ -188,3 +192,6 @@ fn announce(output: &Output, (mode, scale): (Mode, Scale), geometry: Rectangle) 
         Some((geometry.x, geometry.y).into()),
     );
 }
+
+#[cfg(test)]
+mod tests;

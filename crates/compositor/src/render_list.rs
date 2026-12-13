@@ -3,9 +3,11 @@ use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
-use smithay::backend::renderer::element::utils::CropRenderElement;
+use smithay::backend::renderer::element::utils::{
+    CropRenderElement, Relocate, RelocateRenderElement,
+};
 use smithay::backend::renderer::{ImportAll, ImportMem, Renderer};
-use smithay::utils::{Logical, Point};
+use smithay::utils::{Logical, Physical, Point};
 
 use crate::corner_mask::CornerMask;
 use crate::popup_placement::PlacedSurface;
@@ -29,6 +31,29 @@ where
         .unwrap_or_default();
     elements.extend(window_elements(renderer, scene, scale));
     elements
+}
+
+pub(crate) fn screen_list<Backend>(
+    renderer: &mut Backend,
+    scene: &Scene,
+    (origin, scale): ((i32, i32), f64),
+) -> Vec<RelocateRenderElement<SceneElement<Backend>>>
+where
+    Backend: Renderer + ImportAll + ImportMem,
+    Backend::TextureId: Send + Clone + 'static,
+{
+    let offset = offset_of(origin, scale);
+    render_list(renderer, scene, scale)
+        .into_iter()
+        .map(|element| RelocateRenderElement::from_element(element, offset, Relocate::Relative))
+        .collect()
+}
+
+fn offset_of((x, y): (i32, i32), scale: f64) -> Point<i32, Physical> {
+    Point::<i32, Logical>::from((-x, -y))
+        .to_f64()
+        .to_physical(scale)
+        .to_i32_round()
 }
 
 fn window_elements<Backend>(

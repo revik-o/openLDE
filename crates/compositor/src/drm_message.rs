@@ -5,6 +5,7 @@ pub(crate) enum DrmMessage {
     ContentChanged,
     FrameShown(CrtcHandle),
     FrameDue(CrtcHandle),
+    RetryDue(CrtcHandle),
     SessionPaused,
     SessionActivated,
 }

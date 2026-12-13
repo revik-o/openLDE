@@ -1,9 +1,11 @@
-use std::os::unix::net::UnixStream;
-use std::path::Path;
+mod screens_support;
 
-use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
-use openlde_end_to_end_testing::{OutputDescription, TestClient, process_runtime_directory};
+use std::os::unix::net::UnixStream;
+
+use openlde_compositor::{CompositorError, RunningCompositor};
+use openlde_end_to_end_testing::{OutputDescription, TestClient};
 use openlde_window_management::{OutputIdentifier, OutputRecord};
+use screens_support::start_with_outputs;
 use wayland_client::protocol::wl_registry::{Event, WlRegistry};
 use wayland_client::{Connection, Dispatch, QueueHandle};
 
@@ -40,14 +42,7 @@ fn output(identifier: u64, name: &str, scale: f64) -> OutputRecord {
 }
 
 fn start_compositor(name: &str) -> Result<RunningCompositor, CompositorError> {
-    let directory = process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
-        .map_err(|_| CompositorError::Unavailable)?;
-    Compositor::builder()
-        .outputs(vec![output(1, "TEST-1", 1.5)])
-        .socket_name("wayland")
-        .runtime_directory(directory)
-        .build()
-        .start_headless()
+    start_with_outputs(name, vec![output(1, "TEST-1", 1.5)])
 }
 
 #[test]
