@@ -2229,7 +2229,8 @@
       ],
       "manual_check": "Plug and unplug an external monitor twice; no window is lost",
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "A newly connected monitor goes to the right of the others until T-6040, T-6010 and T-6011 let it be placed and remembered."
     },
     {
       "id": "T-1045",
@@ -8512,7 +8513,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "Default without configuration is ADR-0043 (largest mode, fastest refresh, automatic scale); this task adds per-output overrides."
     },
     {
       "id": "T-6011",
@@ -8558,7 +8560,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "The displays API carries the arrangement for the settings app's Displays page (T-7014)."
     },
     {
       "id": "T-6013",
@@ -9414,7 +9417,8 @@
       ],
       "manual_check": "Walk through every settings page",
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "Seed the Displays page from T-7014."
     },
     {
       "id": "T-7011",
@@ -10653,6 +10657,111 @@
       "manual_check": null,
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1128",
+      "title": "Each screen starts at its largest mode and fastest refresh (ADR-0043)",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-1041"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/drm_modes.rs::largest_mode_is_chosen_over_the_preferred_flag",
+        "crates/compositor/tests/drm_modes.rs::fastest_refresh_wins_at_the_largest_resolution",
+        "crates/compositor/tests/drm_modes.rs::no_modes_give_1280_by_720"
+      ],
+      "files": [
+        "crates/compositor/src/preferred_mode.rs",
+        "crates/compositor/src/drm_connectors.rs",
+        "crates/compositor/src/drm_screen.rs",
+        "crates/compositor/src/lib.rs",
+        "crates/compositor/src/",
+        "crates/compositor/tests/drm_modes.rs",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "The log names each connector's mode and refresh; a high refresh monitor runs at its top rate",
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-1129",
+      "title": "Automatic output scale from the resolution (ADR-0043)",
+      "milestone": "M1",
+      "crate": "window_management",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-1128",
+        "T-1037"
+      ],
+      "acceptance_tests": [
+        "crates/window_management/tests/automatic_scale.rs::common_resolutions_get_their_scale",
+        "crates/window_management/tests/automatic_scale.rs::portrait_screens_use_the_same_rule",
+        "crates/compositor/tests/output_scale.rs::a_scaled_output_reports_its_logical_size"
+      ],
+      "files": [
+        "crates/window_management/src/",
+        "crates/window_management/tests/",
+        "crates/compositor/src/",
+        "crates/compositor/tests/output_scale.rs",
+        "docs/architecture/crates/window_management.md",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "On the laptop panel windows have a comfortable size and the pointer reaches every edge",
+      "status": "todo",
+      "routing": {}
+    },
+    {
+      "id": "T-6040",
+      "title": "Monitor arrangement through wlr-output-management: left, right, above or below, mode and scale, applied together",
+      "milestone": "M6",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [
+        "T-1044",
+        "T-6010"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/output_management.rs::a_second_output_moves_above_the_first",
+        "crates/compositor/tests/output_management.rs::a_configuration_that_overlaps_or_leaves_a_gap_is_refused",
+        "crates/compositor/tests/output_management.rs::mode_and_scale_change_together_or_not_at_all"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/window_management/src/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "With two monitors, `wdisplays` (or `kanshi`) places the second monitor left, right, above and below; the pointer crosses at the shared edge",
+      "status": "todo",
+      "routing": {},
+      "notes": "Asked by the human on 2026-12-13 (a KDE-like monitor arrangement). This protocol lets existing tools arrange monitors before the settings app exists; the arrangement is saved through T-6011."
+    },
+    {
+      "id": "T-7014",
+      "title": "Settings app Displays page: drag monitors into place (left, right, above, below), mode, refresh and scale, with a 15 second keep-or-revert prompt",
+      "milestone": "M7",
+      "crate": "harness",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [
+        "T-7010",
+        "T-6012"
+      ],
+      "acceptance_tests": [
+        "Seeded into the openLDE-settings task list by T-7010"
+      ],
+      "files": [
+        "docs/roadmap/briefs/T-7014.md"
+      ],
+      "manual_check": "Arrange two monitors by dragging, apply, keep or let it revert",
+      "status": "todo",
+      "routing": {},
+      "notes": "Asked by the human on 2026-12-13, like KDE's display settings: monitors drawn to scale as rectangles that snap edge to edge, a primary monitor choice, per-monitor mode, refresh and scale, and a revert after 15 seconds unless kept. app-refs/ has no design for it yet: ask the human for one before T-7010 seeds it."
     }
   ]
 }
