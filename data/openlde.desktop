@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=openLDE (development)
+Exec=/usr/local/bin/openlde --drm
+TryExec=/usr/local/bin/openlde
+Type=Application
+DesktopNames=openLDE

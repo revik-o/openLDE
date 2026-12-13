@@ -162,6 +162,10 @@ cannot be read.
 The hook runs for every panic, including one that is caught afterwards, such as a panic in a
 supervised service. A report therefore does not by itself mean that the process ended.
 
+## Developer install
+
+`tools/install_developer_session` installs or removes a development build for manual testing from a login screen (`--dry-run`, `--remove`, `--prefix <directory>`, `--binary <file>`). The prefix defaults to `/usr/local` (where SDDM reads `share/wayland-sessions` and GDM finds it through `XDG_DATA_DIRS`). Without `--binary`, it builds `openlde_session` in `--release --locked` mode as the calling user and refuses to run as root. It installs `<prefix>/bin/openlde` (mode `755`) and `<prefix>/share/wayland-sessions/openlde.desktop` (mode `644`, rendered from `data/openlde.desktop` with `Exec=<prefix>/bin/openlde --drm` and `TryExec=<prefix>/bin/openlde`, because a display manager may leave `DISPLAY` set), replacing both files atomically by rename and invoking `sudo` only after announcing it when the prefix is not writable. With `sudo` each file is copied by `sudo install` to `.<name>.new` beside its target and renamed over it by `sudo mv`, so every command in the `sudo` log names the files it touches; the rendered entry is staged under the repository's `target/`. `--dry-run` prints the two target paths without building or writing, and `--remove` deletes only those two files.
+
 ## Boundaries
 
 - May depend on: `openlde_compositor`, `openlde_window_management`, `openlde_input`, `openlde_shell_interface`, `openlde_application_launch`, `openlde_system_services`, `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.

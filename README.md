@@ -4,10 +4,11 @@ Open Linux DE: a Wayland desktop environment written in Rust on Smithay. One pro
 compositor, dock, start menu, popups, splash screens and overview. The plan is
 `docs/plan.md`; progress is in `docs/roadmap/tasks.json` and `CHANGELOG.md`.
 
-**Status: early development (milestone 1).** The pieces are being built and tested headless;
-there is no usable desktop session yet. The `openlde` binary currently answers `--help` and
-`--version` only. Running nested inside your current session arrives with task T-1014, and a
-login-screen session entry with T-1064.
+**Status: early development (milestone 1).** The compositor runs nested in a window
+(`scripts/run_nested`) and directly on hardware from a login screen or text console
+(`openlde --drm`), with a developer session entry installed by
+`tools/install_developer_session`. There is no full desktop shell UI (dock, start menu,
+popups) yet.
 
 ## Dependencies
 
@@ -57,29 +58,39 @@ the project's agents run: `scripts/check`.
 
 ## Install
 
-Until the session entry lands (T-1064), installing means putting the binary on your `PATH`
-for your user only. Nothing is written outside your home directory and no root is needed:
-
 ```sh
-install -Dm755 target/release/openlde ~/.local/bin/openlde
+./tools/install_developer_session
 ```
 
-Make sure `~/.local/bin` is on your `PATH`, then check it with `openlde --version`.
+This builds `target/release/openlde` as your normal user and installs `/usr/local/bin/openlde`
+and `/usr/local/share/wayland-sessions/openlde.desktop` (**openLDE (development)**). It refuses
+to run as root and invokes `sudo` only for the copy when `/usr/local` is not writable by you.
+Use `--dry-run` to list the two paths without building or writing, `--prefix <directory>` to
+install elsewhere, or `--binary <file>` to install an existing binary.
+
+Before selecting **openLDE (development)** in your login screen:
+
+- Log out of your other desktop session first, because both sessions share one systemd user
+  manager and openLDE publishes `WAYLAND_DISPLAY` to it.
+- Press `Ctrl+Alt+F3` to open a text console if the screen hangs.
+- Session logs and crash reports are in `~/.local/state/openlde` (`$XDG_STATE_HOME/openlde`).
 
 ## Remove completely
 
 ```sh
-rm -f ~/.local/bin/openlde
+./tools/install_developer_session --remove
 rm -rf ~/.local/state/openlde
 ```
 
-The second line removes the session logs openlde writes to `$XDG_STATE_HOME/openlde`
-(`~/.local/state/openlde` by default). openlde writes nothing else yet: no configuration
-files, no caches and no system files. The system packages above are ordinary libraries other
-software uses too; remove them with your package manager only if nothing else needs them.
+Pass `--prefix <directory>` if you installed to a custom prefix. The first line removes only
+the installed binary and session entry; the second removes the session logs and crash reports
+openlde writes to `$XDG_STATE_HOME/openlde` (`~/.local/state/openlde` by default). openlde
+writes nothing else yet: no configuration files, no caches and no other system files. The
+system packages above are ordinary libraries other software uses too; remove them with your
+package manager only if nothing else needs them.
 
-This section is kept current as the project adds files (the session entry, settings, crash
-reports); each task that adds one also adds its removal line here.
+This section is kept current as the project adds files (settings, caches, user services); each
+task that adds one also adds its removal line here.
 
 ## Licence
 

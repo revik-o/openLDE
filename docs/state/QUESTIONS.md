@@ -1380,3 +1380,27 @@ Recommendation: A.
 Answer: (Human answer) A.
 
 Lead note: done 2026-12-10; `scripts/test_guards` reads seven reset messages.
+
+## Q-0061 (2026-12-10) T-1064: adding `scripts/install_developer_session` requires updating the protected adapters
+
+For the lead and the human. `scripts/sync_agent_adapters` adds every executable under `scripts/` to
+`.claude/settings.json`, and `scripts/check` fails at `adapters` when `.claude/settings.json` is
+out of date (as in Q-0013 for `scripts/build_vm_image` and Q-0052 for `measure_test_deadlines`).
+`.claude/settings.json` is protected, so neither the test author nor the implementer can regenerate
+it. The test author therefore wrote `crates/end_to_end_testing/tests/developer_install.rs` without
+creating a stub script, keeping `scripts/check` green for step 1; the implementer will hit the
+`adapters` check as soon as it adds `scripts/install_developer_session`.
+
+- A (recommended): authorize regenerating `.claude/settings.json` via `scripts/sync_agent_adapters`
+  for `scripts/install_developer_session` (as in Q-0013). With `--prefix <temp>`, the script needs
+  no `sudo`, and unattended agent sessions have no TTY for `sudo` anyway.
+- B: exclude `scripts/install_developer_session` in `scripts/sync_agent_adapters` (protected), so
+  the script stays at `scripts/install_developer_session` without giving agents standing permission
+  to run it.
+- C: move the script out of `scripts/` (for example `tools/install_developer_session`, as in
+  Q-0052) and update the brief and acceptance tests.
+
+Recommendation: A (or B if you prefer agents not to have standing permission for an installer
+script that can call `sudo` against `/usr/local`).
+
+Answer: (lead, nothing needed from the human) C, as in Q-0052: the script becomes `tools/install_developer_session`. The protected adapters stay as they are, and no agent gets a standing permission to run an installer that can call `sudo`.

@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+DESKTOP_TEMPLATE = REPOSITORY_ROOT / "data" / "openlde.desktop"
+DEFAULT_PREFIX = Path("/usr/local")
+BINARY_MODE = 0o755
+DESKTOP_MODE = 0o644
+
+
+def parse_prefix(text):
+    if not text:
+        raise argparse.ArgumentTypeError("the prefix must not be empty")
+    return Path(text)
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(
+        description="Build and install or remove the openLDE developer session"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print the paths that would be written or removed without changing anything",
+    )
+    parser.add_argument(
+        "--remove",
+        action="store_true",
+        help="remove the installed binary and desktop entry",
+    )
+    parser.add_argument(
+        "--prefix",
+        type=parse_prefix,
+        default=DEFAULT_PREFIX,
+        help="installation prefix (default: /usr/local)",
+    )
+    parser.add_argument(
+        "--binary",
+        type=Path,
+        default=None,
+        help="install this binary instead of building target/release/openlde",
+    )
+    return parser.parse_args()
+
+
+def ensure_not_root():
+    if os.geteuid() == 0:
+        raise RuntimeError(
+            "refusing to run as root; run as your normal user "
+            "(sudo is called only when the prefix is not writable)"
+        )
+
+
+def resolve_prefix(raw_prefix):
+    return Path(os.path.abspath(raw_prefix))
+
+
+def target_paths(prefix):
+    binary_target = prefix / "bin" / "openlde"
+    desktop_target = prefix / "share" / "wayland-sessions" / "openlde.desktop"
+    return binary_target, desktop_target
+
+
+def directory_writable(directory):
+    probe = directory
+    while not probe.exists():
+        parent = probe.parent
+        if parent == probe:
+            return False
+        probe = parent
+    return probe.is_dir() and os.access(probe, os.W_OK | os.X_OK)
+
+
+def remove_requires_sudo(targets):
+    for target in targets:
+        if (target.exists() or target.is_symlink()) and not os.access(
+            target.parent, os.W_OK | os.X_OK
+        ):
+            return True
+    return False
+
+
+def install_requires_sudo(targets):
+    return any(not directory_writable(target.parent) for target in targets)
+
+
+def build_release_binary():
+    subprocess.run(
+        ["cargo", "build", "--release", "--locked", "-p", "openlde_session"],
+        cwd=REPOSITORY_ROOT,
+        check=True,
+    )
+    target_directory = REPOSITORY_ROOT / os.environ.get("CARGO_TARGET_DIR", "target")
+    return target_directory / "release" / "openlde"
+
+
+def render_desktop_entry(binary_target):
+    template = DESKTOP_TEMPLATE.read_text(encoding="utf-8")
+    return template.replace("/usr/local/bin/openlde", str(binary_target))
+
+
+def stage_and_replace(target, mode, write_to_file):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staged_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=target.parent,
+            prefix=f".{target.name}.",
+            delete=False,
+        ) as staged:
+            staged_path = Path(staged.name)
+            write_to_file(staged)
+        os.chmod(staged_path, mode)
+        os.replace(staged_path, target)
+    except BaseException:
+        if staged_path is not None:
+            staged_path.unlink(missing_ok=True)
+        raise
+
+
+def copy_from_path(source_path):
+    def writer(destination):
+        with source_path.open("rb") as source:
+            shutil.copyfileobj(source, destination)
+    return writer
+
+
+def write_utf8_text(text):
+    encoded = text.encode("utf-8")
+    def writer(destination):
+        destination.write(encoded)
+    return writer
+
+
+def install_direct(source_binary, desktop_text, binary_target, desktop_target):
+    stage_and_replace(binary_target, BINARY_MODE, copy_from_path(source_binary))
+    stage_and_replace(desktop_target, DESKTOP_MODE, write_utf8_text(desktop_text))
+
+
+def run_with_sudo(*command):
+    subprocess.run(["sudo", *map(str, command)], check=True)
+
+
+def replace_with_sudo(source, target, mode):
+    staged = target.with_name(f".{target.name}.new")
+    run_with_sudo("install", "-D", "-m", f"{mode:o}", "--", source, staged)
+    try:
+        run_with_sudo("mv", "-f", "-T", "--", staged, target)
+    except subprocess.CalledProcessError:
+        run_with_sudo("rm", "-f", "--", staged)
+        raise
+
+
+def install_with_sudo(source_binary, desktop_text, binary_target, desktop_target):
+    print(
+        f"Installing {binary_target} and {desktop_target} requires root privileges; "
+        "invoking sudo.",
+        file=sys.stderr,
+    )
+    scratch_root = REPOSITORY_ROOT / "target"
+    scratch_root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch_root) as scratch:
+        rendered_entry = Path(scratch) / desktop_target.name
+        rendered_entry.write_text(desktop_text, encoding="utf-8")
+        replace_with_sudo(source_binary, binary_target, BINARY_MODE)
+        replace_with_sudo(rendered_entry, desktop_target, DESKTOP_MODE)
+
+
+def remove_targets(prefix, binary_target, desktop_target):
+    targets = (binary_target, desktop_target)
+    if remove_requires_sudo(targets):
+        print(
+            f"Removing files from {prefix} requires root privileges; invoking sudo.",
+            file=sys.stderr,
+        )
+        run_with_sudo("rm", "-f", "--", *targets)
+        return
+    for target in targets:
+        target.unlink(missing_ok=True)
+
+
+def install_targets(binary_argument, binary_target, desktop_target):
+    if binary_argument is not None:
+        source_binary = Path(os.path.abspath(binary_argument))
+        if not source_binary.is_file():
+            raise RuntimeError(f"binary not found: {source_binary}")
+    else:
+        source_binary = build_release_binary()
+    desktop_text = render_desktop_entry(binary_target)
+    if install_requires_sudo((binary_target, desktop_target)):
+        install_with_sudo(source_binary, desktop_text, binary_target, desktop_target)
+        return
+    install_direct(source_binary, desktop_text, binary_target, desktop_target)
+
+
+def main():
+    arguments = parse_arguments()
+    try:
+        ensure_not_root()
+        prefix = resolve_prefix(arguments.prefix)
+        binary_target, desktop_target = target_paths(prefix)
+        if arguments.dry_run:
+            print(binary_target)
+            print(desktop_target)
+            return
+        if arguments.remove:
+            remove_targets(prefix, binary_target, desktop_target)
+            return
+        install_targets(arguments.binary, binary_target, desktop_target)
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+        sys.exit(f"install_developer_session: {error}")
+
+
+if __name__ == "__main__":
+    main()
