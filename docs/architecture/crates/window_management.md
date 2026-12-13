@@ -109,6 +109,7 @@ output_record.rs: struct OutputRecord.identifier: OutputIdentifier
 output_record.rs: struct OutputRecord.name: String
 output_record.rs: struct OutputRecord.pixel_height: u32
 output_record.rs: struct OutputRecord.pixel_width: u32
+output_record.rs: struct OutputRecord.refresh_millihertz: u32
 output_record.rs: struct OutputRecord.scale: f64
 placement.rs: impl Placement: fn place(&self, requested_size: Size, existing_geometries: &[Rectangle]) -> Rectangle
 placement.rs: struct Placement

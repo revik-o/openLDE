@@ -71,7 +71,7 @@ pub use compositor_error::CompositorError;
 pub use connector_mode::ConnectorMode;
 pub use decoration_mode::DecorationMode;
 pub use headless_output::HeadlessOutput;
-pub use preferred_mode::preferred_mode;
+pub use preferred_mode::modes_in_order;
 pub use running_compositor::RunningCompositor;
 pub use surface_identifier::SurfaceIdentifier;
 pub use surface_snapshot::SurfaceSnapshot;

@@ -9,7 +9,6 @@ use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
 use crate::frame_bounds::union;
 
-const REFRESH_MILLIHERTZ: i32 = 60_000;
 const MAXIMUM_STRING_BYTES: usize = 4083;
 
 #[derive(Default)]
@@ -147,11 +146,11 @@ fn distance(first: Point<f64, Logical>, second: Point<f64, Logical>) -> f64 {
 }
 
 fn mode_of(record: &OutputRecord) -> Result<Mode, CompositorError> {
-    let length = |pixels| i32::try_from(pixels).map_err(|_| CompositorError::Unavailable);
-    let size = (length(record.pixel_width)?, length(record.pixel_height)?);
+    let signed = |value| i32::try_from(value).map_err(|_| CompositorError::Unavailable);
+    let size = (signed(record.pixel_width)?, signed(record.pixel_height)?);
     Ok(Mode {
         size: size.into(),
-        refresh: REFRESH_MILLIHERTZ,
+        refresh: signed(record.refresh_millihertz)?,
     })
 }
 

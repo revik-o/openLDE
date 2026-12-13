@@ -1,4 +1,4 @@
-use openlde_compositor::{ConnectorMode, preferred_mode};
+use openlde_compositor::{ConnectorMode, modes_in_order};
 
 fn mode(size: (u32, u32), refresh_millihertz: u32, preferred: bool) -> ConnectorMode {
     ConnectorMode::builder()
@@ -10,30 +10,46 @@ fn mode(size: (u32, u32), refresh_millihertz: u32, preferred: bool) -> Connector
 }
 
 #[test]
-fn preferred_mode_is_chosen_from_connector_modes() {
+fn largest_mode_is_chosen_over_the_preferred_flag() {
     let flagged = mode((1280, 800), 60_000, true);
-    let flagged_among_larger = [
-        mode((3840, 2160), 60_000, false),
-        flagged,
-        mode((1920, 1080), 144_000, false),
-    ];
-    assert_eq!(preferred_mode(&flagged_among_larger), Some(flagged));
+    let largest = mode((3840, 2160), 60_000, false);
+    let faster = mode((1920, 1080), 144_000, false);
+    assert_eq!(
+        modes_in_order(&[flagged, largest, faster]),
+        [largest, faster, flagged]
+    );
 
-    let largest = mode((2560, 1440), 60_000, false);
-    let without_flag = [
-        mode((1920, 1080), 144_000, false),
-        largest,
-        mode((1280, 720), 60_000, false),
-    ];
-    assert_eq!(preferred_mode(&without_flag), Some(largest));
+    let largest_without_flag = mode((2560, 1440), 60_000, false);
+    let smallest = mode((1280, 720), 60_000, false);
+    assert_eq!(
+        modes_in_order(&[faster, largest_without_flag, smallest]),
+        [largest_without_flag, faster, smallest]
+    );
+}
 
+#[test]
+fn fastest_refresh_wins_at_the_largest_resolution() {
+    let flagged_slowest = mode((1920, 1080), 60_000, true);
     let fastest = mode((1920, 1080), 144_000, false);
-    let equal_areas = [
-        mode((1920, 1080), 60_000, false),
-        fastest,
-        mode((1920, 1080), 120_000, false),
-    ];
-    assert_eq!(preferred_mode(&equal_areas), Some(fastest));
+    let middle = mode((1920, 1080), 120_000, false);
+    assert_eq!(
+        modes_in_order(&[flagged_slowest, fastest, middle]),
+        [fastest, middle, flagged_slowest]
+    );
+}
 
-    assert_eq!(preferred_mode(&[]), None);
+#[test]
+fn preferred_flag_breaks_a_tie_of_size_and_refresh() {
+    let plain = mode((1920, 1080), 60_000, false);
+    let flagged = mode((1920, 1080), 60_000, true);
+    assert_eq!(modes_in_order(&[plain, flagged]), [flagged, plain]);
+}
+
+#[test]
+fn no_modes_give_1280_by_720() {
+    let fallback: Vec<(u32, u32, u32)> = modes_in_order(&[])
+        .iter()
+        .map(|mode| (mode.width, mode.height, mode.refresh_millihertz))
+        .collect();
+    assert_eq!(fallback, [(1280, 720, 60_000)]);
 }

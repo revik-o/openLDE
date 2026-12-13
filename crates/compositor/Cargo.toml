@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 bon.workspace = true
+drm-ffi = "0.9"
 openlde_window_management.workspace = true
 openlde_input.workspace = true
 openlde_shell_interface.workspace = true

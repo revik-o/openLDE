@@ -1460,3 +1460,22 @@ The brief and `tasks.json` name the test `invalid_dmabuf_params_are_rejected`, w
 `invalid_dmabuf_parameters_are_rejected`. Recommendation: rename it in both files.
 
 Answer: (lead) done in the brief and `tasks.json`.
+
+## Q-0065 (2026-12-13) T-1128 remaining review fixes need scope changes
+
+For the lead. The brief permits neither `crates/compositor/src/output_registry.rs`, which hard-codes
+60 Hz, nor a dependency and manifest change needed to construct `drm_mode_modeinfo` safely. The
+first modeset happens after `DrmScreen::light`, through `drm_display.rs`, also outside the brief.
+
+- A (recommended): authorize those files and an appropriate DRM raw-mode dependency, then implement
+  and test the fallback, initial commit retry and client refresh propagation.
+- B: revise the task contract to provide another safe implementation within the allowed files.
+
+Recommendation: A. The current `drm::control::Mode` exposes no safe timing constructor except
+conversion from the raw FFI type.
+
+Answer: (lead) A. The task may change anything in `crates/compositor/src/` (including
+`output_registry.rs` and `drm_display.rs`), `crates/compositor/Cargo.toml` and `Cargo.lock`, and
+add `drm-ffi = "0.9"` (MIT, already in the lock through Smithay's `drm` 0.14) to build the
+1280x720 CVT fallback as `drm::control::Mode::from(drm_mode_modeinfo { .. })`. A screen whose
+modes are all refused stays dark and the others still light. (Renumbered from a duplicate Q-0064.)

@@ -1,0 +1,4 @@
+changes required:
+1. crates/compositor/src/drm_connectors.rs:79 breaks the brief’s 1280×720 DRM fallback. When a connected screen reports zero modes, the filter drops the fallback description because there is no DRM mode to match. `DrmScreen::light` then aborts DRM startup, including when other screens have usable modes.
+2. crates/compositor/src/drm_screen.rs:158 breaks the brief’s first-commit retry requirement. If the kernel refuses the first modeset after compositor construction succeeds, `queue_frame` propagates the error out of startup before the next ranked mode can be tried.
+3. crates/compositor/src/output_registry.rs:154 breaks the brief’s refresh reporting clause. When the primary monitor runs at 144 Hz, the registry still advertises 60 Hz in `wl_output.mode`, and `wp_presentation` derives a 16.7 ms refresh interval from the same mode record.

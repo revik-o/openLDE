@@ -8,17 +8,20 @@ use smithay::backend::drm::compositor::{DrmCompositor, FrameFlags, RenderFrameRe
 use smithay::backend::renderer::Color32F;
 use smithay::backend::renderer::element::RenderElementStates;
 use smithay::backend::renderer::element::utils::{Relocate, RelocateRenderElement};
-use smithay::output::OutputModeSource;
+use smithay::output::{Mode as OutputMode, OutputModeSource};
+use smithay::reexports::drm::control::Mode as DisplayMode;
 use smithay::reexports::drm::control::crtc::Handle as CrtcHandle;
 use smithay::utils::{Point, Scale, Transform};
+use tracing::{info, warn};
 
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
-use crate::drm_connectors::LitConnector;
+use crate::drm_connectors::ConnectedConnector;
 use crate::drm_graphics::{DrmGraphics, ScanoutAllocator, ScanoutExporter, unavailable};
 use crate::render_list::render_list;
 
 const COLOUR_FORMATS: [Fourcc; 2] = [Fourcc::Xrgb8888, Fourcc::Argb8888];
+const MODE_ATTEMPTS: usize = 4;
 
 type ScreenCompositor = DrmCompositor<ScanoutAllocator, ScanoutExporter, (), DrmDeviceFd>;
 
@@ -43,45 +46,57 @@ pub(crate) struct DrmScreen {
 impl DrmScreen {
     pub(crate) fn light(
         graphics: &mut DrmGraphics,
-        lit: &LitConnector,
-        (identifier, background): (OutputIdentifier, Color32F),
+        connected: &ConnectedConnector,
+        (crtc, identifier, background): (CrtcHandle, OutputIdentifier, Color32F),
     ) -> Result<(Self, OutputRecord), CompositorError> {
-        let name = lit.name();
-        let (width, height) = lit.mode.size();
-        let surface = graphics
-            .device_mutable()
-            .create_surface(lit.crtc, lit.mode, &[lit.connector.handle()])
-            .map_err(unavailable)?;
-        let mode_source = OutputModeSource::Static {
-            size: (i32::from(width), i32::from(height)).into(),
-            scale: Scale::from(1.0),
-            transform: Transform::Normal,
-        };
-        let compositor = DrmCompositor::new(
-            mode_source,
-            surface,
-            None,
-            graphics.scanout_allocator(),
-            graphics.scanout_exporter(),
-            COLOUR_FORMATS,
-            graphics.render_formats()?,
-            graphics.device().cursor_size(),
-            Some(graphics.gbm()),
-        )
-        .map_err(unavailable)?;
+        let name = connected.name();
+        let (screen, mode) = connected
+            .modes
+            .iter()
+            .take(MODE_ATTEMPTS)
+            .find_map(|mode| {
+                screen_compositor(graphics, connected, (crtc, *mode))
+                    .and_then(|compositor| {
+                        Self::first_frame(graphics, compositor, (identifier, background))
+                    })
+                    .inspect_err(|error| {
+                        warn!(connector = %name, ?mode, ?error, "DRM mode refused");
+                    })
+                    .ok()
+                    .map(|screen| (screen, *mode))
+            })
+            .ok_or(CompositorError::Unavailable)?;
+        let (width, height) = mode.size();
+        let refresh = OutputMode::from(mode).refresh;
+        info!(
+            "{name}: {width}x{height} at {:.3} Hz",
+            f64::from(refresh) / 1000.0
+        );
         let record = OutputRecord::builder()
             .identifier(identifier)
             .name(name)
             .pixel_width(u32::from(width))
             .pixel_height(u32::from(height))
+            .refresh_millihertz(u32::try_from(refresh).unwrap_or(60_000))
             .scale(1.0)
             .build();
-        let screen = Self::builder()
+        Ok((screen, record))
+    }
+
+    fn first_frame(
+        graphics: &mut DrmGraphics,
+        compositor: ScreenCompositor,
+        (identifier, background): (OutputIdentifier, Color32F),
+    ) -> Result<Self, CompositorError> {
+        let mut screen = Self::builder()
             .compositor(compositor)
             .identifier(identifier)
             .background(background)
             .build();
-        Ok((screen, record))
+        if graphics.is_active() {
+            screen.draw(graphics, None)?;
+        }
+        Ok(screen)
     }
 
     pub(crate) fn crtc(&self) -> CrtcHandle {
@@ -97,7 +112,7 @@ impl DrmScreen {
             self.redraw_wanted = true;
             return Ok(None);
         }
-        self.draw(graphics, state).map(Some)
+        self.draw(graphics, Some(state)).map(Some)
     }
 
     pub(crate) fn frame_shown(
@@ -130,17 +145,23 @@ impl DrmScreen {
     fn draw(
         &mut self,
         graphics: &mut DrmGraphics,
-        state: &HeadlessState,
+        state: Option<&HeadlessState>,
     ) -> Result<Drawn, CompositorError> {
-        let origin = state
-            .outputs
-            .logical_origin(self.identifier)
-            .unwrap_or_default();
-        let offset = Point::from((-origin.0, -origin.1));
         let mut renderer = graphics.renderer()?;
-        let elements: Vec<_> = render_list(&mut renderer, &state.scene(), 1.0)
+        let elements: Vec<_> = state
             .into_iter()
-            .map(|element| RelocateRenderElement::from_element(element, offset, Relocate::Relative))
+            .flat_map(|state| {
+                let origin = state
+                    .outputs
+                    .logical_origin(self.identifier)
+                    .unwrap_or_default();
+                let offset = Point::from((-origin.0, -origin.1));
+                render_list(&mut renderer, &state.scene(), 1.0)
+                    .into_iter()
+                    .map(move |element| {
+                        RelocateRenderElement::from_element(element, offset, Relocate::Relative)
+                    })
+            })
             .collect();
         let RenderFrameResult {
             is_empty, states, ..
@@ -161,4 +182,33 @@ impl DrmScreen {
         self.flip_pending = true;
         Ok(Drawn::Queued)
     }
+}
+
+fn screen_compositor(
+    graphics: &mut DrmGraphics,
+    connected: &ConnectedConnector,
+    (crtc, mode): (CrtcHandle, DisplayMode),
+) -> Result<ScreenCompositor, CompositorError> {
+    let (width, height) = mode.size();
+    let surface = graphics
+        .device_mutable()
+        .create_surface(crtc, mode, &[connected.connector.handle()])
+        .map_err(unavailable)?;
+    let mode_source = OutputModeSource::Static {
+        size: (i32::from(width), i32::from(height)).into(),
+        scale: Scale::from(1.0),
+        transform: Transform::Normal,
+    };
+    DrmCompositor::new(
+        mode_source,
+        surface,
+        None,
+        graphics.scanout_allocator(),
+        graphics.scanout_exporter(),
+        COLOUR_FORMATS,
+        graphics.render_formats()?,
+        graphics.device().cursor_size(),
+        Some(graphics.gbm()),
+    )
+    .map_err(unavailable)
 }

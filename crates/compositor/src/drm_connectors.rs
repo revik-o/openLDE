@@ -1,4 +1,7 @@
 use bon::Builder;
+use drm_ffi::drm_sys::{
+    DRM_MODE_FLAG_PHSYNC, DRM_MODE_FLAG_PVSYNC, DRM_MODE_TYPE_USERDEF, drm_mode_modeinfo,
+};
 use smithay::backend::drm::DrmDevice;
 use smithay::output::Mode as OutputMode;
 use smithay::reexports::drm::control::connector::{
@@ -10,16 +13,16 @@ use smithay::reexports::drm::control::{
 };
 
 use crate::drm_graphics::unavailable;
-use crate::{CompositorError, ConnectorMode, preferred_mode};
+use crate::{CompositorError, ConnectorMode, modes_in_order};
 
 #[derive(Builder)]
-pub(crate) struct LitConnector {
+pub(crate) struct ConnectedConnector {
     pub(crate) connector: ConnectorInformation,
-    pub(crate) crtc: CrtcHandle,
-    pub(crate) mode: DisplayMode,
+    pub(crate) crtcs: Vec<CrtcHandle>,
+    pub(crate) modes: Vec<DisplayMode>,
 }
 
-impl LitConnector {
+impl ConnectedConnector {
     pub(crate) fn name(&self) -> String {
         format!(
             "{}-{}",
@@ -27,34 +30,32 @@ impl LitConnector {
             self.connector.interface_id()
         )
     }
+
+    pub(crate) fn free_crtc(&self, taken: &[CrtcHandle]) -> Option<CrtcHandle> {
+        self.crtcs
+            .iter()
+            .copied()
+            .find(|crtc| !taken.contains(crtc))
+    }
 }
 
-pub(crate) fn lit_connectors(device: &DrmDevice) -> Result<Vec<LitConnector>, CompositorError> {
+pub(crate) fn connected_connectors(
+    device: &DrmDevice,
+) -> Result<Vec<ConnectedConnector>, CompositorError> {
     let resources = device.resource_handles().map_err(unavailable)?;
-    let connected = resources
+    Ok(resources
         .connectors()
         .iter()
         .filter_map(|handle| device.get_connector(*handle, true).ok())
-        .filter(|connector| connector.state() == ConnectorState::Connected);
-    Ok(connected.fold(Vec::new(), |mut lit, connector| {
-        let taken: Vec<CrtcHandle> = lit
-            .iter()
-            .map(|chosen: &LitConnector| chosen.crtc)
-            .collect();
-        let crtc = possible_crtcs(device, &resources, &connector)
-            .into_iter()
-            .find(|crtc| !taken.contains(crtc));
-        if let (Some(crtc), Some(mode)) = (crtc, chosen_mode(&connector)) {
-            lit.push(
-                LitConnector::builder()
-                    .connector(connector)
-                    .crtc(crtc)
-                    .mode(mode)
-                    .build(),
-            );
-        }
-        lit
-    }))
+        .filter(|connector| connector.state() == ConnectorState::Connected)
+        .map(|connector| {
+            ConnectedConnector::builder()
+                .crtcs(possible_crtcs(device, &resources, &connector))
+                .modes(ordered_modes(&connector))
+                .connector(connector)
+                .build()
+        })
+        .collect())
 }
 
 fn possible_crtcs(
@@ -70,15 +71,41 @@ fn possible_crtcs(
         .collect()
 }
 
-fn chosen_mode(connector: &ConnectorInformation) -> Option<DisplayMode> {
-    let modes = connector.modes();
-    let described: Vec<ConnectorMode> = modes.iter().map(connector_mode).collect();
-    let chosen = preferred_mode(&described)?;
-    described
-        .iter()
-        .zip(modes)
-        .find(|(described_mode, _)| **described_mode == chosen)
-        .map(|(_, mode)| *mode)
+fn ordered_modes(connector: &ConnectorInformation) -> Vec<DisplayMode> {
+    let mut remaining: Vec<DisplayMode> = connector.modes().to_vec();
+    if remaining.is_empty() {
+        return vec![fallback_mode()];
+    }
+    let described: Vec<ConnectorMode> = remaining.iter().map(connector_mode).collect();
+    modes_in_order(&described)
+        .into_iter()
+        .filter_map(|chosen| {
+            remaining
+                .iter()
+                .position(|mode| connector_mode(mode) == chosen)
+                .map(|position| remaining.remove(position))
+        })
+        .collect()
+}
+
+fn fallback_mode() -> DisplayMode {
+    DisplayMode::from(drm_mode_modeinfo {
+        clock: 74_250,
+        hdisplay: 1280,
+        hsync_start: 1390,
+        hsync_end: 1430,
+        htotal: 1650,
+        hskew: 0,
+        vdisplay: 720,
+        vsync_start: 725,
+        vsync_end: 730,
+        vtotal: 750,
+        vscan: 0,
+        vrefresh: 60,
+        flags: DRM_MODE_FLAG_PHSYNC | DRM_MODE_FLAG_PVSYNC,
+        type_: DRM_MODE_TYPE_USERDEF,
+        name: [0; 32],
+    })
 }
 
 fn connector_mode(mode: &DisplayMode) -> ConnectorMode {

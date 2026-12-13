@@ -10,6 +10,8 @@ pub struct OutputRecord {
     pub name: String,
     pub pixel_width: u32,
     pub pixel_height: u32,
+    #[builder(default = 60_000)]
+    pub refresh_millihertz: u32,
     pub scale: f64,
 }
 

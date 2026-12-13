@@ -1,0 +1,6 @@
+changes required:
+1. crates/compositor/src/drm_connectors.rs:43 breaks Q-0065’s requirement that other screens still light when one screen’s modes are refused. When a monitor with an unreadable EDID has its fallback refused on a dock with more connected outputs than available CRTCs, `lit_connectors` has already reserved its CRTC and may have discarded a working connector that could use it. Count the CRTC as taken only after the screen lights.
+2. crates/compositor/src/frame_feedback.rs:24 breaks the brief’s requirement that presentation feedback report the real refresh rate. Moving a window from a 60 Hz laptop panel to a 144 Hz external monitor still reports a 16.7 ms refresh interval because `drm_screen.rs:133` passes every screen’s frame states to feedback that always uses the primary output. Use the output that presented the frame.
+
+follow-up:
+1. crates/compositor/src/drm_screen.rs:94 skips the first modeset when libseat has yet to report activation at startup. If the first commit is deferred to `drm_display.rs:104`, that path bypasses the brief’s mode retry. Verify the deferred-activation case on a seat that can create DRM surfaces before delivering its initial activation event.

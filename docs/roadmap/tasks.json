@@ -10330,7 +10330,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1128-round-3.md: presentation feedback must use the output that presented the frame (a 144 Hz monitor beside a 60 Hz panel), and a first modeset deferred until libseat reports activation must still go through T-1128's mode retry."
     },
     {
       "id": "T-1089",
@@ -10730,11 +10731,31 @@
         "crates/compositor/src/lib.rs",
         "crates/compositor/src/",
         "crates/compositor/tests/drm_modes.rs",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/window_management/src/",
+        "docs/architecture/crates/window_management.md",
+        "crates/compositor/Cargo.toml",
+        "Cargo.lock"
       ],
       "manual_check": "The log names each connector's mode and refresh; a high refresh monitor runs at its top rate",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 4
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 4
+        }
+      }
     },
     {
       "id": "T-1129",

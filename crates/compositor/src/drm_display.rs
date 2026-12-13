@@ -2,17 +2,18 @@ use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use bon::Builder;
-use openlde_window_management::OutputIdentifier;
+use openlde_window_management::{OutputIdentifier, OutputRecord};
 use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::renderer::Color32F;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::drm::control::crtc::Handle as CrtcHandle;
+use tracing::warn;
 
 use crate::CompositorError;
 use crate::backend_loop::MessageHandler;
 use crate::compositor_state::HeadlessState;
-use crate::drm_connectors::lit_connectors;
+use crate::drm_connectors::connected_connectors;
 use crate::drm_graphics::{DrmGraphics, unavailable};
 use crate::drm_message::DrmMessage;
 use crate::drm_screen::{Drawn, DrmScreen};
@@ -20,6 +21,7 @@ use crate::drm_screen::{Drawn, DrmScreen};
 const ESTIMATED_FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
 pub(crate) type FrameScheduling = (LoopHandle<'static, HeadlessState>, Sender<DrmMessage>);
+type LitScreen = (DrmScreen, OutputRecord);
 
 #[derive(Builder)]
 pub(crate) struct DrmDisplay {
@@ -36,16 +38,9 @@ impl DrmDisplay {
         state: &mut HeadlessState,
         (scheduling, background): (FrameScheduling, Color32F),
     ) -> Result<Self, CompositorError> {
-        let screens = lit_connectors(graphics.device())?
+        let screens = lit_screens(&mut graphics, background)?
             .into_iter()
-            .zip(0_u64..)
-            .map(|(lit, index)| {
-                let identifier = OutputIdentifier::new(index);
-                let (screen, record) =
-                    DrmScreen::light(&mut graphics, &lit, (identifier, background))?;
-                state.connect_output(record)?;
-                Ok(screen)
-            })
+            .map(|(screen, record)| state.connect_output(record).map(|()| screen))
             .collect::<Result<Vec<_>, CompositorError>>()?;
         if screens.is_empty() {
             return Err(CompositorError::Unavailable);
@@ -120,6 +115,28 @@ impl DrmDisplay {
             .map(drop)
             .map_err(unavailable)
     }
+}
+
+fn lit_screens(
+    graphics: &mut DrmGraphics,
+    background: Color32F,
+) -> Result<Vec<LitScreen>, CompositorError> {
+    Ok(connected_connectors(graphics.device())?
+        .into_iter()
+        .zip(0_u64..)
+        .fold(Vec::new(), |mut lit, (connected, index)| {
+            let taken: Vec<CrtcHandle> = lit.iter().map(|(screen, _)| screen.crtc()).collect();
+            let screen = connected.free_crtc(&taken).and_then(|crtc| {
+                let identifier = OutputIdentifier::new(index);
+                DrmScreen::light(graphics, &connected, (crtc, identifier, background))
+                    .inspect_err(|error| {
+                        warn!(connector = %connected.name(), ?error, "DRM screen stays dark");
+                    })
+                    .ok()
+            });
+            lit.extend(screen);
+            lit
+        }))
 }
 
 impl MessageHandler for DrmDisplay {
