@@ -10598,6 +10598,29 @@
       "manual_check": null,
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1127",
+      "title": "Developer install follow-ups: target directory, quoted Exec path, install order",
+      "milestone": "M1",
+      "crate": "none",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1064"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/developer_install.rs::dry_run_uses_the_target_directory_cargo_reports",
+        "crates/end_to_end_testing/tests/developer_install.rs::exec_path_with_a_space_is_quoted"
+      ],
+      "files": [
+        "tools/install_developer_session",
+        "crates/end_to_end_testing/tests/developer_install.rs",
+        "README.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
