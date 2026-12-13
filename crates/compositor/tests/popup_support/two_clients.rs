@@ -6,8 +6,8 @@ use openlde_end_to_end_testing::{TestClient, TestPopup, TestWindow};
 use openlde_window_management::Rectangle as OutputRectangle;
 
 use super::{
-    MENU_ORIGIN, MENU_SIZE, PARENT_SIZE, centre_of, click_at, dispatch_both_for, dispatch_while,
-    on_output, open_single, pressed_buttons, relative,
+    MENU_ORIGIN, MENU_SIZE, PARENT_SIZE, centre_of, click_at, click_window, dispatch_both_for,
+    dispatch_while, on_output, open_single, pressed_buttons, relative,
 };
 
 const SETTLE_TIME: Duration = Duration::from_millis(150);
@@ -38,12 +38,12 @@ pub fn open_two_clients(running: &RunningCompositor) -> Option<TwoClients> {
 }
 
 pub fn click_upper_window(running: &RunningCompositor, scene: &mut TwoClients) -> Option<()> {
-    click_at(running, centre_of(scene.upper_geometry)).ok()?;
-    let window = &scene.upper_window;
-    dispatch_while(&mut scene.upper_client, || {
-        pressed_buttons(&window.pointer_events()).is_empty()
-    })
-    .ok()
+    let window = (
+        &mut scene.upper_client,
+        &scene.upper_window,
+        scene.upper_geometry,
+    );
+    click_window(running, window)
 }
 
 pub fn click_inside_popup(

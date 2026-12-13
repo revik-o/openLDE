@@ -13,20 +13,28 @@ use openlde_window_management::Rectangle as OutputRectangle;
 
 mod focus_client;
 mod focus_events;
+mod grab_authority_tests;
+mod grab_expiry_tests;
+mod keyboard_focus_tests;
 mod shadowed;
+mod submenu;
 mod two_clients;
 
 pub use focus_client::{FocusClient, destroy_popup};
 pub use shadowed::{
-    flipping_menu, hover_popup, menu_request, open_shadowed_parent, shadowed_inset,
+    flipping_menu, flipping_request, hover_popup, menu_request, moved_menu, open_shadowed_parent,
+    shadowed_inset,
 };
+pub use submenu::{SUBMENU_COLOUR, flipping_submenu, open_submenus, shadowed_tall_menu};
 pub use two_clients::{
     click_inside_popup, click_outside_popup, click_upper_window, open_two_clients,
 };
 
 pub const OUTPUT_HEIGHT: i32 = 480;
 pub const LEFT_BUTTON: u32 = 0x110;
+pub const KEY_CODE: u32 = 30;
 pub const PARENT_SIZE: (u32, u32) = (200, 100);
+pub const TALL_PARENT_SIZE: (u32, u32) = (200, 400);
 pub const MENU_ORIGIN: (u32, u32) = (20, 30);
 pub const MENU_SIZE: (u32, u32) = (80, 50);
 pub const PARENT_COLOUR: [u8; 4] = [200, 40, 60, 255];
@@ -137,6 +145,21 @@ pub fn click_at(running: &RunningCompositor, (x, y): (f64, f64)) -> Result<(), C
     running.move_pointer_to(x, y)?;
     running.press_pointer_button(LEFT_BUTTON)?;
     running.release_pointer_button(LEFT_BUTTON)
+}
+
+pub fn motion_reached(events: &[PointerEvent], (x, y): (f64, f64)) -> bool {
+    events.contains(&PointerEvent::Motion { x, y })
+}
+
+pub fn click_window(
+    running: &RunningCompositor,
+    (client, window, geometry): (&mut TestClient, &TestWindow, OutputRectangle),
+) -> Option<()> {
+    click_at(running, centre_of(geometry)).ok()?;
+    dispatch_while(client, || {
+        pressed_buttons(&window.pointer_events()).is_empty()
+    })
+    .ok()
 }
 
 fn poll(

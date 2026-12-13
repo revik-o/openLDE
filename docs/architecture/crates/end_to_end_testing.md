@@ -77,6 +77,18 @@ client received, so a test clicks the parent first. The brief wrote `-> TestPopu
 returns a `Result` because binding and dispatching can fail like `open_window`. `Rectangle` holds
 unsigned values, so a popup configured left of or above its parent's origin reports `None`.
 
+T-1085 added three `TestPopup` methods and one `PopupRequest` field. `TestPopup::received_keys` lists the key events the popup's surface received
+while it had keyboard focus, as `TestWindow::received_keys` does. `TestPopup::open_popup` opens a popup whose
+parent is this popup, with the same blocking contract as `TestWindow::open_popup`. `TestPopup::reposition`
+sends `xdg_popup.reposition` with a positioner built from the request (its `grab`, colour and window geometry
+are ignored) and returns after the repositioned configure was acknowledged and committed, so
+`configured_rectangle` is current. `PopupRequest::window_geometry` makes the popup send
+`xdg_surface.set_window_geometry` before its first commit; the buffer keeps the configured size.
+The window queue binds `xdg_wm_base` at version 1 to 3, because `reposition` needs version 3; against an
+older compositor `reposition` is a protocol error. `reposition` performs two roundtrips, like
+`request_maximize`: the first reads and acknowledges the configure, the second waits until the compositor
+has processed the commit.
+
 Each popup has its own event queue on the window's connection (`PopupSite`, built from the window
 queue's globals), so `open_popup` can wait for the configure without access to the window queue; a
 popup deadline covers the first configure and the confirmed commit. The popup's `xdg_popup` and
@@ -420,6 +432,7 @@ popup_request.rs: impl PopupRequest: fn constraint_adjustment(&self) -> Constrai
 popup_request.rs: impl PopupRequest: fn grab(&self) -> bool
 popup_request.rs: impl PopupRequest: fn gravity(&self) -> Gravity
 popup_request.rs: impl PopupRequest: fn size(&self) ->(u32, u32)
+popup_request.rs: impl PopupRequest: fn window_geometry(&self) -> Option<Rectangle>
 popup_request.rs: struct PopupRequest
 presentation_feedback.rs: enum PresentationFeedback { Presented{ refresh_nanoseconds: u32 }, Discarded }
 process_waiting.rs: fn wait_for_exit(child: &mut Child, deadline: Duration,) -> InputOutputResult<Option<ExitStatus>>
@@ -466,7 +479,10 @@ test_client.rs: struct TestClient
 test_client_error.rs: enum TestClientError { InputOutput(InputOutputError), Connection(ConnectError), Registry(GlobalError), InvalidDimensions, Binding(BindError), Dispatch(DispatchError) }
 test_popup.rs: impl TestPopup: fn configured_rectangle(&self) -> Option<Rectangle>
 test_popup.rs: impl TestPopup: fn dismissed(&self) -> bool
+test_popup.rs: impl TestPopup: fn open_popup(&self, request: &PopupRequest) -> Result<Self, TestClientError>
 test_popup.rs: impl TestPopup: fn pointer_events(&self) -> Vec<PointerEvent>
+test_popup.rs: impl TestPopup: fn received_keys(&self) -> Vec<(u32, bool)>
+test_popup.rs: impl TestPopup: fn reposition(&self, request: &PopupRequest) -> Result<(), TestClientError>
 test_popup.rs: struct TestPopup
 test_subsurface.rs: impl TestSubsurface: fn set_position(&self, position:(i32, i32))
 test_subsurface.rs: impl TestSubsurface: fn surface(&self) -> &TestSurface

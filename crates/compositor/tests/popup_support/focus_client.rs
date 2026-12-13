@@ -6,6 +6,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use bon::Builder;
+use openlde_compositor::RunningCompositor;
 use openlde_end_to_end_testing::OPEN_WINDOW_DEADLINE;
 use tempfile::tempfile;
 use wayland_client::protocol::wl_buffer::WlBuffer;
@@ -18,6 +19,7 @@ use wayland_protocols::xdg::shell::client::xdg_popup::XdgPopup;
 use wayland_protocols::xdg::shell::client::xdg_surface::XdgSurface;
 use wayland_protocols::xdg::shell::client::xdg_wm_base::XdgWmBase;
 
+use super::KEY_CODE;
 use super::focus_events::FocusEvents;
 use crate::registry_support::GlobalNames;
 
@@ -47,6 +49,7 @@ impl FocusClient {
         let seat: WlSeat = globals.bind(&handle, 5)?;
         let buffer = blank_buffer(&globals.bind(&handle, 1)?, &handle)?;
         seat.get_keyboard(&handle, ());
+        seat.get_pointer(&handle, ());
         let surface = compositor.create_surface(&handle, ());
         let events = FocusEvents::builder()
             .labels(vec![(surface.clone(), "window")])
@@ -83,10 +86,32 @@ impl FocusClient {
         let popup = shell_surface.get_popup(Some(&self.window), &positioner, &handle, ());
         positioner.destroy();
         if grab {
-            popup.grab(&self.seat, self.events.latest_enter_serial?);
+            let serial = self.events.latest_press_serial;
+            popup.grab(&self.seat, serial.or(self.events.latest_enter_serial)?);
         }
         surface.commit();
         Some((popup, shell_surface, surface))
+    }
+
+    pub fn press_key(&mut self, running: &RunningCompositor) -> Option<()> {
+        let earlier = self.events.latest_press_serial;
+        running.press_key(KEY_CODE).ok()?;
+        running.release_key(KEY_CODE).ok()?;
+        self.wait_until(|events| events.latest_press_serial != earlier)
+    }
+
+    pub fn press_button(&mut self, running: &RunningCompositor, button: u32) -> Option<()> {
+        let earlier = self.events.latest_press_serial;
+        running.press_pointer_button(button).ok()?;
+        self.wait_until(|events| events.latest_press_serial != earlier)
+    }
+
+    pub fn copy_press_serial_of(&mut self, recipient: &Self) {
+        self.events.latest_press_serial = recipient.events.latest_press_serial;
+    }
+
+    pub fn dismissed_popups(&self) -> usize {
+        self.events.dismissed_popups
     }
 
     pub fn settle(&mut self) -> Option<()> {

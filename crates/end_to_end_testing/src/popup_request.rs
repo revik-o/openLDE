@@ -17,6 +17,7 @@ pub struct PopupRequest {
     grab: bool,
     #[builder(default = Colour::opaque(240, 200, 20))]
     colour: Colour,
+    window_geometry: Option<Rectangle>,
 }
 
 impl PopupRequest {
@@ -46,5 +47,9 @@ impl PopupRequest {
 
     pub fn colour(&self) -> Colour {
         self.colour
+    }
+
+    pub fn window_geometry(&self) -> Option<Rectangle> {
+        self.window_geometry
     }
 }

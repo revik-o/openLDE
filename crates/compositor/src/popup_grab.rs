@@ -1,9 +1,11 @@
 use smithay::backend::input::InputTime;
 use smithay::desktop::find_popup_root_surface;
-use smithay::desktop::{PopupKeyboardGrab, PopupKind, PopupPointerGrab, PopupUngrabStrategy};
+use smithay::desktop::{PopupGrab, PopupKeyboardGrab, PopupPointerGrab};
+use smithay::desktop::{PopupKind, PopupUngrabStrategy};
 use smithay::input::Seat;
 use smithay::input::pointer::Focus;
 use smithay::reexports::wayland_server::Resource;
+use smithay::reexports::wayland_server::backend::ClientId;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::utils::{SERIAL_COUNTER, Serial};
 use smithay::wayland::shell::xdg::PopupSurface;
@@ -12,6 +14,10 @@ use crate::compositor_state::HeadlessState;
 
 impl HeadlessState {
     pub(crate) fn grab_popup(&mut self, (surface, seat): (PopupSurface, &WlSeat), serial: Serial) {
+        if !self.authorizes_popup_grab(&surface, serial) {
+            surface.send_popup_done();
+            return;
+        }
         let Some(seat) = Seat::<Self>::from_resource(seat) else {
             return;
         };
@@ -33,6 +39,22 @@ impl HeadlessState {
         } else {
             grab.ungrab(PopupUngrabStrategy::All);
         }
+    }
+
+    fn authorizes_popup_grab(&mut self, surface: &PopupSurface, serial: Serial) -> bool {
+        let Some(client) = surface.wl_surface().client().map(|client| client.id()) else {
+            return false;
+        };
+        let held = self
+            .open_popup_grab()
+            .filter(|grab| grabbing_client(grab).as_ref() == Some(&client));
+        let holds_grab = held.is_some();
+        let continues = held.is_some_and(|grab| grab.serial() == serial);
+        self.recent_press.spend((serial, &client), holds_grab) || continues
+    }
+
+    fn open_popup_grab(&self) -> Option<&PopupGrab<Self>> {
+        self.popup_grab.as_ref().filter(|grab| !grab.has_ended())
     }
 
     fn release_superseded_pointer_grab(&mut self, seat: &Seat<Self>, serial: Serial) {
@@ -63,14 +85,18 @@ impl HeadlessState {
     }
 
     pub(crate) fn focus_is_outside_popup_grab(&self) -> bool {
-        let Some(grab) = self.popup_grab.as_ref().filter(|grab| !grab.has_ended()) else {
+        let Some(grab) = self.open_popup_grab() else {
             return false;
         };
-        let grabbing = grab.current_grab().and_then(|surface| surface.client());
         let hovered = self
             .pointer_focus
             .as_ref()
             .and_then(|(surface, _)| surface.client());
-        grabbing.map(|client| client.id()) != hovered.map(|client| client.id())
+        grabbing_client(grab) != hovered.map(|client| client.id())
     }
+}
+
+fn grabbing_client(grab: &PopupGrab<HeadlessState>) -> Option<ClientId> {
+    let surface = grab.current_grab()?;
+    surface.client().map(|client| client.id())
 }

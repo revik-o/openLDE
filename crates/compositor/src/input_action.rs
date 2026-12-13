@@ -5,6 +5,7 @@ use smithay::backend::input::{
 };
 use smithay::input::keyboard::{KeyboardHandle, Keycode};
 use smithay::input::pointer::AxisFrame;
+use smithay::reexports::wayland_server::Resource;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 use tracing::warn;
 
@@ -169,18 +170,24 @@ impl HeadlessState {
         (keycode, state, time): (Keycode, KeyState, InputTime),
     ) -> Option<SessionShortcut> {
         let serial = SERIAL_COUNTER.next_serial();
-        keyboard
-            .input::<Option<SessionShortcut>, _>(
-                self,
-                keycode,
-                state,
-                serial,
-                time,
-                |compositor, modifiers, keysym| {
-                    let shortcut = chord(&keysym, *modifiers);
-                    compositor.intercept_shortcut((keycode, state), shortcut)
-                },
-            )
-            .flatten()
+        let intercepted = keyboard.input::<Option<SessionShortcut>, _>(
+            self,
+            keycode,
+            state,
+            serial,
+            time,
+            |compositor, modifiers, keysym| {
+                let shortcut = chord(&keysym, *modifiers);
+                compositor.intercept_shortcut((keycode, state), shortcut)
+            },
+        );
+        if state == KeyState::Pressed && intercepted.is_none() {
+            let recipient = keyboard
+                .current_focus()
+                .and_then(|surface| surface.client());
+            self.recent_press
+                .note_press((serial, None), recipient.map(|client| client.id()));
+        }
+        intercepted.flatten()
     }
 }

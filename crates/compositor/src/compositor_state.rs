@@ -33,6 +33,7 @@ use crate::offscreen_output::OffscreenOutput;
 use crate::output_registry::OutputRegistry;
 use crate::pointer_cursor::PointerCursor;
 use crate::pointer_handling::Focus;
+use crate::recent_press::RecentPress;
 use crate::scene::Scene;
 use crate::shadow_textures::ShadowTextures;
 use crate::shortcut_actions::TerminalLauncher;
@@ -88,6 +89,8 @@ pub(crate) struct HeadlessState {
     pub(crate) due_initial_configures: Vec<WlSurface>,
     #[builder(default)]
     pub(crate) pressed_buttons: BTreeSet<u32>,
+    #[builder(default)]
+    pub(crate) recent_press: RecentPress,
     pub(crate) title_bar_hover: Option<TitleBarTarget>,
     pub(crate) title_bar_press: Option<TitleBarTarget>,
     #[builder(default)]

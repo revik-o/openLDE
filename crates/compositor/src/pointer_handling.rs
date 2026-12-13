@@ -5,6 +5,8 @@ use smithay::backend::input::{ButtonState, InputTime};
 use smithay::desktop::WindowSurfaceType;
 use smithay::desktop::utils::under_from_surface_tree;
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent, PointerHandle};
+use smithay::reexports::wayland_server::Resource;
+use smithay::reexports::wayland_server::backend::ClientId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 
@@ -74,11 +76,11 @@ impl HeadlessState {
     }
 
     pub(crate) fn send_button(&mut self, (button, state): (u32, ButtonState), time: InputTime) {
+        let serial = SERIAL_COUNTER.next_serial();
         match state {
             ButtonState::Pressed => self.pressed_buttons.insert(button),
             ButtonState::Released => self.pressed_buttons.remove(&button),
         };
-        let serial = SERIAL_COUNTER.next_serial();
         if state == ButtonState::Pressed && self.focus_is_outside_popup_grab() {
             self.leave_pointer_focus();
         } else if state == ButtonState::Pressed && !self.pointer_is_grabbed() {
@@ -91,13 +93,36 @@ impl HeadlessState {
             button,
             state,
         };
-        self.with_pointer(|compositor, pointer| pointer.button(compositor, &event));
+        self.dispatch_button(&event);
         if state == ButtonState::Released {
             self.release_title_bar(button);
         }
         if self.pressed_buttons.is_empty() {
             self.refresh_pointer_focus();
         }
+    }
+
+    fn dispatch_button(&mut self, event: &ButtonEvent) {
+        let holder = self.pointer_client();
+        self.with_pointer(|compositor, pointer| pointer.button(compositor, event));
+        match event.state {
+            ButtonState::Pressed => {
+                let receiver = self.pointer_client();
+                self.recent_press
+                    .note_press((event.serial, Some(event.button)), receiver);
+            }
+            ButtonState::Released => self
+                .recent_press
+                .note_release((event.serial, event.button), holder),
+        }
+    }
+
+    fn pointer_client(&self) -> Option<ClientId> {
+        self.seat
+            .get_pointer()
+            .and_then(|pointer| pointer.current_focus())
+            .and_then(|surface| surface.client())
+            .map(|client| client.id())
     }
 
     fn pointer_is_grabbed(&self) -> bool {

@@ -25,9 +25,7 @@ impl WindowLayer {
         (surface, origin): PlacedSurface,
         content: Option<Rectangle>,
     ) -> impl Iterator<Item = Self> {
-        let mut popups = popup_placements(&surface, origin);
-        popups.reverse();
-        popups
+        popup_placements(&surface, origin)
             .into_iter()
             .map(|popup| Self::Surface(popup, None))
             .chain(once(Self::Surface((surface, origin), content)))

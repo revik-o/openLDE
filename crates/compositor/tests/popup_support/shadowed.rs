@@ -32,22 +32,35 @@ pub fn menu_request(grab: bool) -> PopupRequest {
         .build()
 }
 
-pub fn flipping_menu(surface: OutputRectangle) -> Option<(PopupRequest, RelativeRectangle)> {
-    let (width, height) = FLIP_MENU_SIZE;
-    let menu_height = i32::try_from(height).ok()?;
-    let geometry_height = i32::try_from(SHADOWED_GEOMETRY_SIZE.1).ok()?;
-    let anchor_top = OUTPUT_HEIGHT - EDGE_MARGIN - surface.y - ANCHOR_HEIGHT - menu_height;
-    (anchor_top >= menu_height && anchor_top + ANCHOR_HEIGHT <= geometry_height).then_some(())?;
-    let request = PopupRequest::builder()
-        .anchor_rectangle(relative(
-            (10, u32::try_from(anchor_top).ok()?),
-            (40, ANCHOR_HEIGHT.unsigned_abs()),
-        ))
+pub fn moved_menu() -> PopupRequest {
+    PopupRequest::builder()
+        .anchor_rectangle(relative((60, 40), (40, 20)))
+        .size(80, 50)
+        .anchor(Anchor::BottomLeft)
+        .gravity(Gravity::BottomRight)
+        .build()
+}
+
+pub fn flipping_request(anchor: RelativeRectangle, (width, height): (u32, u32)) -> PopupRequest {
+    PopupRequest::builder()
+        .anchor_rectangle(anchor)
         .size(width, height)
         .anchor(Anchor::BottomLeft)
         .gravity(Gravity::BottomRight)
         .constraint_adjustment(ConstraintAdjustment::FlipY)
-        .build();
+        .build()
+}
+
+pub fn flipping_menu(surface: OutputRectangle) -> Option<(PopupRequest, RelativeRectangle)> {
+    let menu_height = i32::try_from(FLIP_MENU_SIZE.1).ok()?;
+    let geometry_height = i32::try_from(SHADOWED_GEOMETRY_SIZE.1).ok()?;
+    let anchor_top = OUTPUT_HEIGHT - EDGE_MARGIN - surface.y - ANCHOR_HEIGHT - menu_height;
+    (anchor_top >= menu_height && anchor_top + ANCHOR_HEIGHT <= geometry_height).then_some(())?;
+    let anchor = relative(
+        (10, u32::try_from(anchor_top).ok()?),
+        (40, ANCHOR_HEIGHT.unsigned_abs()),
+    );
+    let request = flipping_request(anchor, FLIP_MENU_SIZE);
     let flipped = relative(
         (10, u32::try_from(anchor_top - menu_height).ok()?),
         FLIP_MENU_SIZE,

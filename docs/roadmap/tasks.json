@@ -10258,8 +10258,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 3
+        }
+      }
     },
     {
       "id": "T-1086",
@@ -10908,6 +10924,29 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1078-round-1.md follow-up 1 (Codex): today the support module clears configure events after the null-buffer commit, so acceptance test 2 would also pass if an extra configure were sent during unmap, the T-1021 audit's issue. Test author adds the assertion; implementer fixes the compositor only if it fails."
+    },
+    {
+      "id": "T-1131",
+      "title": "Popup grab tests: a click that reaches another window after a menu closes; release pairing apart from expiry",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1085"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/popup_support/ gains a test that a press reaching a different window after Smithay restores pointer focus authorizes that window's menu",
+        "crates/compositor/tests/popup_support/ gains a test of release pairing that does not depend on expiry"
+      ],
+      "files": [
+        "crates/compositor/tests/",
+        "crates/compositor/src/"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1085-round-3.md follow-ups 1 and 2 (Codex). Test author first; the implementer changes code only if a new test fails."
     }
   ]
 }

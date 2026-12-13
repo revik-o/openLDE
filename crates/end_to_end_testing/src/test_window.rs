@@ -80,8 +80,7 @@ impl TestWindow {
     }
 
     pub fn open_popup(&self, request: &PopupRequest) -> Result<TestPopup, TestClientError> {
-        self.popup_site
-            .open((self.objects.shell_surface(), request))
+        self.popup_site.open(self.objects.shell_surface(), request)
     }
 
     pub fn request_frame_callback(&self) {

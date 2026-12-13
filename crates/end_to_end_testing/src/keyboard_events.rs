@@ -40,6 +40,10 @@ impl KeyboardEvents {
         self.leave_count
     }
 
+    pub(crate) fn logs(&self) -> &SurfaceLogs<(u32, bool)> {
+        &self.logs
+    }
+
     pub(crate) fn logs_mutable(&mut self) -> &mut SurfaceLogs<(u32, bool)> {
         &mut self.logs
     }

@@ -56,7 +56,7 @@ impl WindowDispatch {
     ) {
         self.compositor = registry_watch.bind(handle, 1..=1).ok();
         self.shared_memory = registry_watch.bind(handle, 1..=1).ok();
-        self.shell = registry_watch.bind(handle, 1..=1).ok();
+        self.shell = registry_watch.bind(handle, 1..=3).ok();
         self.presentation = registry_watch.bind(handle, 1..=1).ok();
         self.decoration_manager = registry_watch.bind(handle, 1..=1).ok();
         self.cursor_shape_manager = registry_watch.bind(handle, 1..=1).ok();
@@ -81,6 +81,7 @@ impl WindowDispatch {
             .maybe_seat(self.keyboard.seat().cloned())
             .connection(connection)
             .pointer_logs(self.pointer.logs().clone())
+            .key_logs(self.keyboard.logs().clone())
             .serials(self.pointer.serials().clone())
             .build())
     }

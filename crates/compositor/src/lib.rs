@@ -40,6 +40,7 @@ mod pointer_handling;
 mod popup_grab;
 mod popup_placement;
 mod preferred_mode;
+mod recent_press;
 mod render_list;
 mod running_compositor;
 mod scene;

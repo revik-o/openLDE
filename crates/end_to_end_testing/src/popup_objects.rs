@@ -14,6 +14,14 @@ impl PopupObjects {
     pub(crate) fn surface(&self) -> &WlSurface {
         &self.surface
     }
+
+    pub(crate) fn shell_surface(&self) -> &XdgSurface {
+        &self.shell_surface
+    }
+
+    pub(crate) fn popup(&self) -> &XdgPopup {
+        &self.popup
+    }
 }
 
 impl Drop for PopupObjects {
