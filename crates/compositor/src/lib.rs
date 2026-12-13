@@ -54,6 +54,7 @@ mod shadow_textures;
 mod shortcut_actions;
 mod surface_handlers;
 mod surface_identifier;
+mod surface_outputs;
 mod surface_snapshot;
 mod title_bar_actions;
 mod title_bar_worker;

@@ -150,6 +150,7 @@ impl HeadlessState {
     pub(crate) fn leave_window_list(&mut self, surface: &WlSurface) {
         self.open_timings.forget(surface);
         if self.windows.remove(surface) {
+            self.leave_outputs(surface);
             self.synchronize_keyboard_focus();
         }
     }

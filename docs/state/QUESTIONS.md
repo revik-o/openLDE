@@ -1510,3 +1510,39 @@ Acceptance tests 1 and 2 fail on one value only, the inactive title, which needs
 Answer: (lead) A: `crates/theme/src/`, `crates/theme/tests/` (test author) and `docs/architecture/crates/theme.md`
 join the task's files; the implementer adds the two tokens. The test name is renamed in the brief and
 `tasks.json`. (Renumbered from a duplicate Q-0065.)
+
+## Q-0066 (2026-12-13) T-1129: what the acceptance tests do not cover
+
+For the lead; nothing waits for an answer.
+
+`a_scaled_output_reports_its_logical_size` as the brief words it (a headless output at a literal
+1.5) passes before any implementation: the headless backend already handles fractional scale. It
+now takes its scale from `automatic_scale(2880, 1620)`, so it fails until the rule exists; the
+logical size and drawing assertions are regression guards.
+
+No automated test reaches the DRM backend. Besides the mode source and the `OutputRecord` named in
+the brief, `drm_screen.rs::draw` passes `1.0` to `render_list` and offsets elements by the logical
+origin, so both need the output's scale too.
+
+- A (recommended): the implementer changes `draw` with the other two places, the reviewer checks
+  it, and the manual check on the laptop confirms it.
+- B: add a follow-up task for a scaled `vm-scenario`.
+
+Recommendation: A.
+
+## Q-0067 (2026-12-13) T-1129: clients are not told which scale to draw at
+
+For the lead; nothing waits for an answer.
+
+The brief says applications get `wl_output.scale` 2 and are drawn downscaled. The scale is
+advertised, but the compositor never calls `Output::enter`, so no client receives
+`wl_surface.enter` (or `preferred_buffer_scale`). Toolkits that choose their buffer scale from the
+outputs a surface is on keep 1, so at 150 % they are stretched and look soft. Sizes are right.
+This was so before T-1129 for scaled headless and nested outputs; T-1129 is the first time a real
+screen is scaled. Found by reading the code, not tried with a toolkit.
+
+- A (recommended): a follow-up M1 task, before the manual check on the laptop or right after it,
+  that sends enter and leave and the preferred buffer scale for mapped surfaces and popups.
+- B: leave it to T-6008 (wp-fractional-scale).
+
+Recommendation: A.

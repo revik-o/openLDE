@@ -232,6 +232,7 @@ fn serve_pending_clients(
     state.send_due_initial_configures();
     state.refresh_pointer_focus();
     state.refresh_selection_offers();
+    state.refresh_surface_outputs();
     with_display(display, Display::flush_clients)
 }
 

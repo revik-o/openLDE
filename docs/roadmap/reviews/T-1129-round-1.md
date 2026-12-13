@@ -1,0 +1,2 @@
+changes required:
+1. `crates/compositor/src/output_registry.rs:42` breaks the downscaling requirement in `docs/roadmap/briefs/T-1129.md:40`. When a Smithay Client Toolkit application maps a window on the 2880 × 1620 panel, it keeps a 1× buffer because the surface receives neither `wl_surface.enter` nor `preferred_buffer_scale`. The compositor enlarges that buffer to 1.5×. The headless acceptance test verifies the global scale of 2 and renders a 1× client buffer, so it passes with the surface scale missing.

@@ -145,6 +145,7 @@ impl HeadlessState {
         if let Some(shortcut) = shortcut {
             self.act_on_shortcut(shortcut);
         }
+        self.refresh_surface_outputs();
         self.flush_after_input();
         Ok(shortcut)
     }

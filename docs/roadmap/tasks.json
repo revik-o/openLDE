@@ -10231,7 +10231,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1129-round-2.md: surface_outputs.rs uses the pointer position as the cursor surface origin, so a client cursor with a nonzero hotspot straddling two outputs can report a different output than where it is drawn."
     },
     {
       "id": "T-1085",
@@ -10806,7 +10807,8 @@
       "acceptance_tests": [
         "crates/window_management/tests/automatic_scale.rs::common_resolutions_get_their_scale",
         "crates/window_management/tests/automatic_scale.rs::portrait_screens_use_the_same_rule",
-        "crates/compositor/tests/output_scale.rs::a_scaled_output_reports_its_logical_size"
+        "crates/compositor/tests/output_scale.rs::a_scaled_output_reports_its_logical_size",
+        "crates/compositor/tests/output_scale.rs::a_surface_on_a_scaled_output_is_told_its_output_and_scale"
       ],
       "files": [
         "crates/window_management/src/",
@@ -10817,8 +10819,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "On the laptop panel windows have a comfortable size and the pointer reaches every edge",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 3
+        }
+      }
     },
     {
       "id": "T-6040",

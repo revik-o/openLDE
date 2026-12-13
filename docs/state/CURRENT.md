@@ -1,7 +1,7 @@
-Task: T-1090 Title bars follow decoration mode changes after mapping
+Task: T-1129 Automatic output scale from the resolution (ADR-0043)
 Branch: main
 Step: 4 of 4, merged
-Last green commit: bbb28e4
+Last green commit: 12684e3
 Next action: pick the next task
 Blockers: none
-Updated: 2026-12-13 11:06 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-13 13:11 UTC by lead (claude-opus-5-5)

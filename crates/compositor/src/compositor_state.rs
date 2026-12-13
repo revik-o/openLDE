@@ -127,7 +127,7 @@ impl HeadlessState {
             .seat_state(seat_state)
             .seat(seat)
             .cursor(PointerCursor::load())
-            .compositor(CompositorState::new::<Self>(display))
+            .compositor(CompositorState::new_v6::<Self>(display))
             .shell(XdgShellState::new_with_capabilities::<Self>(display, []))
             .shared_memory(ShmState::new::<Self>(display, vec![]))
             .data_device(DataDeviceState::new::<Self>(display))
@@ -152,6 +152,7 @@ impl HeadlessState {
         self.outputs.connect(&self.display, record)?;
         self.place_waiting_windows();
         self.refresh_pointer_focus();
+        self.refresh_surface_outputs();
         self.display
             .flush_clients()
             .map_err(|_| CompositorError::Unavailable)
@@ -164,6 +165,7 @@ impl HeadlessState {
         }
         self.place_waiting_windows();
         self.refresh_pointer_focus();
+        self.refresh_surface_outputs();
         self.display
             .flush_clients()
             .map_err(|_| CompositorError::Unavailable)

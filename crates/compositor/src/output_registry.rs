@@ -68,6 +68,13 @@ impl OutputRegistry {
         Ok(())
     }
 
+    pub(crate) fn placed(&self) -> impl Iterator<Item = (&Output, Rectangle)> {
+        self.outputs.iter().filter_map(|(output, identifier)| {
+            let area = self.layout.logical_geometry(*identifier)?;
+            Some((output, area))
+        })
+    }
+
     pub(crate) fn primary_area(
         &self,
         area_of: fn(&OutputLayout, OutputIdentifier) -> Option<Rectangle>,

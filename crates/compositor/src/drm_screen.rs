@@ -1,7 +1,7 @@
 use std::mem::take;
 
 use bon::Builder;
-use openlde_window_management::{OutputIdentifier, OutputRecord};
+use openlde_window_management::{OutputIdentifier, OutputRecord, automatic_scale};
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::drm::DrmDeviceFd;
 use smithay::backend::drm::compositor::{DrmCompositor, FrameFlags, RenderFrameResult};
@@ -11,7 +11,7 @@ use smithay::backend::renderer::element::utils::{Relocate, RelocateRenderElement
 use smithay::output::{Mode as OutputMode, OutputModeSource};
 use smithay::reexports::drm::control::Mode as DisplayMode;
 use smithay::reexports::drm::control::crtc::Handle as CrtcHandle;
-use smithay::utils::{Point, Scale, Transform};
+use smithay::utils::{Logical, Physical, Point, Scale, Transform};
 use tracing::{info, warn};
 
 use crate::CompositorError;
@@ -36,6 +36,7 @@ pub(crate) struct DrmScreen {
     compositor: ScreenCompositor,
     identifier: OutputIdentifier,
     background: Color32F,
+    scale: f64,
     #[builder(default)]
     flip_pending: bool,
     #[builder(default)]
@@ -57,7 +58,8 @@ impl DrmScreen {
             .find_map(|mode| {
                 screen_compositor(graphics, connected, (crtc, *mode))
                     .and_then(|compositor| {
-                        Self::first_frame(graphics, compositor, (identifier, background))
+                        let looks = (identifier, background, scale_of_mode(*mode));
+                        Self::first_frame(graphics, compositor, looks)
                     })
                     .inspect_err(|error| {
                         warn!(connector = %name, ?mode, ?error, "DRM mode refused");
@@ -69,8 +71,9 @@ impl DrmScreen {
         let (width, height) = mode.size();
         let refresh = OutputMode::from(mode).refresh;
         info!(
-            "{name}: {width}x{height} at {:.3} Hz",
-            f64::from(refresh) / 1000.0
+            "{name}: {width}x{height} at {:.3} Hz, scale {}",
+            f64::from(refresh) / 1000.0,
+            screen.scale
         );
         let record = OutputRecord::builder()
             .identifier(identifier)
@@ -78,7 +81,7 @@ impl DrmScreen {
             .pixel_width(u32::from(width))
             .pixel_height(u32::from(height))
             .refresh_millihertz(u32::try_from(refresh).unwrap_or(60_000))
-            .scale(1.0)
+            .scale(screen.scale)
             .build();
         Ok((screen, record))
     }
@@ -86,12 +89,13 @@ impl DrmScreen {
     fn first_frame(
         graphics: &mut DrmGraphics,
         compositor: ScreenCompositor,
-        (identifier, background): (OutputIdentifier, Color32F),
+        (identifier, background, scale): (OutputIdentifier, Color32F, f64),
     ) -> Result<Self, CompositorError> {
         let mut screen = Self::builder()
             .compositor(compositor)
             .identifier(identifier)
             .background(background)
+            .scale(scale)
             .build();
         if graphics.is_active() {
             screen.draw(graphics, None)?;
@@ -155,8 +159,8 @@ impl DrmScreen {
                     .outputs
                     .logical_origin(self.identifier)
                     .unwrap_or_default();
-                let offset = Point::from((-origin.0, -origin.1));
-                render_list(&mut renderer, &state.scene(), 1.0)
+                let offset = offset_of(origin, self.scale);
+                render_list(&mut renderer, &state.scene(), self.scale)
                     .into_iter()
                     .map(move |element| {
                         RelocateRenderElement::from_element(element, offset, Relocate::Relative)
@@ -184,6 +188,18 @@ impl DrmScreen {
     }
 }
 
+fn scale_of_mode(mode: DisplayMode) -> f64 {
+    let (width, height) = mode.size();
+    automatic_scale(u32::from(width), u32::from(height))
+}
+
+fn offset_of((x, y): (i32, i32), scale: f64) -> Point<i32, Physical> {
+    Point::<i32, Logical>::from((-x, -y))
+        .to_f64()
+        .to_physical(scale)
+        .to_i32_round()
+}
+
 fn screen_compositor(
     graphics: &mut DrmGraphics,
     connected: &ConnectedConnector,
@@ -196,7 +212,7 @@ fn screen_compositor(
         .map_err(unavailable)?;
     let mode_source = OutputModeSource::Static {
         size: (i32::from(width), i32::from(height)).into(),
-        scale: Scale::from(1.0),
+        scale: Scale::from(scale_of_mode(mode)),
         transform: Transform::Normal,
     };
     DrmCompositor::new(
