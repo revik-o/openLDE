@@ -1,13 +1,14 @@
-use std::env::{current_exe, var_os};
+use std::env::var_os;
 use std::fs::{read_dir, read_to_string};
 use std::hint::black_box;
 use std::io::Result as IoResult;
 use std::panic::{catch_unwind, take_hook};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 use std::thread::{Builder as ThreadBuilder, sleep};
 use std::time::{Duration, Instant};
 
+use openlde_end_to_end_testing::TestBinaryRun;
 use openlde_session::CrashReport;
 use tempfile::tempdir;
 
@@ -74,12 +75,17 @@ fn panic_while_writer_is_busy(state_directory: &Path) -> IoResult<Duration> {
 }
 
 fn run_in_own_process(test: &str, child_marker: &str) -> IoResult<Output> {
-    Command::new(current_exe()?)
-        .args(["--exact", test, "--include-ignored", "--nocapture"])
-        .env(child_marker, "1")
-        .env_remove("RUST_BACKTRACE")
-        .env_remove("RUST_LIB_BACKTRACE")
-        .output()
+    TestBinaryRun::builder()
+        .test_name(test)
+        .marker_variable(child_marker)
+        .include_ignored(true)
+        .removed_environment(
+            ["RUST_BACKTRACE", "RUST_LIB_BACKTRACE"]
+                .map(String::from)
+                .to_vec(),
+        )
+        .build()
+        .run()
 }
 
 #[test]

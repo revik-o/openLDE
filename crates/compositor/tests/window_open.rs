@@ -2,17 +2,17 @@ mod registry_support;
 mod toplevel_support;
 mod window_open_support;
 
-use std::env::{current_exe, var_os};
+use std::env::var_os;
 use std::error::Error;
 use std::fmt::{Debug, Write as FormatWrite};
 use std::io::Result as InputOutputResult;
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use bon::Builder;
 use openlde_compositor::RunningCompositor;
+use openlde_end_to_end_testing::TestBinaryRun;
 use openlde_window_management::Rectangle;
 use tracing::field::{Field, Visit};
 use tracing::subscriber::set_global_default;
@@ -100,10 +100,12 @@ fn has_millisecond_in_range(line: Option<&String>, (minimum, maximum): (f64, f64
 }
 
 fn run_isolated_log_test(test_name: &str) -> InputOutputResult<(bool, String, String)> {
-    let output = Command::new(current_exe()?)
-        .args(["--exact", test_name, "--include-ignored", "--nocapture"])
-        .env(LOGGING_CHILD, "1")
-        .output()?;
+    let output = TestBinaryRun::builder()
+        .test_name(test_name)
+        .marker_variable(LOGGING_CHILD)
+        .include_ignored(true)
+        .build()
+        .run()?;
     let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     Ok((output.status.success(), stdout, stderr))

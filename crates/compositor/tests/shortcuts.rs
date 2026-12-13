@@ -1,8 +1,8 @@
 mod focus_support;
 
-use std::env::{current_exe, var_os};
+use std::env::var_os;
 use std::io::Result as InputOutputResult;
-use std::process::{Command, Output};
+use std::process::Output;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel as reply_channel;
@@ -12,7 +12,7 @@ use std::time::Duration;
 use bon::Builder;
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
 use openlde_configuration::KeyboardLayout;
-use openlde_end_to_end_testing::{TestClient, TestWindow, runtime_directory};
+use openlde_end_to_end_testing::{TestBinaryRun, TestClient, TestWindow, runtime_directory};
 use smithay::reexports::calloop::channel::channel;
 use tempfile::TempDir;
 use tracing_subscriber::fmt;
@@ -101,10 +101,12 @@ fn log_return_chord_to_standard_output() -> Option<()> {
 }
 
 fn rerun_as_logging_child(test_name: &str) -> InputOutputResult<Output> {
-    Command::new(current_exe()?)
-        .args([test_name, "--exact", "--include-ignored", "--nocapture"])
-        .env(LOGGING_CHILD, "1")
-        .output()
+    TestBinaryRun::builder()
+        .test_name(test_name)
+        .marker_variable(LOGGING_CHILD)
+        .include_ignored(true)
+        .build()
+        .run()
 }
 
 impl ShortcutDesktop {

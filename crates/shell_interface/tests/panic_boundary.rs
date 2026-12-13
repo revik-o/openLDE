@@ -1,11 +1,12 @@
-use std::env::{current_exe, temp_dir, var_os};
+use std::env::{temp_dir, var_os};
 use std::fmt::Debug;
 use std::io::Result;
 use std::panic::{AssertUnwindSafe, catch_unwind, panic_any};
-use std::process::{Command, Output};
+use std::process::Output;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use openlde_end_to_end_testing::TestBinaryRun;
 use openlde_shell_interface::{BoundaryOutcome, PanicBoundary};
 use tracing::field::{Field, Visit};
 use tracing::subscriber::with_default;
@@ -154,11 +155,14 @@ fn nested_panicking_payload_destructor_still_returns_reset() {
 }
 
 fn run_test_child(test: &str, child_marker: &str) -> Result<Output> {
-    let output = Command::new(current_exe()?)
-        .args(["--exact", test, "--include-ignored"])
-        .env(child_marker, "1")
-        .current_dir(temp_dir())
-        .output()?;
+    let output = TestBinaryRun::builder()
+        .test_name(test)
+        .marker_variable(child_marker)
+        .include_ignored(true)
+        .working_directory(temp_dir())
+        .build()
+        .run()?;
+    eprint!("{}", String::from_utf8_lossy(&output.stderr));
     assert!(
         String::from_utf8_lossy(&output.stdout).contains("test result: ok. 1 passed;"),
         "the child must run and pass exactly one test: {}",

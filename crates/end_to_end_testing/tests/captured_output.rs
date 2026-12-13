@@ -14,12 +14,13 @@ use captured_process_support::{
     LAST_LINE, OUTSIDER_MODE, REASON_FOR_SILENCE, SESSION_THAT_NAMES_ITS_STANDARD_ERROR,
     SESSION_THAT_NEVER_ANNOUNCES, SLOW_DRAIN_MODE, TEN_MEBIBYTES_TO_STANDARD_ERROR,
     WITHIN_THE_TAIL, complain_at_length, drop_after_leaving_a_grandchild, drop_with_slow_drain,
-    kill_if_running, number_after, process_group_of, read_announced_line, run_captured_long_sleep,
-    run_failing_driver, run_failing_driver_with_mode, run_slow_drain_driver,
-    spawn_interruptible_driver, start_stand_in, still_runs_after,
+    kill_if_running, number_after, process_group_of, run_captured_long_sleep, run_failing_driver,
+    run_failing_driver_with_mode, run_slow_drain_driver, spawn_interruptible_driver,
+    start_stand_in, still_runs_after,
 };
 use openlde_end_to_end_testing::{
-    CapturedProcess, EXIT_DEADLINE, OPEN_WINDOW_DEADLINE, runtime_directory, wait_for_exit,
+    CapturedProcess, EXIT_DEADLINE, OPEN_WINDOW_DEADLINE, TestBinaryRun, runtime_directory,
+    wait_for_exit,
 };
 use rustix::process::{Pid, Signal, kill_process_group};
 use spawn_statements::spawns_without_standard_error;
@@ -206,10 +207,12 @@ fn an_interrupted_test_binary_leaves_no_captured_process_running() {
         return;
     }
 
-    let mut driver = spawn_interruptible_driver(INTERRUPT_TEST).unwrap();
-    let driver_group = Pid::from_child(&driver);
+    let mut process = spawn_interruptible_driver(INTERRUPT_TEST).unwrap();
+    let driver = process.child();
+    let driver_group = Pid::from_child(driver);
     let output = driver.stdout.take().unwrap();
-    let announced = read_announced_line(output, "captured=", OPEN_WINDOW_DEADLINE).unwrap();
+    let announced =
+        TestBinaryRun::read_announced_line(output, "captured=", OPEN_WINDOW_DEADLINE).unwrap();
     let captured: i32 = number_after(&announced, "captured=").unwrap();
     let grandchild: i32 = number_after(&announced, "grandchild=").unwrap();
     let group = process_group_of(captured).unwrap();
@@ -220,7 +223,7 @@ fn an_interrupted_test_binary_leaves_no_captured_process_running() {
         .build();
 
     kill_process_group(driver_group, Signal::INT).unwrap();
-    let driver_exited = wait_for_exit(&mut driver, EXIT_DEADLINE).unwrap().is_some();
+    let driver_exited = wait_for_exit(driver, EXIT_DEADLINE).unwrap().is_some();
     if !driver_exited {
         let _ = driver.kill();
         let _ = driver.wait();

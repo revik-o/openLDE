@@ -1,4 +1,4 @@
-use std::env::{current_exe, var};
+use std::env::var;
 use std::error::Error;
 use std::fs::{Permissions, read_dir, read_to_string, set_permissions, write};
 use std::io::{
@@ -6,12 +6,13 @@ use std::io::{
 };
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::{Child, Command, Output, Stdio};
+use std::process::{Child, Output};
 use std::thread::{Builder as ThreadBuilder, park, sleep};
 use std::time::{Duration, Instant};
 
 use openlde_end_to_end_testing::{
-    NestedSession, NestedSessionError, OPEN_WINDOW_DEADLINE, runtime_directory, wait_for_exit,
+    NestedSession, NestedSessionError, OPEN_WINDOW_DEADLINE, TestBinaryRun, runtime_directory,
+    wait_for_exit,
 };
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -37,18 +38,19 @@ echo WAYLAND_DISPLAY=stuck
 read line <> \"$0.pipe\"
 ";
 
-fn run_this_test_binary(test_name: &str, role: &str) -> InputOutputResult<Command> {
-    let mut command = Command::new("env");
-    command
-        .args(["--block-signal=USR1", "--ignore-signal=TERM"])
-        .arg(current_exe()?)
-        .args([test_name, "--exact", "--include-ignored", "--nocapture"])
-        .env(ROLE_VARIABLE, role);
-    Ok(command)
+fn this_test_binary(test_name: &str, role: &str) -> TestBinaryRun {
+    let wrapper = ["env", "--block-signal=USR1", "--ignore-signal=TERM"];
+    TestBinaryRun::builder()
+        .test_name(test_name)
+        .marker_variable(ROLE_VARIABLE)
+        .marker_value(role)
+        .include_ignored(true)
+        .wrapper(wrapper.map(String::from).to_vec())
+        .build()
 }
 
 fn run_driver(test_name: &str) -> InputOutputResult<Output> {
-    run_this_test_binary(test_name, DRIVER_ROLE)?.output()
+    this_test_binary(test_name, DRIVER_ROLE).run()
 }
 
 fn run_stuck_helper() -> InputOutputResult<()> {
@@ -133,11 +135,9 @@ fn observe_stuck_helper(helper: &mut Child) -> InputOutputResult<()> {
 }
 
 fn wait_for_stuck_helper() -> InputOutputResult<()> {
-    let mut helper = run_this_test_binary(THREADS_TEST, HELPER_ROLE)?
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()?;
-    let observed = observe_stuck_helper(&mut helper);
+    let mut process = this_test_binary(THREADS_TEST, HELPER_ROLE).start()?;
+    let helper = process.child();
+    let observed = observe_stuck_helper(helper);
     helper.kill()?;
     helper.wait()?;
     observed

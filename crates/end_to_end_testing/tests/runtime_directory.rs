@@ -1,12 +1,11 @@
 mod fake_compositor;
 
-use std::env::{current_exe, var_os};
+use std::env::var_os;
 use std::io::{ErrorKind, Result as InputOutputResult, Write, stdout};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use openlde_end_to_end_testing::{
-    Colour, TestClient, TestClientError, WindowRequest, process_runtime_directory,
+    Colour, TestBinaryRun, TestClient, TestClientError, WindowRequest, process_runtime_directory,
     runtime_directory,
 };
 use wayland_client::DispatchError;
@@ -25,19 +24,13 @@ fn announce_runtime_directory(parent: &Path) -> InputOutputResult<()> {
 }
 
 fn runtime_directory_of_another_process(parent: &Path) -> InputOutputResult<Option<PathBuf>> {
-    let output = Command::new(current_exe()?)
-        .args([
-            TWO_PROCESSES_TEST,
-            "--exact",
-            "--include-ignored",
-            "--nocapture",
-        ])
-        .env(PARENT_VARIABLE, parent)
-        .output()?;
-    Ok(String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .find_map(|line| line.split_once(ANNOUNCEMENT))
-        .map(|(_, directory)| PathBuf::from(directory)))
+    TestBinaryRun::builder()
+        .test_name(TWO_PROCESSES_TEST)
+        .marker_variable(PARENT_VARIABLE)
+        .marker_value(parent)
+        .include_ignored(true)
+        .build()
+        .announced_path(ANNOUNCEMENT)
 }
 
 fn window_request(title: &str) -> WindowRequest {

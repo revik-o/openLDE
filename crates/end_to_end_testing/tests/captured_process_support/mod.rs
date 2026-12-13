@@ -1,19 +1,13 @@
-use std::env::current_exe;
 use std::fs::read_to_string;
-use std::io::{
-    BufRead, BufReader, Error as InputOutputError, ErrorKind, Result as InputOutputResult, Write,
-    stdout,
-};
-use std::os::unix::process::CommandExt;
-use std::process::{Child, ChildStdout, Command, ExitStatus, Stdio};
+use std::io::{Error as InputOutputError, ErrorKind, Result as InputOutputResult, Write, stdout};
+use std::process::{Command, ExitStatus, Stdio};
 use std::str::FromStr;
-use std::sync::mpsc::channel;
-use std::thread::{sleep, spawn};
+use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use bon::Builder;
 use openlde_end_to_end_testing::{
-    CapturedProcess, EXIT_DEADLINE, NestedSession, NestedSessionError, wait_for_exit,
+    CapturedProcess, EXIT_DEADLINE, NestedSession, NestedSessionError, TestBinaryRun, wait_for_exit,
 };
 use rustix::process::{Pid, Signal, kill_process, kill_process_group, test_kill_process_group};
 use tempfile::TempDir;
@@ -90,6 +84,15 @@ impl CapturedGroup {
     }
 }
 
+fn driver_of(test_name: &str, mode: &str) -> TestBinaryRun {
+    TestBinaryRun::builder()
+        .test_name(test_name)
+        .marker_variable(DRIVER_VARIABLE)
+        .marker_value(mode)
+        .include_ignored(true)
+        .build()
+}
+
 pub fn run_failing_driver(test_name: &str) -> InputOutputResult<(bool, String)> {
     run_failing_driver_with_mode(test_name, "1")
 }
@@ -98,10 +101,7 @@ pub fn run_failing_driver_with_mode(
     test_name: &str,
     mode: &str,
 ) -> InputOutputResult<(bool, String)> {
-    let output = Command::new(current_exe()?)
-        .args([test_name, "--exact", "--include-ignored"])
-        .env(DRIVER_VARIABLE, mode)
-        .output()?;
+    let output = driver_of(test_name, mode).run()?;
     let printed = [&output.stdout, &output.stderr]
         .map(|stream| String::from_utf8_lossy(stream))
         .concat();
@@ -140,29 +140,8 @@ pub fn complain_at_length() -> InputOutputResult<(CapturedProcess, Option<ExitSt
     Ok((process, status))
 }
 
-pub fn spawn_interruptible_driver(test_name: &str) -> InputOutputResult<Child> {
-    Command::new(current_exe()?)
-        .args([test_name, "--exact", "--include-ignored", "--nocapture"])
-        .env(DRIVER_VARIABLE, "1")
-        .process_group(0)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-}
-
-pub fn read_announced_line(
-    output: ChildStdout,
-    marker: &'static str,
-    bound: Duration,
-) -> Option<String> {
-    let (sender, receiver) = channel();
-    spawn(move || {
-        let mut lines = BufReader::new(output).lines().map_while(Result::ok);
-        if let Some(found) = lines.find(|line| line.contains(marker)) {
-            let _ = sender.send(found);
-        }
-    });
-    receiver.recv_timeout(bound).ok()
+pub fn spawn_interruptible_driver(test_name: &str) -> InputOutputResult<CapturedProcess> {
+    driver_of(test_name, "1").start()
 }
 
 pub fn number_after<Number: FromStr>(printed: &str, label: &str) -> Option<Number> {
@@ -233,7 +212,7 @@ fn start_and_read_announcement(
         .stdout
         .take()
         .ok_or_else(|| InputOutputError::new(ErrorKind::BrokenPipe, "missing child stdout"))?;
-    let line = read_announced_line(output, marker, EXIT_DEADLINE)
+    let line = TestBinaryRun::read_announced_line(output, marker, EXIT_DEADLINE)
         .ok_or_else(|| InputOutputError::new(ErrorKind::TimedOut, "no child announcement"))?;
     Ok((process, line))
 }

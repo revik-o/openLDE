@@ -1,11 +1,12 @@
-use std::env::{current_exe, var_os};
+use std::env::var_os;
+use std::ffi::OsString;
 use std::fs::{create_dir_all, write};
 use std::io::{Error as InputOutputError, Write, stdout};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 
 use openlde_compositor::{Compositor, CompositorError, HeadlessOutput, RunningCompositor};
-use openlde_end_to_end_testing::process_runtime_directory;
+use openlde_end_to_end_testing::{TestBinaryRun, process_runtime_directory};
 
 pub const OUTPUT_WIDTH: u32 = 640;
 pub const OUTPUT_HEIGHT: u32 = 480;
@@ -84,15 +85,18 @@ fn write_theme_of_this_process(test_name: &str) -> Result<PathBuf, InputOutputEr
     Ok(root)
 }
 
-fn same_test_again(test_name: &str) -> Result<Command, InputOutputError> {
-    let mut command = Command::new(current_exe()?);
-    command.args([
-        test_name,
-        "--exact",
-        "--include-ignored",
-        "--test-threads=1",
-    ]);
-    Ok(command)
+fn same_test_again(
+    test_name: &str,
+    marker: &str,
+    environment: Vec<(String, OsString)>,
+) -> TestBinaryRun {
+    TestBinaryRun::builder()
+        .test_name(test_name)
+        .marker_variable(marker)
+        .include_ignored(true)
+        .single_threaded(true)
+        .environment(environment)
+        .build()
 }
 
 pub fn has_announced_theme_directory(test_name: &str) -> bool {
@@ -111,23 +115,19 @@ pub fn has_announced_theme_directory(test_name: &str) -> bool {
 pub fn theme_directory_of_another_process(
     test_name: &str,
 ) -> Result<Option<PathBuf>, InputOutputError> {
-    let output = same_test_again(test_name)?
-        .env(THEME_REPORT_PROCESS, "1")
-        .output()?;
-    Ok(String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .find_map(|line| line.split_once(THEME_ANNOUNCEMENT))
-        .map(|(_, directory)| PathBuf::from(directory)))
+    same_test_again(test_name, THEME_REPORT_PROCESS, Vec::new()).announced_path(THEME_ANNOUNCEMENT)
 }
 
 fn run_in_themed_process(test_name: &str) -> Result<Output, InputOutputError> {
     let root = write_theme_of_this_process(test_name)?;
-    same_test_again(test_name)?
-        .env("XCURSOR_PATH", &root)
-        .env("XCURSOR_THEME", THEME_NAME)
-        .env("XCURSOR_SIZE", CURSOR_EDGE.to_string())
-        .env(THEMED_PROCESS, "1")
-        .output()
+    let environment = [
+        ("XCURSOR_PATH", root.into_os_string()),
+        ("XCURSOR_THEME", OsString::from(THEME_NAME)),
+        ("XCURSOR_SIZE", OsString::from(CURSOR_EDGE.to_string())),
+    ]
+    .map(|(name, value)| (name.to_owned(), value))
+    .to_vec();
+    same_test_again(test_name, THEMED_PROCESS, environment).run()
 }
 
 fn failure_in_themed_process(test_name: &str) -> Option<String> {

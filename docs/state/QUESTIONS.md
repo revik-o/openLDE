@@ -1418,3 +1418,15 @@ field, so the T-1126 test author did not change it.
 Recommendation: A, on main, then bring it into the T-1126 branch.
 
 Answer: (lead) A, b48e686 set T-1127's crate to `packaging` on main.
+
+## Q-0062 (2026-12-13) `scripts/check` is red at `roadmap`: T-1127 has the crate `none`
+
+For the lead. Commit 9bc947f on `main` added T-1127 with `"crate": "none"`, which
+`scripts/check_roadmap` rejects (`T-1127: unknown crate or area 'none'`). Every branch that
+merges `main` is red at that stage, so the later stages do not run. Only the lead edits
+`tasks.json`, so T-1119 step B left it.
+
+- A (recommended): give T-1127 a crate or area that `scripts/check_roadmap` knows.
+- B: teach `scripts/check_roadmap` the value `none` (protected, needs the human).
+
+Recommendation: A.

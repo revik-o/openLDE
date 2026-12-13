@@ -292,7 +292,30 @@ finished yet (T-1124).
 
 `every_spawned_command_in_test_code_sets_its_standard_error` fails when a `Command::new` in a
 test directory or in this crate's sources neither goes through `CapturedProcess::start` nor sets
-`.stderr(` in the same statement; a re-run of the test binary itself is exempt until T-1119.
+`.stderr(` in the same statement.
+
+`TestBinaryRun` runs the current test binary again in a child process (T-1119). The builder takes
+the `marker_variable` that tells the child its role and the `marker_value` (default `1`). With a
+`test_name` the child runs only that test (`--exact`); a binary with its own `main`
+(`harness = false`) leaves it out. `--nocapture` is always passed, because libtest would otherwise
+keep what the child prints with `println!` from its parent; `include_ignored` and
+`single_threaded` add `--include-ignored` and `--test-threads=1`. `removed_environment` is applied
+before `environment` and the marker. `wrapper` is a command put in front of the binary, for example
+`env --block-signal=USR1`, `working_directory` sets the child's directory and
+`pipe_standard_input` pipes its standard input.
+
+`run` waits for the child and returns its whole `Output`; both streams are collected in memory, so
+nothing is written to the file `scripts/check` collects test output in, and the standard error is
+not cut to a tail. It sets no deadline and no process group. `announced_path(announcement)` runs the
+child the same way and returns the rest of the first standard output line after `announcement`, or
+`None` when no line has it; it does not look at the exit status. The announcement need not start the
+line, because with `--nocapture` and one test thread libtest's `test <name> ... ` precedes it.
+
+`start` returns the running child as a `CapturedProcess` with its standard output piped, for a test
+that signals the child or talks to it; the caller reads that pipe when the child prints more than
+it holds. `TestBinaryRun::read_announced_line(output, announcement, deadline)` waits at most
+`deadline` for a line of such a pipe that contains `announcement` and returns the whole line. It
+closes its end of the pipe once it has found the line.
 
 ## Deadlines
 
@@ -370,6 +393,7 @@ lib.rs: use runtime_directory::process_runtime_directory
 lib.rs: use runtime_directory::runtime_directory
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
 lib.rs: use surface_session::SurfaceSession
+lib.rs: use test_binary_run::TestBinaryRun
 lib.rs: use test_client::TestClient
 lib.rs: use test_client_error::TestClientError
 lib.rs: use test_popup::TestPopup
@@ -414,6 +438,11 @@ surface_session.rs: impl SurfaceSession: fn create_subsurface(&self, parent: &Te
 surface_session.rs: impl SurfaceSession: fn create_surface(&self) -> TestSurface
 surface_session.rs: impl SurfaceSession: fn roundtrip(&mut self) -> Result<(), TestClientError>
 surface_session.rs: struct SurfaceSession
+test_binary_run.rs: impl TestBinaryRun: fn announced_path(&self, announcement: &str) -> InputOutputResult<Option<PathBuf>>
+test_binary_run.rs: impl TestBinaryRun: fn read_announced_line(output: ChildStdout, announcement: &str, deadline: Duration,) -> Option<String>
+test_binary_run.rs: impl TestBinaryRun: fn run(&self) -> InputOutputResult<Output>
+test_binary_run.rs: impl TestBinaryRun: fn start(&self) -> InputOutputResult<CapturedProcess>
+test_binary_run.rs: struct TestBinaryRun
 test_client.rs: impl TestClient: fn commit_window_size(&mut self, window: &TestWindow, size:(u32, u32),) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
 test_client.rs: impl TestClient: fn cursor_frame_callback_done(&self) -> bool

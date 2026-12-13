@@ -1,3 +1,4 @@
+mod host_environment;
 mod nested_resize_support;
 
 use std::env::{args, var};

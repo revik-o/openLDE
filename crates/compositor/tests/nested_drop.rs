@@ -1,13 +1,18 @@
-use std::env::{current_exe, var_os};
+mod host_environment;
+
+use std::env::var_os;
 use std::error::Error;
+use std::io::{copy, stdout};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::process::{Command, ExitStatus, exit};
+use std::process::{ExitStatus, exit};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
 
 use openlde_compositor::{Compositor, CompositorError};
-use openlde_end_to_end_testing::{CapturedProcess, runtime_directory};
+use openlde_end_to_end_testing::{TestBinaryRun, runtime_directory};
+
+use host_environment::{host_environment, removed_host_variables};
 
 const HOSTED_RUNTIME_DIRECTORY: &str = "OPENLDE_NESTED_DROP_RUNTIME_DIRECTORY";
 const HOST_SOCKET: &str = "host";
@@ -40,17 +45,18 @@ fn described<Value>(result: Result<Value, CompositorError>) -> Result<Value, Str
 
 fn run_under_headless_host(runtime_directory: &Path) -> Result<ExitStatus, Box<dyn Error>> {
     let host = described(compositor(runtime_directory, HOST_SOCKET).start_headless())?;
-    let status = CapturedProcess::start(
-        Command::new(current_exe()?)
-            .env(HOSTED_RUNTIME_DIRECTORY, runtime_directory)
-            .env("XDG_RUNTIME_DIR", runtime_directory)
-            .env("WAYLAND_DISPLAY", host.socket_path())
-            .env("LIBGL_ALWAYS_SOFTWARE", "1")
-            .env("MESA_SHADER_CACHE_DISABLE", "true")
-            .env_remove("WAYLAND_SOCKET")
-            .env_remove("DISPLAY"),
-    )
-    .and_then(|mut process| process.child().wait());
+    let hosted = TestBinaryRun::builder()
+        .marker_variable(HOSTED_RUNTIME_DIRECTORY)
+        .marker_value(runtime_directory)
+        .environment(host_environment(runtime_directory, host.socket_path()))
+        .removed_environment(removed_host_variables())
+        .build();
+    let status = hosted.start().and_then(|mut process| {
+        if let Some(mut output) = process.child().stdout.take() {
+            copy(&mut output, &mut stdout())?;
+        }
+        process.child().wait()
+    });
     described(host.stop())?;
     Ok(status?)
 }

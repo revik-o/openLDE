@@ -8,7 +8,6 @@ const STANDARD_ERROR_IS_SET: [&str; 3] = [
     "CapturedProcess::start(",
     "CapturedProcess::start_with_drain_delay(",
 ];
-const TEST_BINARY_AGAIN: &str = "current_exe()";
 
 fn bound_name(head: &str) -> Option<&str> {
     let declaration = head.trim().strip_prefix("let ")?.strip_suffix(" =")?;
@@ -23,7 +22,6 @@ fn spawn_without_standard_error(statement: &str, next: Option<&&str>) -> Option<
     let command = [head, rest, configured.map_or("", |next| next)].concat();
     let accepted = STANDARD_ERROR_IS_SET
         .iter()
-        .chain([&TEST_BINARY_AGAIN])
         .any(|mark| command.contains(mark));
     let argument = rest.lines().next().unwrap_or_default();
     (!accepted).then(|| format!("{SPAWN}{argument}"))
