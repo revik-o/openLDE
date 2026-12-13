@@ -1,7 +1,7 @@
-Task: T-1084 Pointer focus and coordinates stay exact through subsurface changes and grabs
+Task: T-1086 Nested session exits when its host goes away; one nested test harness
 Branch: main
 Step: 4 of 4, merged
-Last green commit: 9509781c
+Last green commit: bcc58599
 Next action: pick the next task
 Blockers: none
-Updated: 2026-12-13 23:08 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-13 23:17 UTC by lead (claude-opus-5-5)

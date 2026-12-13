@@ -223,9 +223,16 @@ one image in magenta.
 ## Nested session harness
 
 `NestedSession` starts `openlde --nested` for tests. `NestedSession::builder()` takes the binary path, the
-host's socket path and the runtime directory, never a compositor type, and `start` returns the running
-session. `socket_name` is the name the session announced on its standard output, `terminate` sends SIGTERM and
-waits at most `EXIT_DEADLINE` for the exit status, and dropping a running session kills it. The acceptance tests
+host's socket path, the runtime directory and optionally a socket name, never a compositor type, and `start`
+returns the running session. A `socket_name` set on the builder is passed as `--socket`; after `start` the
+method `socket_name` returns the name the session announced on its standard output. `terminate` sends SIGTERM
+and waits at most `EXIT_DEADLINE` for the exit status; a session that has already exited is not signalled, its
+status is returned, so calling `terminate` twice is safe. `wait_for_exit(deadline)` sends no signal and waits
+for the session to end by itself, for example after its host went away (T-1086), and returns `TimedOut` when
+it is still alive. `standard_error` returns what the session wrote to standard error, at most the last
+64 KiB that `CapturedProcess` keeps. It waits up to `EXIT_DEADLINE` for the pipe to close, so call it
+after the session has exited; for a session that still runs it returns what has arrived by then, and
+before `start` it returns an empty string. Dropping a running session kills it. The acceptance tests
 live in `crates/session/tests/nested_session.rs` (T-1015, Q-0029), where the headless host and the test client
 may both be used. `start` runs `openlde --nested` with the host socket as `WAYLAND_DISPLAY`, a state
 directory inside the runtime directory and software GL, then waits at most 20 seconds for its
@@ -416,8 +423,10 @@ lib.rs: use test_surface::TestSurface
 lib.rs: use test_window::TestWindow
 lib.rs: use window_request::WindowRequest
 nested_session.rs: impl NestedSession: fn socket_name(&self) -> &str
+nested_session.rs: impl NestedSession: fn standard_error(&self) -> String
 nested_session.rs: impl NestedSession: fn start(self) -> Result<Self, NestedSessionError>
 nested_session.rs: impl NestedSession: fn terminate(&mut self) -> Result<ExitStatus, NestedSessionError>
+nested_session.rs: impl NestedSession: fn wait_for_exit(&mut self, deadline: Duration) -> Result<ExitStatus, NestedSessionError>
 nested_session.rs: struct NestedSession
 nested_session_error.rs: enum NestedSessionError { InputOutput(InputOutputError), NotRunning, NoAnnouncement, TimedOut }
 output_description.rs: impl OutputDescription: fn logical_position(&self) ->(i32, i32)

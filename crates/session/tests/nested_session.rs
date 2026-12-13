@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use bon::Builder;
 use openlde_compositor::{CapturedFrame, Compositor, RunningCompositor, ToplevelSnapshot};
 use openlde_end_to_end_testing::{
-    Colour, EXIT_DEADLINE, NestedSession, OutputDescription, TestClient, TestClientError,
-    TestWindow, WindowRequest,
+    Colour, EXIT_DEADLINE, NestedSession, NestedSessionError, OutputDescription, TestClient,
+    TestClientError, TestWindow, WindowRequest,
 };
 use runtime_directory_support::temporary_runtime_directory;
 
@@ -21,6 +21,7 @@ const WINDOW_HEIGHT: u32 = 100;
 const WINDOW_RGB: [u8; 3] = [200, 40, 120];
 const DRAW_TIMEOUT: Duration = Duration::from_secs(10);
 const MATCHING_PERCENT: u64 = 90;
+const MAXIMUM_BROKEN_PIPE_LINES: usize = 1;
 
 #[derive(Builder)]
 struct Desktop {
@@ -174,6 +175,70 @@ fn nested_session_quits_cleanly_with_a_window_open() {
         !desktop.socket_path.exists(),
         "the nested socket file {:?} must be gone after the session quit",
         desktop.socket_path
+    );
+    desktop.host.stop().unwrap();
+}
+
+#[test]
+fn session_exits_when_the_host_goes_away() {
+    let runtime_directory = temporary_runtime_directory().unwrap();
+    let mut desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
+    desktop.host.stop().unwrap();
+
+    let outcome = desktop
+        .session
+        .wait_for_exit(EXIT_DEADLINE)
+        .map(|status| status.code());
+
+    assert!(
+        matches!(outcome, Ok(Some(0 | 1))),
+        "openlde --nested must exit with code 0 or 1 within {EXIT_DEADLINE:?} of its host going \
+         away, got {outcome:?}"
+    );
+}
+
+#[test]
+fn host_loss_leaves_no_burst_of_broken_pipe_errors() {
+    let runtime_directory = temporary_runtime_directory().unwrap();
+    let mut desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
+    desktop.host.stop().unwrap();
+    desktop
+        .session
+        .wait_for_exit(EXIT_DEADLINE)
+        .expect("the nested session must exit when its host goes away");
+
+    let standard_error = desktop.session.standard_error();
+
+    assert!(
+        !standard_error.is_empty(),
+        "the harness must return what the nested session wrote to standard error, got nothing"
+    );
+    let broken_pipe_lines = standard_error
+        .lines()
+        .filter(|line| line.contains("Broken pipe"))
+        .count();
+    assert!(
+        broken_pipe_lines <= MAXIMUM_BROKEN_PIPE_LINES,
+        "losing the host must not leave a burst of errors on standard error, found \
+         {broken_pipe_lines} lines with 'Broken pipe'"
+    );
+}
+
+#[test]
+fn terminating_the_nested_session_twice_is_safe() {
+    let runtime_directory = temporary_runtime_directory().unwrap();
+    let mut desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
+    let first = desktop.session.terminate().map(|status| status.code());
+
+    let second = desktop.session.terminate().map(|status| status.code());
+
+    assert!(
+        matches!(first, Ok(Some(0))),
+        "the first terminate must return exit code 0, got {first:?}"
+    );
+    assert!(
+        matches!(second, Ok(Some(0)) | Err(NestedSessionError::NotRunning)),
+        "a second terminate must not signal the reaped process again, got {second:?}"
     );
     desktop.host.stop().unwrap();
 }

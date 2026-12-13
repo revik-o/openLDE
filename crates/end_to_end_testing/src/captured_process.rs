@@ -50,6 +50,14 @@ impl CapturedProcess {
     pub fn child(&mut self) -> &mut Child {
         &mut self.child
     }
+
+    pub(crate) fn standard_error_text(&self) -> String {
+        let Some(tail) = &self.standard_error else {
+            return String::new();
+        };
+        let _ = tail.closes_within(EXIT_DEADLINE);
+        tail.text()
+    }
 }
 
 fn drain_finished(tail: &StandardErrorTail) -> bool {

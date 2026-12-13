@@ -11,6 +11,9 @@ pub(crate) fn terminate_within(
     process: &mut Child,
     timeout: Duration,
 ) -> Result<ExitStatus, NestedSessionError> {
+    if let Some(status) = process.try_wait()? {
+        return Ok(status);
+    }
     kill_process(Pid::from_child(process), Signal::TERM).map_err(InputOutputError::from)?;
     wait_for_exit(process, timeout)?.ok_or(NestedSessionError::TimedOut)
 }

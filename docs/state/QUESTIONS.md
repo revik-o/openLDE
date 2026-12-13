@@ -1614,3 +1614,70 @@ For the lead; nothing waits for an answer.
    - C: add the calls and the test to this brief and run the test author again.
 
 Answer: (lead, 2026-12-14) 1: A, the seam is accepted. 2: A, the hotspot is its own task, T-1132.
+
+## Q-0069 (2026-12-13) T-1086: the nested session already exits on host loss, after a burst of errors
+
+For the lead; nothing waits for an answer.
+
+Measured with temporary harness bodies against a stopped headless host: today's `openlde --nested`
+exits with status 0 in 10 to 20 ms, but first prints `Io error: Broken pipe` 36 to 126 times. All
+lines appear inside one dispatch of the winit event source, before that source is dropped and
+`StopOnDrop` stops the loop; no `CloseRequested` arrives. Which library prints them was not
+identified. So `session_exits_when_the_host_goes_away` will pass once `NestedSession::wait_for_exit`
+is implemented, with no compositor change, and nothing tests the goal "instead of printing
+broken-pipe errors". The test waits `EXIT_DEADLINE` (4 s, ADR-0039), not the brief's 2 s.
+
+- A (recommended): accept the exit test as the contract. The implementer makes the exit explicit
+  (its own log line, not dependent on the source being dropped) and silences the burst only if a
+  small change does it; otherwise it becomes a follow-up task.
+- B: also require that no `Io error` line is printed. Needs a test-author round with a harness
+  method that returns the session's standard error, and may need a dependency change that has not
+  been looked into.
+
+## Q-0072 (2026-12-13) T-1086: the broken-pipe burst needs a dependency line outside the brief
+
+For the lead. T-1086 is blocked on this; the other acceptance tests pass.
+
+The lines do not come from openLDE's dispatch of the host connection. winit-wayland
+0.31.0-beta.4 starts its own thread, `pump_events mon` (seen in `/proc/self/task`), and
+`wayland-backend` prints `Io error: Broken pipe` with `eprintln!` when its `log` feature is off.
+Measured with temporary changes, all reverted:
+
+- A second, silent connection to the host to notice its loss, then never calling or dropping
+  winit's loop again: still 1062 to 1821 lines (the harness keeps the last 64 KiB, so the real
+  number may be higher). The thread floods by itself. Dropping the loop is what ends the flood,
+  which is why today's code prints far fewer (27 to 126 in the runs so far).
+- Today's `openlde --nested` with one added line in `crates/compositor/Cargo.toml`, and no source
+  change in the compositor: all five tests of `nested_session.rs` pass with `--include-ignored`.
+
+      wayland-backend = { version = "0.3", features = ["log"] }
+
+  `Cargo.lock` changes by two lines (`cargo --offline` is enough).
+
+With the feature, `wayland-backend` reports through the `log` crate, and the session installs no
+`log` logger, so its messages are dropped. That covers all of them, for the host connection and
+for our own server side, in the DRM and headless backends too. The thread presumably still spins
+until the process exits; that was not measured.
+
+- A (recommended): allow `crates/compositor/Cargo.toml` and `Cargo.lock` in the brief and add the
+  line. A follow-up task forwards `log` records to `tracing` with a rate limit, so the other
+  `wayland-backend` errors come back without the burst.
+- B: fix the loop upstream in winit and pin a patched revision. Keeps all messages, but is a
+  larger dependency change.
+- C: filter standard error through a pipe inside `openlde --nested`. No dependency change, but it
+  needs file descriptor handling that can lose a panic message at exit.
+- D: accept the burst, drop `host_loss_leaves_no_burst_of_broken_pipe_errors` through a decision
+  record, and track it as a follow-up.
+
+Follow-up (implementer, round 3, 2026-12-13): the source fix from the lead's diagnosis was made
+(`e98efd45`) and does not change the burst. A temporary trace of one run showed 33 lines inside one
+dispatch of the winit source, after the last handled host message and before the guard that sees the
+source dropped, with none afterwards: openLDE makes no host call while they are printed. With the
+guard the test found 32 and 45 lines. A change inside the brief's files that passes the test was not
+found, so T-1086 is still blocked. Recommendation stays A (one line in
+`crates/compositor/Cargo.toml` plus `Cargo.lock`, to be allowed by the lead in the brief).
+
+Answer: (lead, 2026-12-14) A. The brief now allows `crates/compositor/Cargo.toml` and
+`Cargo.lock` for the `log` feature of `wayland-backend` (no new crate; MIT). Forwarding `log`
+records to `tracing` with a rate limit becomes its own task. Renumbered from Q-0070, which
+main already uses for T-1088.

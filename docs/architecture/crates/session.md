@@ -11,7 +11,7 @@ The `openlde` binary. Starts the process, builds the calloop event loop, the ser
 
 ## Nested mode
 
-`openlde --nested [--socket <name>]` runs the compositor's nested backend on the main thread. The socket is `$XDG_RUNTIME_DIR/<name>`, by default `openlde-<process id>`; without `XDG_RUNTIME_DIR` it fails. Once the window is open and the socket bound it prints `WAYLAND_DISPLAY=<name>` on stdout and serves clients until SIGTERM or the host window closes, then exits with 0. A failure is logged and exits with 1. `--help` and `--version` are answered first.
+`openlde --nested [--socket <name>]` runs the compositor's nested backend on the main thread. The socket is `$XDG_RUNTIME_DIR/<name>`, by default `openlde-<process id>`; without `XDG_RUNTIME_DIR` it fails. Once the window is open and the socket bound it prints `WAYLAND_DISPLAY=<name>` on stdout and serves clients until SIGTERM, until the host window closes or until the connection to the host is lost, then exits with 0. A failure is logged and exits with 1. `--help` and `--version` are answered first.
 
 ## Backend choice
 

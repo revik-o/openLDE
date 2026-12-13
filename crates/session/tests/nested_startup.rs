@@ -1,59 +1,22 @@
 mod runtime_directory_support;
 
-use std::error::Error;
-use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{ChildStdout, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::channel;
 use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor, ToplevelSnapshot};
 use openlde_end_to_end_testing::{
-    CapturedProcess, EXIT_DEADLINE, OPEN_WINDOW_DEADLINE, TestClient, TestClientError,
-    wait_for_exit,
+    EXIT_DEADLINE, NestedSession, NestedSessionError, OPEN_WINDOW_DEADLINE, TestClient,
+    TestClientError,
 };
 use runtime_directory_support::temporary_runtime_directory;
-use rustix::process::{Pid, Signal, kill_process};
 
 const HOST_SOCKET: &str = "host";
 const NESTED_SOCKET: &str = "openlde-nested-test";
-const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(5);
 
 type ServedClient = Result<(TestClient, Vec<String>), TestClientError>;
-
-struct NestedSession {
-    process: CapturedProcess,
-}
-
-impl NestedSession {
-    fn start(runtime_directory: &Path) -> Result<Self, Box<dyn Error>> {
-        let process = CapturedProcess::start(
-            Command::new(env!("CARGO_BIN_EXE_openlde"))
-                .args(["--nested", "--socket", NESTED_SOCKET])
-                .env("XDG_RUNTIME_DIR", runtime_directory)
-                .env("XDG_STATE_HOME", runtime_directory.join("state"))
-                .env("WAYLAND_DISPLAY", HOST_SOCKET)
-                .env("LIBGL_ALWAYS_SOFTWARE", "1")
-                .env("MESA_SHADER_CACHE_DISABLE", "true")
-                .env_remove("WAYLAND_SOCKET")
-                .env_remove("DISPLAY")
-                .stdout(Stdio::piped()),
-        )?;
-        Ok(Self { process })
-    }
-
-    fn announced_socket(&mut self) -> Option<String> {
-        let output = self.process.child().stdout.take()?;
-        announcements(output).recv_timeout(STARTUP_TIMEOUT).ok()
-    }
-
-    fn terminate(&mut self) -> Result<Option<ExitStatus>, Box<dyn Error>> {
-        kill_process(Pid::from_child(self.process.child()), Signal::TERM)?;
-        Ok(wait_for_exit(self.process.child(), EXIT_DEADLINE)?)
-    }
-}
 
 fn poll_until<Value, Failure>(
     timeout: Duration,
@@ -77,18 +40,14 @@ fn start_host(runtime_directory: &Path) -> Result<RunningCompositor, CompositorE
         .start_headless()
 }
 
-fn announcements(output: ChildStdout) -> Receiver<String> {
-    let (sender, receiver) = channel();
-    spawn(move || {
-        BufReader::new(output)
-            .lines()
-            .map_while(Result::ok)
-            .filter_map(|line| line.strip_prefix("WAYLAND_DISPLAY=").map(str::to_owned))
-            .for_each(|socket| {
-                let _ = sender.send(socket);
-            });
-    });
-    receiver
+fn start_nested_session(runtime_directory: &Path) -> Result<NestedSession, NestedSessionError> {
+    NestedSession::builder()
+        .binary(env!("CARGO_BIN_EXE_openlde"))
+        .host_socket(runtime_directory.join(HOST_SOCKET))
+        .runtime_directory(runtime_directory)
+        .socket_name(NESTED_SOCKET)
+        .build()
+        .start()
 }
 
 fn connect_client(socket_path: PathBuf) -> Option<ServedClient> {
@@ -107,11 +66,9 @@ fn connect_client(socket_path: PathBuf) -> Option<ServedClient> {
 fn nested_session_serves_a_client_and_exits_cleanly_on_sigterm() {
     let runtime_directory = temporary_runtime_directory().unwrap();
     let host = start_host(runtime_directory.path()).unwrap();
-    let mut session = NestedSession::start(runtime_directory.path()).unwrap();
+    let mut session = start_nested_session(runtime_directory.path()).unwrap();
 
-    let announced = session
-        .announced_socket()
-        .map(|socket| runtime_directory.path().join(socket));
+    let announced = Some(runtime_directory.path().join(session.socket_name()));
     let expected = runtime_directory.path().join(NESTED_SOCKET);
     assert_eq!(
         announced,
@@ -128,7 +85,7 @@ fn nested_session_serves_a_client_and_exits_cleanly_on_sigterm() {
         "the nested compositor must offer xdg_wm_base, got {interfaces:?}"
     );
 
-    let status = session.terminate().unwrap();
+    let status = session.terminate().ok();
     assert_eq!(
         status.and_then(|status| status.code()),
         Some(0),
@@ -141,9 +98,9 @@ fn nested_session_serves_a_client_and_exits_cleanly_on_sigterm() {
 fn nested_window_is_mapped_on_the_host() {
     let runtime_directory = temporary_runtime_directory().unwrap();
     let host = start_host(runtime_directory.path()).unwrap();
-    let mut session = NestedSession::start(runtime_directory.path()).unwrap();
+    let session = start_nested_session(runtime_directory.path()).unwrap();
     assert_eq!(
-        session.announced_socket().as_deref(),
+        Some(session.socket_name()),
         Some(NESTED_SOCKET),
         "openlde --nested must print WAYLAND_DISPLAY=<socket> on stdout"
     );
