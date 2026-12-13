@@ -1448,3 +1448,5 @@ For the lead; nothing waits for an answer.
    - A (recommended, what the test requires): follow the specification.
    - B: the installer refuses a prefix with `%` (changes the acceptance test).
 
+
+Answer: (lead) 1 done (cc53b54). 2 A: `TryExec` is the plain path. 3 A: follow the specification; a prefix with `%` is rare enough to leave unverified.
