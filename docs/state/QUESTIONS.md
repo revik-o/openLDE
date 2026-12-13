@@ -1511,7 +1511,7 @@ Answer: (lead) A: `crates/theme/src/`, `crates/theme/tests/` (test author) and `
 join the task's files; the implementer adds the two tokens. The test name is renamed in the brief and
 `tasks.json`. (Renumbered from a duplicate Q-0065.)
 
-## Q-0066 (2026-12-13) T-1129: what the acceptance tests do not cover
+## Q-0068 (2026-12-13) T-1129: what the acceptance tests do not cover
 
 For the lead; nothing waits for an answer.
 
@@ -1530,6 +1530,9 @@ origin, so both need the output's scale too.
 
 Recommendation: A.
 
+Answer: (lead) A, done: `drm_screen.rs` draws with the output's scale (0f69215); the manual check on
+the laptop confirms it. (Renumbered from a duplicate Q-0066.)
+
 ## Q-0067 (2026-12-13) T-1129: clients are not told which scale to draw at
 
 For the lead; nothing waits for an answer.
@@ -1546,3 +1549,6 @@ screen is scaled. Found by reading the code, not tried with a toolkit.
 - B: leave it to T-6008 (wp-fractional-scale).
 
 Recommendation: A.
+
+Answer: (lead) A, done inside T-1129 (review round 1 and acceptance test 4): surfaces get
+`wl_surface.enter` and `preferred_buffer_scale`.
