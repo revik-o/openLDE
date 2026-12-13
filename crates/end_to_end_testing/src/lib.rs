@@ -58,6 +58,7 @@ mod session_announcement;
 mod shared_memory_buffer;
 mod source_payload;
 mod standard_error_tail;
+mod surface_ancestors;
 mod surface_logs;
 mod surface_session;
 mod synchronize_flag;

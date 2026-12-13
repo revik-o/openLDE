@@ -1,5 +1,3 @@
-use std::mem::take;
-
 use openlde_window_management::OutputLayout;
 use smithay::backend::input::{ButtonState, InputTime};
 use smithay::desktop::WindowSurfaceType;
@@ -87,6 +85,7 @@ impl HeadlessState {
             self.focus_window_under_pointer();
             self.press_title_bar((button, serial));
         }
+        let starts_click = state == ButtonState::Pressed && !self.pointer_is_grabbed();
         let event = ButtonEvent {
             serial,
             time,
@@ -94,11 +93,17 @@ impl HeadlessState {
             state,
         };
         self.dispatch_button(&event);
+        if starts_click {
+            self.follow_pressed_surface(serial);
+        }
         if state == ButtonState::Released {
             self.release_title_bar(button);
         }
-        if self.pressed_buttons.is_empty() {
-            self.refresh_pointer_focus();
+        if let Some(location) = self
+            .pointer_location
+            .filter(|_| self.pressed_buttons.is_empty())
+        {
+            self.move_pointer(location, time);
         }
     }
 
@@ -153,11 +158,9 @@ impl HeadlessState {
     }
 
     pub(crate) fn release_buttons(&mut self) {
-        take(&mut self.pressed_buttons)
-            .into_iter()
-            .for_each(|button| {
-                self.send_button((button, ButtonState::Released), InputTime::now());
-            });
+        self.pressed_buttons.clone().into_iter().for_each(|button| {
+            self.send_button((button, ButtonState::Released), InputTime::now());
+        });
     }
 
     pub(crate) fn clear_pointer_focus(&mut self) {

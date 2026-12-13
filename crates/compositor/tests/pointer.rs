@@ -1,3 +1,4 @@
+mod pointer_support;
 mod support;
 
 use std::thread::sleep;
@@ -11,6 +12,7 @@ use openlde_end_to_end_testing::{
 };
 use openlde_window_management::Rectangle;
 
+use pointer_support::{CHILD_POSITION, WindowWithSubsurface};
 use support::start_compositor;
 
 const LEFT_BUTTON: u32 = 0x110;
@@ -181,5 +183,115 @@ fn button_press_reaches_the_window_under_the_cursor() {
         button_events(&windows.upper),
         clicked,
         "the upper window received a click outside its area"
+    );
+}
+
+#[test]
+fn subsurface_moved_away_and_back_in_one_flush_sends_both_transitions() {
+    let running = start_compositor("one_flush").expect("start headless compositor");
+    let mut scene = WindowWithSubsurface::open(&running).expect("map a window with a subsurface");
+    move_into_corner(&running, scene.geometry, (30, 30)).expect("point at the subsurface");
+    scene.settle(&running).expect("receive the enter");
+
+    scene.move_child_to((100, 50));
+    scene.move_child_to(CHILD_POSITION);
+    scene.settle(&running).expect("receive the transitions");
+
+    assert_eq!(
+        scene.window.pointer_events(),
+        vec![
+            PointerEvent::Enter { x: 10.0, y: 10.0 },
+            PointerEvent::Leave,
+            PointerEvent::Enter { x: 30.0, y: 30.0 },
+            PointerEvent::Leave,
+            PointerEvent::Enter { x: 10.0, y: 10.0 },
+        ],
+        "each commit must move the pointer focus: off the subsurface and back onto it"
+    );
+}
+
+#[test]
+fn drag_after_a_subsurface_moves_reports_its_new_local_coordinates() {
+    let running = start_compositor("moved_drag").expect("start headless compositor");
+    let mut scene = WindowWithSubsurface::open(&running).expect("map a window with a subsurface");
+    move_into_corner(&running, scene.geometry, (30, 30)).expect("point at the subsurface");
+    running
+        .press_pointer_button(LEFT_BUTTON)
+        .expect("hold the button on the subsurface");
+    scene.move_child_to((30, 25));
+    scene.settle(&running).expect("apply the new position");
+
+    move_into_corner(&running, scene.geometry, (250, 150)).expect("drag outside the window");
+    scene.settle(&running).expect("receive the drag motion");
+
+    assert_eq!(
+        scene.window.pointer_events().last(),
+        Some(&PointerEvent::Motion { x: 220.0, y: 125.0 }),
+        "the drag must report coordinates relative to where the subsurface is now"
+    );
+}
+
+#[test]
+fn release_after_a_dragged_over_subsurface_moved_away_focuses_the_surface_under_the_pointer() {
+    let running = start_compositor("moved_release").expect("start headless compositor");
+    let mut scene = WindowWithSubsurface::open(&running).expect("map a window with a subsurface");
+    move_into_corner(&running, scene.geometry, (100, 50)).expect("point at the parent");
+    running
+        .press_pointer_button(LEFT_BUTTON)
+        .expect("hold the button on the parent");
+    move_into_corner(&running, scene.geometry, (30, 30)).expect("drag over the subsurface");
+    scene.settle(&running).expect("receive the drag motion");
+    scene.move_child_to((120, 50));
+    scene.settle(&running).expect("apply the new position");
+
+    running
+        .release_pointer_button(LEFT_BUTTON)
+        .expect("release over the parent");
+    scene.settle(&running).expect("receive the release");
+
+    assert_eq!(
+        button_events(&scene.window),
+        vec![(LEFT_BUTTON, true), (LEFT_BUTTON, false)],
+        "the window did not receive the press and the release"
+    );
+    let events = scene.window.pointer_events();
+    let focus_change_after_release = events
+        .iter()
+        .skip_while(|event| !matches!(event, PointerEvent::Button { pressed: false, .. }))
+        .filter(|event| matches!(event, PointerEvent::Enter { .. } | PointerEvent::Leave))
+        .last();
+    assert!(
+        matches!(
+            focus_change_after_release,
+            None | Some(PointerEvent::Enter { x: 30.0, y: 30.0 })
+        ),
+        "the release must leave the focus on the parent under the pointer: {events:?}"
+    );
+}
+
+#[test]
+fn scroll_and_release_after_a_held_subsurface_moves_report_its_new_local_coordinates() {
+    let running = start_compositor("moved_scroll").expect("start headless compositor");
+    let mut scene = WindowWithSubsurface::open(&running).expect("map a window with a subsurface");
+    scene
+        .hold_button_at(&running, (30, 30))
+        .expect("hold the button on the subsurface");
+    scene.move_child_to((25, 25));
+    scene.settle(&running).expect("apply the new position");
+
+    running.scroll(0.0, 15.0).expect("scroll while holding");
+    running
+        .release_pointer_button(LEFT_BUTTON)
+        .expect("release the button");
+    scene.settle(&running).expect("receive the events");
+
+    let events = scene.window.pointer_events();
+    let first = |wanted: fn(&PointerEvent) -> bool| events.iter().position(wanted);
+    let moved = first(|event| *event == PointerEvent::Motion { x: 5.0, y: 5.0 });
+    let scrolled = first(|event| matches!(event, PointerEvent::Axis { .. }));
+    let released = first(|event| matches!(event, PointerEvent::Button { pressed: false, .. }));
+    assert!(
+        moved.is_some() && moved < scrolled && scrolled < released,
+        "new local coordinates must arrive before the scroll and the release: {events:?}"
     );
 }

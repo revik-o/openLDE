@@ -48,6 +48,7 @@ impl CompositorHandler for HeadlessState {
         on_commit_buffer_handler::<Self>(surface);
         self.send_initial_popup_configure(surface);
         self.follow_mapping(surface);
+        self.refresh_pointer_focus();
     }
 
     fn destroyed(&mut self, surface: &WlSurface) {
@@ -88,7 +89,7 @@ impl HeadlessState {
     }
 }
 
-fn surface_offset(surface: &WlSurface) -> (i32, i32) {
+pub(crate) fn surface_offset(surface: &WlSurface) -> (i32, i32) {
     with_states(surface, |states| {
         let location = states
             .cached_state

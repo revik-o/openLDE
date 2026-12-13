@@ -2,7 +2,7 @@ mod fake_compositor;
 
 use std::path::Path;
 
-use openlde_end_to_end_testing::{Colour, TestClient, WindowRequest};
+use openlde_end_to_end_testing::{Colour, PointerEvent, TestClient, WindowRequest};
 use wayland_server::WEnum;
 use wayland_server::protocol::wl_shm::Format;
 
@@ -115,5 +115,37 @@ fn dropped_client_with_a_pending_window_event_releases_the_window_queue() {
         alive_count(&states),
         0,
         "no window queue may stay alive after the client is dropped"
+    );
+}
+
+#[test]
+fn pointer_events_of_an_unwatched_subsurface_belong_to_its_own_window() {
+    let compositor = FakeCompositor::start("t1084-subsurface").expect("start compositor");
+    let mut client = TestClient::connect(compositor.socket_path()).expect("connect client");
+    let request = WindowRequest::builder()
+        .title("Pointed window")
+        .application_identifier("openlde.pointed_window")
+        .width(16)
+        .height(16)
+        .colour(Colour::opaque(1, 2, 3))
+        .build();
+    let first = client.open_window(&request).expect("open the first window");
+    let second = client
+        .open_window(&request)
+        .expect("open the second window");
+    let mut session = client.surface_session().expect("bind surface session");
+    let _subsurface = session.create_subsurface(&second.surface());
+    session.roundtrip().expect("create the subsurface");
+
+    compositor
+        .point_at_subsurfaces()
+        .expect("send a pointer enter for the subsurface");
+    session.roundtrip().expect("read the pointer events");
+    client.dispatch_pending().expect("dispatch pointer events");
+
+    assert_eq!(
+        (first.pointer_events(), second.pointer_events()),
+        (Vec::new(), vec![PointerEvent::Enter { x: 3.0, y: 4.0 }]),
+        "events of a subsurface must be logged for the window that owns it, and only there"
     );
 }

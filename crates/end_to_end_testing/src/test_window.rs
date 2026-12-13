@@ -15,6 +15,7 @@ use crate::selection_endpoint::SelectionEndpoint;
 use crate::selections::Selections;
 use crate::test_client_error::TestClientError;
 use crate::test_popup::TestPopup;
+use crate::test_surface::TestSurface;
 use crate::window_configuration::{BufferGlobals, WindowConfiguration};
 use crate::window_dispatch::WindowDispatch;
 use crate::window_objects::WindowObjects;
@@ -81,6 +82,12 @@ impl TestWindow {
 
     pub fn open_popup(&self, request: &PopupRequest) -> Result<TestPopup, TestClientError> {
         self.popup_site.open(self.objects.shell_surface(), request)
+    }
+
+    pub fn surface(&self) -> TestSurface {
+        TestSurface {
+            surface: self.objects.surface().clone(),
+        }
     }
 
     pub fn request_frame_callback(&self) {

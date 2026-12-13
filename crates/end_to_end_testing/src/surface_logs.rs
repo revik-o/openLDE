@@ -1,8 +1,11 @@
+use std::iter::once;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use wayland_client::Proxy;
 use wayland_client::protocol::wl_surface::WlSurface;
 
 use crate::event_log::EventLog;
+use crate::surface_ancestors::ancestors_of;
 
 type Watched<Item> = Vec<(WlSurface, EventLog<Item>)>;
 
@@ -28,10 +31,13 @@ impl<Item: Clone> SurfaceLogs<Item> {
 
     pub(crate) fn enter(&mut self, surface: &WlSurface) {
         let watched = self.lock();
-        let found = watched
-            .iter()
-            .find(|(candidate, _)| candidate == surface)
-            .or(watched.first())
+        let found = once(surface.id())
+            .chain(ancestors_of(surface))
+            .find_map(|owner| {
+                watched
+                    .iter()
+                    .find(|(candidate, _)| candidate.id() == owner)
+            })
             .map(|(_, log)| log.clone());
         drop(watched);
         self.focused = found;

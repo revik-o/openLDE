@@ -1,19 +1,21 @@
+use std::iter::once;
 use std::os::fd::AsFd;
 
 use bon::Builder;
-use wayland_client::WEnum;
 use wayland_client::protocol::wl_compositor::{Request as CompositorRequest, WlCompositor};
 use wayland_client::protocol::wl_shm::{Format, WlShm};
 use wayland_client::protocol::wl_shm_pool::Request as PoolRequest;
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
+use wayland_client::{Proxy, WEnum};
 
 use crate::client_events::ClientEvents;
 use crate::connection_wait::ClientConnection;
-use crate::ignored_events::create_ignoring_events;
+use crate::ignored_events::{create_ignoring_events, create_keeping};
 use crate::object_queue::ObjectQueue;
 use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
 use crate::shared_memory_buffer::SharedMemoryBuffer;
+use crate::surface_ancestors::{SurfaceAncestors, ancestors_of};
 use crate::test_client_error::TestClientError;
 use crate::test_subsurface::TestSubsurface;
 use crate::test_surface::TestSurface;
@@ -62,8 +64,18 @@ impl SurfaceSession {
         }
     }
 
+    fn create_child_surface(&self, parent: &TestSurface) -> TestSurface {
+        let ancestors: SurfaceAncestors = once(parent.surface.id())
+            .chain(ancestors_of(&parent.surface))
+            .collect();
+        let request = CompositorRequest::CreateSurface {};
+        TestSurface {
+            surface: create_keeping(&self.compositor, request, ancestors),
+        }
+    }
+
     pub fn create_subsurface(&self, parent: &TestSurface) -> TestSubsurface {
-        let surface = self.create_surface();
+        let surface = self.create_child_surface(parent);
         let role = self.subcompositor.get_subsurface(
             &surface.surface,
             &parent.surface,

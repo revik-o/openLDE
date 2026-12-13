@@ -28,7 +28,9 @@ configures, pings and close requests without waiting for socket activity.
 initiative: it attaches and commits a new buffer of the given size, keeps that size for
 later configures and waits, with the commit deadline, until the compositor has
 processed the commit.
-`TestWindow` owns the surface and destroys it when dropped.
+`TestWindow` owns the surface and destroys it when dropped. `TestWindow::surface` returns a handle
+to that surface as a `TestSurface`, so that `SurfaceSession::create_subsurface` can attach a
+subsurface to a mapped window and the test can commit it (T-1084).
 
 `TestClient::request_fullscreen` sends `xdg_toplevel.set_fullscreen` without an output and waits the
 same way as `request_maximize` (T-1106).
@@ -64,7 +66,7 @@ as soon as any roundtrip or `dispatch_pending` reads them from the socket.
 `PresentationFeedback::Presented` with the refresh in nanoseconds, or `discarded`. It stays
 `None` for ever when the compositor does not advertise `wp_presentation`. The presentation
 timestamp, sequence and flags are not kept.
-The window queue likewise takes a `wl_pointer` once the seat announces the pointer capability. `TestWindow::pointer_events` lists, in order, the `PointerEvent` values received while that window had pointer focus: `Enter` and `Motion` with surface-local coordinates, `Leave`, `Button` with the evdev button code and whether it was pressed, and one `Axis` per pointer frame that carried a scroll value, with the horizontal and vertical values of that frame summed. Like the keys, the list changes only when events are dispatched, and the pointer is released with the keyboard.
+The window queue likewise takes a `wl_pointer` once the seat announces the pointer capability. `TestWindow::pointer_events` lists, in order, the `PointerEvent` values received while that window had pointer focus: `Enter` and `Motion` with surface-local coordinates, `Leave`, `Button` with the evdev button code and whether it was pressed, and one `Axis` per pointer frame that carried a scroll value, with the horizontal and vertical values of that frame summed. Like the keys, the list changes only when events are dispatched, and the pointer is released with the keyboard. Events on a subsurface made by `SurfaceSession::create_subsurface` count for the window or popup that owns it: the subsurface's `wl_surface` keeps the object identifiers of its ancestors (`surface_ancestors.rs`), and the nearest watched one gets the events. Events on a surface with no watched ancestor are not recorded (T-1084).
 
 `TestWindow::open_popup` takes a `PopupRequest` (anchor rectangle relative to the parent's window
 geometry, size, `Anchor`, `Gravity`, `ConstraintAdjustment`, `grab` and a fill colour) and returns a
@@ -505,6 +507,7 @@ test_window.rs: impl TestWindow: fn request_frame_callback(&self)
 test_window.rs: impl TestWindow: fn request_presentation_feedback(&self)
 test_window.rs: impl TestWindow: fn set_primary_selection(&self, mime_type: &str, bytes: &[u8])
 test_window.rs: impl TestWindow: fn set_selection(&self, mime_type: &str, bytes: &[u8])
+test_window.rs: impl TestWindow: fn surface(&self) -> TestSurface
 test_window.rs: struct TestWindow
 window_request.rs: impl WindowRequest: fn application_identifier(&self) -> &str
 window_request.rs: impl WindowRequest: fn colour(&self) -> Colour

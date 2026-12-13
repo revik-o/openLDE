@@ -1595,3 +1595,22 @@ headless output fail to render. It is a stub now, listed on the compositor crate
 Recommendation: A, so that review item 4 does not come back for this item.
 
 Answer: (lead) A: `RunningCompositor::fail_frames(identifier, count)` is public too; the brief says so.
+
+## Q-0071 (2026-12-13) T-1084: one test seam, and the cursor hotspot note has no test (test author)
+
+For the lead; nothing waits for an answer.
+
+1. The brief says "Public interface: No change", but its acceptance tests need a subsurface on a
+   mapped window. The test client had no way to name a window's surface, so the tests add
+   `TestWindow::surface() -> TestSurface` in `end_to_end_testing`, listed on its crate page.
+   - A (recommended): accept it and say so in the brief.
+   - B: write a raw Wayland client in the compositor tests, copying much of the test client.
+2. The task's note from T-1129's review (`surface_outputs.rs` takes the pointer position as the
+   cursor surface origin, ignoring the hotspot) is not one of the brief's acceptance tests, and
+   no test was written for it. A test needs a client cursor with a buffer and a hotspot, and the
+   client must report which outputs that surface entered; the test client does neither today.
+   - A (recommended): make it its own task, with those test client calls in its brief.
+   - B: fix it in T-1084 without a test.
+   - C: add the calls and the test to this brief and run the test author again.
+
+Answer: (lead, 2026-12-14) 1: A, the seam is accepted. 2: A, the hotspot is its own task, T-1132.

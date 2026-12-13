@@ -13,7 +13,9 @@ mod formats;
 mod ignored;
 mod late_events;
 mod outputs;
+mod seating;
 mod shell;
+mod subcompositing;
 mod surface_data;
 
 use std::fs::remove_file;
@@ -36,6 +38,7 @@ use wayland_protocols::xdg::xdg_output::zv1::server::zxdg_output_v1::ZxdgOutputV
 use wayland_server::protocol::wl_callback::WlCallback;
 use wayland_server::protocol::wl_compositor::WlCompositor;
 use wayland_server::protocol::wl_output::WlOutput;
+use wayland_server::protocol::wl_seat::WlSeat;
 use wayland_server::protocol::wl_shm::WlShm;
 use wayland_server::protocol::wl_subcompositor::WlSubcompositor;
 use wayland_server::{Client, DataInit, Dispatch, Display, DisplayHandle};
@@ -47,7 +50,9 @@ use self::formats::Formats;
 use self::ignored::Ignored;
 use self::late_events::LateEvents;
 use self::outputs::Outputs;
+use self::seating::Seating;
 use self::shell::Shell;
+use self::subcompositing::Subcompositing;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(1);
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -148,6 +153,10 @@ impl FakeCompositor {
         self.perform(|done| Instruction::Send(LateEvents::release_buffers, done))
     }
 
+    pub fn point_at_subsurfaces(&self) -> Result<(), InputOutputError> {
+        self.perform(|done| Instruction::Send(LateEvents::point_at_subsurfaces, done))
+    }
+
     pub fn update_outputs(&self) -> Result<(), InputOutputError> {
         self.perform(|done| Instruction::Send(LateEvents::update_outputs, done))
     }
@@ -168,12 +177,13 @@ impl FakeCompositor {
 
 fn create_globals(handle: &DisplayHandle) {
     handle.create_global::<ServerState, WlCompositor, _>(6, Compositing);
-    handle.create_global::<ServerState, WlSubcompositor, _>(1, Ignored);
+    handle.create_global::<ServerState, WlSubcompositor, _>(1, Subcompositing);
     handle.create_global::<ServerState, WlShm, _>(1, Formats);
     handle.create_global::<ServerState, XdgWmBase, _>(1, Shell);
     handle.create_global::<ServerState, ZxdgDecorationManagerV1, _>(1, Decorations);
     handle.create_global::<ServerState, ZxdgOutputManagerV1, _>(3, ());
     handle.create_global::<ServerState, WlOutput, _>(4, Outputs);
+    handle.create_global::<ServerState, WlSeat, _>(5, Seating);
 }
 
 fn serve(

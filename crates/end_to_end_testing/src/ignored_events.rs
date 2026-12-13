@@ -5,9 +5,11 @@ use wayland_client::Proxy;
 use wayland_client::backend::protocol::Message;
 use wayland_client::backend::{Backend, ObjectData, ObjectId};
 
-struct IgnoredEvents;
+struct IgnoredEvents<Kept> {
+    kept: Kept,
+}
 
-impl ObjectData for IgnoredEvents {
+impl<Kept: Send + Sync + 'static> ObjectData for IgnoredEvents<Kept> {
     fn event(
         self: Arc<Self>,
         _backend: &Backend,
@@ -23,7 +25,22 @@ pub(crate) fn create_ignoring_events<Parent: Proxy, Child: Proxy>(
     parent: &Parent,
     request: Parent::Request<'static>,
 ) -> Child {
+    create_keeping(parent, request, ())
+}
+
+pub(crate) fn create_keeping<Parent: Proxy, Child: Proxy, Kept: Send + Sync + 'static>(
+    parent: &Parent,
+    request: Parent::Request<'static>,
+    kept: Kept,
+) -> Child {
     parent
-        .send_constructor(request, Arc::new(IgnoredEvents))
+        .send_constructor(request, Arc::new(IgnoredEvents { kept }))
         .unwrap_or_else(|_| Child::inert(parent.backend().clone()))
+}
+
+pub(crate) fn kept_by<Kept: Send + Sync + 'static>(proxy: &impl Proxy) -> Option<&Kept> {
+    proxy
+        .object_data()?
+        .downcast_ref::<IgnoredEvents<Kept>>()
+        .map(|data| &data.kept)
 }

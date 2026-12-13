@@ -1,0 +1,3 @@
+changes required:
+1. `crates/compositor/src/held_grab.rs:59` breaks the brief’s requirement for exact focus when a grab ends. When a user presses on the parent, drags over a subsurface, and releases after the client moves that subsurface away, Smithay restores the subsurface cached at the last motion. `refresh_pointer_focus` sees the parent still matches its own cache and skips the correction, so the moved subsurface receives focus and subsequent scroll events.
+2. `crates/compositor/src/surface_outputs.rs:27` breaks the scope agreed in Q-0071. A client cursor with a nonzero hotspot near an output boundary uses the new hotspot-adjusted output membership in this branch. Move that change and its cursor-rendering changes to the separate hotspot task.

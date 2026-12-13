@@ -10231,9 +10231,25 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
-      "notes": "From docs/roadmap/reviews/T-1129-round-2.md: surface_outputs.rs uses the pointer position as the cursor surface origin, so a client cursor with a nonzero hotspot straddling two outputs can report a different output than where it is drawn."
+      "status": "done",
+      "routing": {
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 3
+        },
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        }
+      },
+      "notes": "Q-0071: the TestWindow::surface seam is accepted; the cursor hotspot note moved to T-1132."
     },
     {
       "id": "T-1085",
@@ -10964,6 +10980,57 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1085-round-3.md follow-ups 1 and 2 (Codex). Test author first; the implementer changes code only if a new test fails."
+    },
+    {
+      "id": "T-1132",
+      "title": "A client cursor's output membership follows its hotspot",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1084",
+        "T-1129"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/ gains test client calls to set a cursor surface with a buffer and a hotspot and to report the outputs that surface entered",
+        "crates/compositor/tests/ gains a test that a client cursor with a nonzero hotspot near an output boundary enters the output where it is drawn"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1129-round-2.md and Q-0071: surface_outputs.rs takes the pointer position as the cursor surface origin, ignoring the hotspot. T-1084 round 1 tried a fix without a test; the review sent it here."
+    },
+    {
+      "id": "T-1133",
+      "title": "wayland-backend log records reach the session log with a rate limit",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1086"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/ gains a test that a burst of identical log records from a dependency writes a bounded number of lines to the session log and standard error"
+      ],
+      "files": [
+        "crates/session/src/",
+        "crates/session/tests/",
+        "crates/session/Cargo.toml",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "Q-0072: T-1086 turned on the log feature of wayland-backend, so its errors go to the log crate and are dropped, because the session installs no log logger. Forward log records to tracing (tracing-log) with a rate limit, so the errors come back without the Broken pipe burst."
     }
   ]
 }
