@@ -9749,7 +9749,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1127-round-2.md: the developer install's `sudo -n rm` cleanup prints 'a password is required' after a refused password (send its stderr to DEVNULL), and `--binary` into a root-owned prefix needs cargo only for a scratch directory (use a plain temporary directory)."
     },
     {
       "id": "T-8012",
@@ -10663,7 +10664,7 @@
       ],
       "acceptance_tests": [
         "crates/end_to_end_testing/tests/developer_install.rs::dry_run_uses_the_target_directory_cargo_reports",
-        "crates/end_to_end_testing/tests/developer_install.rs::exec_path_with_a_space_is_quoted"
+        "crates/end_to_end_testing/tests/developer_install.rs::execute_path_with_a_space_is_quoted"
       ],
       "files": [
         "tools/install_developer_session",
@@ -10671,8 +10672,24 @@
         "README.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "openai",
+          "model": "gpt-6.1-terra",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1128",

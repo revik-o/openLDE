@@ -1,165 +1,14 @@
-use std::collections::BTreeMap;
+mod developer_install_support;
+
 use std::ffi::OsStr;
-use std::fs::{create_dir_all, metadata, read, read_dir, read_to_string, write};
-use std::io::Result as InputOutputResult;
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::fs::{create_dir_all, read, read_dir, read_to_string, write};
 
-use bon::Builder;
-use openlde_end_to_end_testing::runtime_directory;
-use tempfile::TempDir;
-
-const STAND_IN_BINARY: &[u8] = b"#!/bin/sh\necho openlde-stand-in\n";
-const FOREIGN_BINARY: &[u8] = b"#!/bin/sh\necho foreign-binary\n";
-const FOREIGN_ENTRY: &[u8] = b"[Desktop Entry]\nName=Foreign\nType=Application\n";
-const EXPECTED_KEYS: [&str; 5] = ["Name", "Type", "DesktopNames", "Exec", "TryExec"];
-
-#[derive(Builder)]
-struct InstallPaths {
-    prefix: PathBuf,
-    stand_in: PathBuf,
-    binary: PathBuf,
-    entry: PathBuf,
-}
-
-fn installer_script() -> InputOutputResult<PathBuf> {
-    Ok(Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()?
-        .join("tools/install_developer_session"))
-}
-
-fn prepare_workspace() -> InputOutputResult<(TempDir, InstallPaths)> {
-    let directory = runtime_directory("t1064-")?;
-    let canonical_root = directory.path().canonicalize()?;
-    let prefix = canonical_root.join("prefix");
-    create_dir_all(&prefix)?;
-    let stand_in = canonical_root.join("stand-in-openlde");
-    write(&stand_in, STAND_IN_BINARY)?;
-    let paths = InstallPaths::builder()
-        .binary(prefix.join("bin/openlde"))
-        .entry(prefix.join("share/wayland-sessions/openlde.desktop"))
-        .prefix(prefix)
-        .stand_in(stand_in)
-        .build();
-    Ok((directory, paths))
-}
-
-fn describe_output(output: &Output) -> String {
-    format!(
-        "status={:?}, stdout={:?}, stderr={:?}",
-        output.status.code(),
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    )
-}
-
-fn run_installer(arguments: &[&OsStr]) -> Result<Output, String> {
-    let script =
-        installer_script().map_err(|error| format!("cannot locate installer script: {error}"))?;
-    if !script.is_file() {
-        return Err(format!(
-            "installer script does not exist at {}",
-            script.display()
-        ));
-    }
-    Command::new(&script)
-        .args(arguments)
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|error| format!("cannot run {}: {error}", script.display()))
-}
-
-fn run_installer_successfully(arguments: &[&OsStr]) -> Result<String, String> {
-    let output = run_installer(arguments)?;
-    if !output.status.success() {
-        return Err(format!(
-            "installer exited unsuccessfully: {}",
-            describe_output(&output)
-        ));
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-fn install_into(paths: &InstallPaths) -> Result<String, String> {
-    run_installer_successfully(&[
-        OsStr::new("--prefix"),
-        paths.prefix.as_os_str(),
-        OsStr::new("--binary"),
-        paths.stand_in.as_os_str(),
-    ])
-}
-
-fn remove_from(prefix: &Path) -> Result<String, String> {
-    run_installer_successfully(&[
-        OsStr::new("--remove"),
-        OsStr::new("--prefix"),
-        prefix.as_os_str(),
-    ])
-}
-
-fn write_foreign_files(prefix: &Path) -> InputOutputResult<(PathBuf, PathBuf)> {
-    let foreign_binary = prefix.join("bin/foreign-program");
-    let foreign_entry = prefix.join("share/wayland-sessions/foreign.desktop");
-    write(&foreign_binary, FOREIGN_BINARY)?;
-    write(&foreign_entry, FOREIGN_ENTRY)?;
-    Ok((foreign_binary, foreign_entry))
-}
-
-fn sorted_files_under(directory: &Path) -> InputOutputResult<Vec<PathBuf>> {
-    let mut pending = vec![directory.to_path_buf()];
-    let mut files = Vec::new();
-    while let Some(current) = pending.pop() {
-        for entry in read_dir(&current)? {
-            let entry = entry?;
-            let path = entry.path();
-            if entry.file_type()?.is_dir() {
-                pending.push(path);
-            } else {
-                files.push(path);
-            }
-        }
-    }
-    files.sort();
-    Ok(files)
-}
-
-fn file_mode(path: &Path) -> InputOutputResult<u32> {
-    Ok(metadata(path)?.permissions().mode() & 0o777)
-}
-
-fn desktop_entry_fields(contents: &str) -> Option<BTreeMap<&str, &str>> {
-    let section: Vec<&str> = contents
-        .lines()
-        .map(str::trim)
-        .skip_while(|line| *line != "[Desktop Entry]")
-        .collect();
-    let after_header = section.split_first()?.1;
-    let fields = after_header
-        .iter()
-        .take_while(|line| !line.starts_with('['))
-        .filter_map(|line| line.split_once('='))
-        .map(|(key, value)| (key.trim(), value.trim()))
-        .collect();
-    Some(fields)
-}
-
-fn selected_entry_values(contents: &str) -> Option<[Option<String>; 5]> {
-    let fields = desktop_entry_fields(contents)?;
-    Some(EXPECTED_KEYS.map(|key| fields.get(key).map(|value| (*value).to_owned())))
-}
-
-fn expected_entry_values(binary_path: &Path) -> [Option<String>; 5] {
-    let absolute_binary = binary_path.display().to_string();
-    [
-        Some("openLDE (development)".to_owned()),
-        Some("Application".to_owned()),
-        Some("openLDE".to_owned()),
-        Some(format!("{absolute_binary} --drm")),
-        Some(absolute_binary),
-    ]
-}
+use developer_install_support::{
+    FOREIGN_BINARY, FOREIGN_ENTRY, InstallPaths, STAND_IN_BINARY, desktop_entry_fields,
+    expected_entry_values, file_mode, install_into, installer_command, prepare_workspace,
+    remove_from, run_command_successfully, run_installer_successfully, selected_entry_values,
+    sorted_files_under, write_foreign_files,
+};
 
 #[test]
 fn dry_run_lists_every_file_and_writes_nothing() {
@@ -275,5 +124,78 @@ fn remove_deletes_only_the_installed_files() {
         ),
         (FOREIGN_BINARY.to_vec(), FOREIGN_ENTRY.to_vec()),
         "remove must leave foreign files in both directories untouched"
+    );
+}
+
+#[test]
+fn dry_run_uses_the_target_directory_cargo_reports() {
+    let (directory, paths) = prepare_workspace().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let cargo_home = root.join(".cargo");
+    let build_directory = root.join("configured-target");
+    create_dir_all(&cargo_home).unwrap();
+    write(
+        cargo_home.join("config.toml"),
+        format!("[build]\ntarget-dir = \"{}\"\n", build_directory.display()),
+    )
+    .unwrap();
+    let mut command = installer_command(&[
+        OsStr::new("--dry-run"),
+        OsStr::new("--prefix"),
+        paths.prefix.as_os_str(),
+    ])
+    .unwrap();
+    command
+        .env("CARGO_HOME", &cargo_home)
+        .env_remove("CARGO_TARGET_DIR")
+        .env_remove("CARGO_BUILD_TARGET_DIR");
+
+    let result = run_command_successfully(command);
+
+    let built_binary = build_directory
+        .join("release/openlde")
+        .display()
+        .to_string();
+    assert!(
+        result
+            .as_ref()
+            .is_ok_and(|printed| printed.contains(&built_binary)),
+        "dry run without --binary must name the binary to build, {built_binary:?}, under the \
+         target directory cargo reports, got: {result:?}"
+    );
+    assert!(!build_directory.exists(), "dry run must build nothing");
+}
+
+#[test]
+fn execute_path_with_a_space_is_quoted() {
+    let (directory, paths) = prepare_workspace().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let prefix = root.join("prefix with 100% space");
+    let binary = prefix.join("bin/openlde").display().to_string();
+    let awkward_paths = InstallPaths::builder()
+        .binary(prefix.join("bin/openlde"))
+        .entry(prefix.join("share/wayland-sessions/openlde.desktop"))
+        .prefix(prefix)
+        .stand_in(paths.stand_in)
+        .build();
+
+    let result = install_into(&awkward_paths);
+
+    assert!(
+        result.is_ok(),
+        "install into a prefix with a space and a percent sign must succeed: {:?}",
+        result.err()
+    );
+    let entry_text = read_to_string(&awkward_paths.entry).unwrap();
+    let fields = desktop_entry_fields(&entry_text).unwrap();
+    let quoted_binary = format!("\"{}\"", binary.replace('%', "%%"));
+    assert_eq!(
+        (fields.get("Exec").copied(), fields.get("TryExec").copied()),
+        (
+            Some(format!("{quoted_binary} --drm").as_str()),
+            Some(binary.as_str())
+        ),
+        "Exec must quote the path and double its percent sign; TryExec is a plain string value, \
+         so it names the file as it is, got:\n{entry_text}"
     );
 }

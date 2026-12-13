@@ -62,11 +62,13 @@ the project's agents run: `scripts/check`.
 ./tools/install_developer_session
 ```
 
-This builds `target/release/openlde` as your normal user and installs `/usr/local/bin/openlde`
-and `/usr/local/share/wayland-sessions/openlde.desktop` (**openLDE (development)**). It refuses
+This builds `openlde` in Cargo's configured release target directory as your normal user and
+installs `/usr/local/bin/openlde` and `/usr/local/share/wayland-sessions/openlde.desktop`
+(**openLDE (development)**). It refuses
 to run as root and invokes `sudo` only for the copy when `/usr/local` is not writable by you.
-Use `--dry-run` to list the two paths without building or writing, `--prefix <directory>` to
-install elsewhere, or `--binary <file>` to install an existing binary.
+Use `--dry-run` to list the installation paths and, when building, the release binary path without
+building or writing. Use `--prefix <directory>` to install elsewhere, or `--binary <file>` to
+install an existing binary.
 
 Before selecting **openLDE (development)** in your login screen:
 

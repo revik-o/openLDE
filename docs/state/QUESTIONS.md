@@ -1430,3 +1430,21 @@ merges `main` is red at that stage, so the later stages do not run. Only the lea
 - B: teach `scripts/check_roadmap` the value `none` (protected, needs the human).
 
 Recommendation: A.
+
+## Q-0063 (2026-12-13) T-1127: test name, `TryExec` quoting and `%` in a prefix
+
+For the lead; nothing waits for an answer.
+
+1. The brief and `tasks.json` name the test `exec_path_with_a_space_is_quoted`, which the
+   `full-names` rule rejects (`exec` -> `execute`). The test is written as
+   `execute_path_with_a_space_is_quoted`. Recommendation: rename it in both files.
+2. The brief says to write `Exec` and `TryExec` quoted. The Desktop Entry specification quotes
+   only `Exec`; `TryExec` is a plain `string`, and GLib 2.84 rejects an entry with a quoted one.
+   - A (recommended, what the test requires): `TryExec` is the path as it is.
+   - B: quote it as the brief reads, which hides the session from GLib-based readers.
+3. For a prefix with `%` the specification wants `%%` in `Exec`, but GLib 2.84 does not collapse
+   it when it looks for the program and rejects such an entry if `TryExec` is absent. Whether
+   login screens collapse it when starting the session is not verified.
+   - A (recommended, what the test requires): follow the specification.
+   - B: the installer refuses a prefix with `%` (changes the acceptance test).
+

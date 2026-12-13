@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -46,7 +47,7 @@ def parse_arguments():
         "--binary",
         type=Path,
         default=None,
-        help="install this binary instead of building target/release/openlde",
+        help="install this binary instead of building the release binary",
     )
     return parser.parse_args()
 
@@ -92,19 +93,55 @@ def install_requires_sudo(targets):
     return any(not directory_writable(target.parent) for target in targets)
 
 
+def cargo_target_directory():
+    result = subprocess.run(
+        ["cargo", "metadata", "--format-version", "1", "--no-deps"],
+        cwd=REPOSITORY_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return Path(json.loads(result.stdout)["target_directory"])
+
+
+def release_binary_path():
+    return cargo_target_directory() / "release" / "openlde"
+
+
 def build_release_binary():
     subprocess.run(
         ["cargo", "build", "--release", "--locked", "-p", "openlde_session"],
         cwd=REPOSITORY_ROOT,
         check=True,
     )
-    target_directory = REPOSITORY_ROOT / os.environ.get("CARGO_TARGET_DIR", "target")
-    return target_directory / "release" / "openlde"
+    return release_binary_path()
+
+
+def escape_string_value(text):
+    return (text.replace("\\", "\\\\").replace("\n", "\\n")
+            .replace("\t", "\\t").replace("\r", "\\r"))
+
+
+def quote_exec_argument(path):
+    command = path.replace("%", "%%")
+    if any(character in command for character in " \t\n\"\\'$`><~|&;*?#()"):
+        for character in '\\"$`':
+            command = command.replace(character, "\\" + character)
+        command = '"' + command + '"'
+    return escape_string_value(command)
 
 
 def render_desktop_entry(binary_target):
     template = DESKTOP_TEMPLATE.read_text(encoding="utf-8")
-    return template.replace("/usr/local/bin/openlde", str(binary_target))
+    path = str(binary_target)
+    lines = []
+    for line in template.splitlines(keepends=True):
+        if line.startswith("Exec="):
+            line = line.replace("/usr/local/bin/openlde", quote_exec_argument(path), 1)
+        elif line.startswith("TryExec="):
+            line = line.replace("/usr/local/bin/openlde", escape_string_value(path), 1)
+        lines.append(line)
+    return "".join(lines)
 
 
 def stage_and_replace(target, mode, write_to_file):
@@ -149,29 +186,33 @@ def run_with_sudo(*command):
     subprocess.run(["sudo", *map(str, command)], check=True)
 
 
-def replace_with_sudo(source, target, mode):
-    staged = target.with_name(f".{target.name}.new")
-    run_with_sudo("install", "-D", "-m", f"{mode:o}", "--", source, staged)
-    try:
-        run_with_sudo("mv", "-f", "-T", "--", staged, target)
-    except subprocess.CalledProcessError:
-        run_with_sudo("rm", "-f", "--", staged)
-        raise
-
-
 def install_with_sudo(source_binary, desktop_text, binary_target, desktop_target):
     print(
         f"Installing {binary_target} and {desktop_target} requires root privileges; "
         "invoking sudo.",
         file=sys.stderr,
     )
-    scratch_root = REPOSITORY_ROOT / "target"
-    scratch_root.mkdir(exist_ok=True)
+    scratch_root = cargo_target_directory()
+    scratch_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=scratch_root) as scratch:
         rendered_entry = Path(scratch) / desktop_target.name
         rendered_entry.write_text(desktop_text, encoding="utf-8")
-        replace_with_sudo(source_binary, binary_target, BINARY_MODE)
-        replace_with_sudo(rendered_entry, desktop_target, DESKTOP_MODE)
+        staged_binary = binary_target.with_name(f".{binary_target.name}.new")
+        staged_entry = desktop_target.with_name(f".{desktop_target.name}.new")
+        try:
+            run_with_sudo(
+                "install", "-D", "-m", f"{BINARY_MODE:o}", "--", source_binary, staged_binary
+            )
+            run_with_sudo(
+                "install", "-D", "-m", f"{DESKTOP_MODE:o}", "--", rendered_entry, staged_entry
+            )
+            run_with_sudo("mv", "-f", "-T", "--", staged_entry, desktop_target)
+            run_with_sudo("mv", "-f", "-T", "--", staged_binary, binary_target)
+        finally:
+            subprocess.run(
+                ["sudo", "-n", "rm", "-f", "--", str(staged_binary), str(staged_entry)],
+                check=False,
+            )
 
 
 def remove_targets(prefix, binary_target, desktop_target):
@@ -208,6 +249,8 @@ def main():
         prefix = resolve_prefix(arguments.prefix)
         binary_target, desktop_target = target_paths(prefix)
         if arguments.dry_run:
+            if not arguments.remove and arguments.binary is None:
+                print(release_binary_path())
             print(binary_target)
             print(desktop_target)
             return
