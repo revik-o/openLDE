@@ -1919,8 +1919,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 1
+        }
+      },
       "notes": "T-1021 audit item 1: the next initial configure is sent during unmap, so a later empty commit gets none. T-1126 review follow-up: decorations.rs::server_side_mode_survives_a_remap should clear the client's recorded mode before the remap, so it proves a new configure (a test change under this task's decision record)."
     },
     {
@@ -10762,6 +10778,28 @@
       "status": "todo",
       "routing": {},
       "notes": "Asked by the human on 2026-12-13, like KDE's display settings: monitors drawn to scale as rectangles that snap edge to edge, a primary monitor choice, per-monitor mode, refresh and scale, and a revert after 15 seconds unless kept. app-refs/ has no design for it yet: ask the human for one before T-7010 seeds it."
+    },
+    {
+      "id": "T-1130",
+      "title": "The remap test proves no configure is sent on the null-buffer commit",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1078"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/remap_client_support/mod.rs asserts that the null-buffer commit receives no configure before the empty commit"
+      ],
+      "files": [
+        "crates/compositor/tests/",
+        "crates/compositor/src/"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1078-round-1.md follow-up 1 (Codex): today the support module clears configure events after the null-buffer commit, so acceptance test 2 would also pass if an extra configure were sent during unmap, the T-1021 audit's issue. Test author adds the assertion; implementer fixes the compositor only if it fails."
     }
   ]
 }

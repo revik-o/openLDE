@@ -1,14 +1,16 @@
 use std::mem::take;
 
 use openlde_window_management::{OutputLayout, Size};
-use smithay::backend::renderer::utils::with_renderer_surface_state;
+use smithay::backend::renderer::utils::{on_commit_buffer_handler, with_renderer_surface_state};
 use smithay::desktop::PopupKind;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
-use smithay::utils::Serial;
-use smithay::wayland::compositor::{add_post_commit_hook, with_states};
+use smithay::utils::{IsAlive, Serial};
+use smithay::wayland::compositor::{
+    BufferAssignment, SurfaceAttributes, add_post_commit_hook, with_states,
+};
 use smithay::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
     XdgToplevelSurfaceData,
@@ -39,7 +41,8 @@ impl XdgShellHandler for HeadlessState {
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
-        self.leave_window_list(surface.wl_surface());
+        discard_buffer(surface.wl_surface());
+        self.unmap(surface.wl_surface());
     }
 
     fn title_changed(&mut self, surface: ToplevelSurface) {
@@ -126,7 +129,7 @@ impl HeadlessState {
         let listed = self.windows.identifier_of(committed).is_some();
         match (committed_size(committed), listed) {
             (Some(_), false) => self.enter_window_list(committed),
-            (None, true) => self.leave_window_list(committed),
+            (None, true) => self.unmap(committed),
             (Some(size), true) => self.follow_size(committed, size),
             (None, false) => {}
         }
@@ -137,6 +140,11 @@ impl HeadlessState {
             self.refresh_title_bars(None);
             self.refresh_pointer_focus();
         }
+    }
+
+    fn unmap(&mut self, surface: &WlSurface) {
+        self.due_initial_configures.retain(|due| due != surface);
+        self.leave_window_list(surface);
     }
 
     pub(crate) fn leave_window_list(&mut self, surface: &WlSurface) {
@@ -193,6 +201,20 @@ impl HeadlessState {
                 toplevel.send_configure();
             });
     }
+}
+
+fn discard_buffer(surface: &WlSurface) {
+    if !surface.alive() {
+        return;
+    }
+    with_states(surface, |states| {
+        states
+            .cached_state
+            .get::<SurfaceAttributes>()
+            .current()
+            .buffer = Some(BufferAssignment::Removed);
+    });
+    on_commit_buffer_handler::<HeadlessState>(surface);
 }
 
 fn answer_after_initial_configure(toplevel: &ToplevelSurface) {

@@ -1,117 +1,29 @@
+mod buffer_support;
+mod registry_support;
+mod remap_client_support;
+mod shell_events_support;
 mod support;
+mod toplevel_support;
 
 use std::error::Error;
-use std::os::unix::net::UnixStream;
-use std::path::Path;
 
-use bon::Builder;
-use openlde_compositor::ToplevelSnapshot;
+use openlde_compositor::{CompositorError, RunningCompositor, ToplevelSnapshot};
 use openlde_end_to_end_testing::{Colour, TestClient, TestWindow, WindowRequest};
-use wayland_client::protocol::wl_compositor::WlCompositor;
-use wayland_client::protocol::wl_registry::{Event as RegistryEvent, WlRegistry};
-use wayland_client::protocol::wl_surface::WlSurface;
-use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle, delegate_noop};
-use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEvent, XdgSurface};
-use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent, XdgToplevel};
-use wayland_protocols::xdg::shell::client::xdg_wm_base::XdgWmBase;
+use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
+use remap_client_support::RemapClient;
+use shell_events_support::create_uncommitted_toplevel;
 use support::start_compositor;
 
 type Description<Text> = (Text, Text, bool, (i32, i32));
 
 const FILES: Description<&str> = ("Files", "org.openlde.Files", true, (320, 200));
 const TERMINAL: Description<&str> = ("Terminal", "org.openlde.Terminal", true, (240, 160));
-
-const HIGHEST_SHELL_VERSION: u32 = 6;
+const HIDDEN_SIZE: (i32, i32) = (200, 120);
+const REPLACEMENT_SIZE: (i32, i32) = (160, 96);
 
 type ClientResult<Value> = Result<Value, Box<dyn Error>>;
-type UncommittedToplevel = (EventQueue<ShellEvents>, ShellEvents, WlSurface, XdgToplevel);
-
-#[derive(Default, Builder)]
-struct ShellEvents {
-    compositor: Option<WlCompositor>,
-    shell: Option<XdgWmBase>,
-    configures: usize,
-    capabilities: Vec<Vec<u8>>,
-}
-
-impl Dispatch<WlRegistry, u32> for ShellEvents {
-    fn event(
-        state: &mut Self,
-        registry: &WlRegistry,
-        event: RegistryEvent,
-        highest_shell_version: &u32,
-        _connection: &Connection,
-        queue: &QueueHandle<Self>,
-    ) {
-        if let RegistryEvent::Global {
-            name,
-            interface,
-            version,
-        } = event
-        {
-            match interface.as_str() {
-                "wl_compositor" => state.compositor = Some(registry.bind(name, 1, queue, ())),
-                "xdg_wm_base" => {
-                    state.shell =
-                        Some(registry.bind(name, version.min(*highest_shell_version), queue, ()));
-                }
-                _ => {}
-            }
-        }
-    }
-}
-
-impl Dispatch<XdgSurface, ()> for ShellEvents {
-    fn event(
-        state: &mut Self,
-        _surface: &XdgSurface,
-        event: ShellSurfaceEvent,
-        _data: &(),
-        _connection: &Connection,
-        _queue: &QueueHandle<Self>,
-    ) {
-        if let ShellSurfaceEvent::Configure { .. } = event {
-            state.configures += 1;
-        }
-    }
-}
-
-impl Dispatch<XdgToplevel, ()> for ShellEvents {
-    fn event(
-        state: &mut Self,
-        _toplevel: &XdgToplevel,
-        event: ToplevelEvent,
-        _data: &(),
-        _connection: &Connection,
-        _queue: &QueueHandle<Self>,
-    ) {
-        if let ToplevelEvent::WmCapabilities { capabilities } = event {
-            state.capabilities.push(capabilities);
-        }
-    }
-}
-
-delegate_noop!(ShellEvents: ignore WlCompositor);
-delegate_noop!(ShellEvents: ignore WlSurface);
-delegate_noop!(ShellEvents: ignore XdgWmBase);
-
-fn create_uncommitted_toplevel(socket_path: &Path) -> ClientResult<UncommittedToplevel> {
-    let connection = Connection::from_socket(UnixStream::connect(socket_path)?)?;
-    let mut queue = connection.new_event_queue::<ShellEvents>();
-    let handle = queue.handle();
-    let _registry = connection
-        .display()
-        .get_registry(&handle, HIGHEST_SHELL_VERSION);
-    let mut events = ShellEvents::default();
-    queue.roundtrip(&mut events)?;
-    let compositor = events.compositor.as_ref().ok_or("no wl_compositor")?;
-    let shell = events.shell.as_ref().ok_or("no xdg_wm_base")?;
-    let surface = compositor.create_surface(&handle, ());
-    let shell_surface = shell.get_xdg_surface(&surface, &handle, ());
-    let toplevel = shell_surface.get_toplevel(&handle, ());
-    Ok((queue, events, surface, toplevel))
-}
+type Shown = (Vec<(bool, (i32, i32))>, Vec<String>);
 
 fn configures_around_first_commit(
     name: &str,
@@ -122,11 +34,11 @@ fn configures_around_first_commit(
         create_uncommitted_toplevel(running.socket_path())?;
     request(&toplevel);
     queue.roundtrip(&mut events)?;
-    let before_commit = events.configures;
+    let before_commit = events.configures.len();
     surface.commit();
     queue.roundtrip(&mut events)?;
     running.stop().map_err(|error| format!("{error:?}"))?;
-    Ok((before_commit, events.configures))
+    Ok((before_commit, events.configures.len()))
 }
 
 fn window_request((title, application_identifier, _, size): Description<&str>) -> WindowRequest {
@@ -154,6 +66,28 @@ fn describe(snapshots: &[ToplevelSnapshot]) -> Vec<Description<&str>> {
         .collect();
     descriptions.sort_unstable();
     descriptions
+}
+
+fn shown(running: &RunningCompositor) -> Result<Shown, CompositorError> {
+    let toplevels = running
+        .toplevel_snapshots()?
+        .iter()
+        .map(|snapshot| (snapshot.is_mapped(), snapshot.size()))
+        .collect();
+    let listed = running
+        .window_list_snapshot()?
+        .into_iter()
+        .map(|record| record.title)
+        .collect();
+    Ok((toplevels, listed))
+}
+
+fn mapped(title: &str, size: (i32, i32)) -> Shown {
+    (vec![(true, size)], vec![title.to_owned()])
+}
+
+fn unmapped() -> Shown {
+    (vec![(false, (0, 0))], Vec::new())
 }
 
 #[test]
@@ -256,6 +190,78 @@ fn initial_configure_advertises_no_unimplemented_capabilities() {
         events.capabilities,
         [Vec::<u8>::new()],
         "wm_capabilities must be sent once and list nothing, as no capability is implemented"
+    );
+    running.stop().expect("stop compositor");
+}
+
+#[test]
+fn null_buffer_unmaps_the_toplevel() {
+    let running = start_compositor("null-buffer").expect("start headless compositor");
+    let mut client = RemapClient::connect(running.socket_path(), "Hidden").expect("connect");
+    client.map(HIDDEN_SIZE).expect("map the window");
+    let before = shown(&running).expect("read the mapped window");
+
+    client.unmap().expect("commit a null buffer");
+
+    assert_eq!(
+        (before, shown(&running).expect("read the unmapped window")),
+        (mapped("Hidden", HIDDEN_SIZE), unmapped()),
+        "(before, after) a null buffer: the toplevel must stay listed, report unmapped and leave the window list"
+    );
+    running.stop().expect("stop compositor");
+}
+
+#[test]
+fn unmapped_toplevel_maps_again_after_a_new_initial_configure() {
+    let running = start_compositor("remap").expect("start headless compositor");
+    let mut client = RemapClient::connect(running.socket_path(), "Hidden").expect("connect");
+    client.map(HIDDEN_SIZE).expect("map the window");
+    client.unmap().expect("commit a null buffer");
+    let before = client.configures();
+
+    client.set_title("Hidden");
+    client.commit().expect("commit without a buffer");
+    let configured = client.configures() > before;
+    let answer = client.acknowledge_and_attach(HIDDEN_SIZE);
+
+    assert_eq!(
+        (configured, shown(&running).expect("read the window")),
+        (true, mapped("Hidden", HIDDEN_SIZE)),
+        "(a commit without a buffer received a configure, the window after the next buffer); attaching that buffer answered {answer:?}"
+    );
+    running.stop().expect("stop compositor");
+}
+
+#[test]
+fn recreated_toplevel_is_unmapped_until_its_own_first_buffer() {
+    let running = start_compositor("recreate").expect("start headless compositor");
+    let mut client = RemapClient::connect(running.socket_path(), "First").expect("connect");
+    client.map(HIDDEN_SIZE).expect("map the first toplevel");
+
+    client
+        .recreate_toplevel("Second")
+        .expect("replace the toplevel");
+    let created = shown(&running).expect("read the new toplevel");
+    let before = client.configures();
+    client.commit().expect("commit without a buffer");
+    let configured = client.configures() > before;
+    let committed = shown(&running).expect("read after the initial commit");
+    let answer = client.acknowledge_and_attach(REPLACEMENT_SIZE);
+
+    assert_eq!(
+        (
+            created,
+            configured,
+            committed,
+            shown(&running).expect("read the mapped toplevel")
+        ),
+        (
+            unmapped(),
+            true,
+            unmapped(),
+            mapped("Second", REPLACEMENT_SIZE)
+        ),
+        "(new toplevel, got an initial configure, after its initial commit, after its first buffer); attaching that buffer answered {answer:?}"
     );
     running.stop().expect("stop compositor");
 }

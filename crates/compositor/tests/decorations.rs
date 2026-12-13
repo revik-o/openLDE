@@ -1,3 +1,4 @@
+mod buffer_support;
 mod decoration_client_support;
 mod decorations_support;
 mod registry_support;
@@ -254,6 +255,7 @@ fn server_side_mode_survives_a_remap() {
         show_server_side_window("decor_remap").expect("show a server-side window");
 
     client.unmap().expect("unmap the window");
+    client.forget_configured_mode();
     client
         .show()
         .expect("map it again with the same decoration");

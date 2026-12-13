@@ -1,19 +1,14 @@
 use std::error::Error;
-use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 
 use bon::Builder;
-use tempfile::tempfile;
 use wayland_client::{
     Connection, Dispatch, EventQueue, QueueHandle, WEnum,
     backend::protocol::ProtocolError,
     delegate_noop,
     protocol::{
-        wl_buffer::WlBuffer,
-        wl_compositor::WlCompositor,
-        wl_shm::{Format, WlShm},
-        wl_shm_pool::WlShmPool,
+        wl_buffer::WlBuffer, wl_compositor::WlCompositor, wl_shm::WlShm, wl_shm_pool::WlShmPool,
         wl_surface::WlSurface,
     },
 };
@@ -27,6 +22,7 @@ use wayland_protocols::xdg::shell::client::{
     xdg_wm_base::XdgWmBase,
 };
 
+use crate::buffer_support::attach_buffer;
 use crate::registry_support::GlobalNames;
 use crate::toplevel_support::create_toplevel;
 
@@ -141,8 +137,13 @@ impl DecorationClient {
         self.commit()?;
         self.roundtrip()?;
         self.acknowledge()?;
-        self.attach_buffer()?;
+        let shown = (&self.shared_memory, &self.surface);
+        attach_buffer(shown, &self.queue.handle(), (WIDTH, HEIGHT))?;
         self.commit()
+    }
+
+    pub fn forget_configured_mode(&mut self) {
+        self.events.configured_mode = None;
     }
 
     pub fn unmap(&mut self) -> ClientResult<()> {
@@ -180,21 +181,5 @@ impl DecorationClient {
 
     pub fn protocol_error(&self) -> Option<ProtocolError> {
         self.connection.protocol_error()
-    }
-
-    fn attach_buffer(&mut self) -> ClientResult<()> {
-        let handle = self.queue.handle();
-        let stride = WIDTH * 4;
-        let backing = tempfile()?;
-        backing.set_len(u64::try_from(stride * HEIGHT)?)?;
-        let pool = self
-            .shared_memory
-            .create_pool(backing.as_fd(), stride * HEIGHT, &handle, ());
-        let format = Format::Argb8888;
-        let buffer = pool.create_buffer(0, WIDTH, HEIGHT, stride, format, &handle, ());
-        pool.destroy();
-        self.surface.attach(Some(&buffer), 0, 0);
-        self.surface.damage(0, 0, WIDTH, HEIGHT);
-        Ok(())
     }
 }
