@@ -24,7 +24,7 @@ use wayland_protocols::xdg::shell::client::{
     xdg_wm_base::XdgWmBase,
 };
 
-use crate::registry_support::GlobalNames;
+use crate::toplevel_support::create_toplevel;
 
 pub const OUTPUT_WIDTH: u32 = 640;
 pub const OUTPUT_HEIGHT: u32 = 480;
@@ -82,23 +82,18 @@ pub struct PendingWindow {
 impl PendingWindow {
     pub fn create(socket_path: &Path, application_identifier: &str) -> ClientResult<Self> {
         let connection = Connection::from_socket(UnixStream::connect(socket_path)?)?;
-        let globals = GlobalNames::collect(&connection).ok_or("no registry")?;
         let queue = connection.new_event_queue::<OpenClientEvents>();
-        let handle = queue.handle();
-        let compositor: WlCompositor = globals.bind(&handle, 1).ok_or("no wl_compositor")?;
-        let shared_memory: WlShm = globals.bind(&handle, 1).ok_or("no wl_shm")?;
-        let shell: XdgWmBase = globals.bind(&handle, 1).ok_or("no xdg_wm_base")?;
-        let surface = compositor.create_surface(&handle, ());
-        let shell_surface = shell.get_xdg_surface(&surface, &handle, ());
-        let toplevel = shell_surface.get_toplevel(&handle, ());
-        toplevel.set_app_id(application_identifier.to_owned());
+        let client = create_toplevel(&connection, &queue)?;
+        client
+            .toplevel
+            .set_app_id(application_identifier.to_owned());
         Ok(Self::builder()
             .queue(queue)
             .events(OpenClientEvents::default())
-            .shared_memory(shared_memory)
-            .surface(surface)
-            .shell_surface(shell_surface)
-            .toplevel(toplevel)
+            .shared_memory(client.shared_memory)
+            .surface(client.surface)
+            .shell_surface(client.shell_surface)
+            .toplevel(client.toplevel)
             .build())
     }
 

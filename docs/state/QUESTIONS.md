@@ -1404,3 +1404,17 @@ Recommendation: A (or B if you prefer agents not to have standing permission for
 script that can call `sudo` against `/usr/local`).
 
 Answer: (lead, nothing needed from the human) C, as in Q-0052: the script becomes `tools/install_developer_session`. The protected adapters stay as they are, and no agent gets a standing permission to run an installer that can call `sudo`.
+
+## Q-0062 (2026-12-13) `scripts/check` is red at `roadmap`: T-1127 has `"crate": "none"`
+
+Commit 9bc947f added T-1127 with `"crate": "none"`, which `scripts/check_roadmap` rejects
+(`unknown crate or area 'none'`). Every branch from that commit is red, and only the lead edits that
+field, so the T-1126 test author did not change it.
+
+- A (recommended): set it to `packaging`, one of the areas the script accepts (the task changes
+  `tools/install_developer_session` and `README.md`).
+- B: set it to `end_to_end_testing`, where its acceptance tests live.
+
+Recommendation: A, on main, then bring it into the T-1126 branch.
+
+Answer: (lead) A, b48e686 set T-1127's crate to `packaging` on main.

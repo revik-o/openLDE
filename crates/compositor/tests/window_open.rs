@@ -1,4 +1,5 @@
 mod registry_support;
+mod toplevel_support;
 mod window_open_support;
 
 use std::env::{current_exe, var_os};

@@ -1,28 +1,32 @@
+mod decoration_client_support;
 mod decorations_support;
+mod registry_support;
 mod support;
+mod title_bar_findings_support;
+mod toplevel_support;
 
-use bon::Builder;
-use openlde_compositor::{
-    CapturedFrame, DecorationMode as CompositorMode, RunningCompositor, ToplevelSnapshot,
-};
+use openlde_compositor::{DecorationMode as CompositorMode, RunningCompositor, ToplevelSnapshot};
 use openlde_end_to_end_testing::{
     Colour, DecorationMode as ClientMode, DecorationPreference, TestClient, WindowRequest,
 };
-use openlde_shell_interface::{TitleBarLayout, TitleBarPart};
-use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::Rectangle;
+use wayland_client::Proxy;
+use wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1::{
+    Error as DecorationError, Mode, ZxdgToplevelDecorationV1,
+};
 
-use decorations_support::{area_pixels, pixels_where, whole_frame_pixels};
+use decoration_client_support::DecorationClient;
+use decorations_support::pixels_where;
 use support::start_compositor;
+use title_bar_findings_support::{
+    BACKGROUND_COLOUR, TITLE_BAR_HEIGHT, WINDOW_WIDTH, assert_without_title_bar, band_pixels,
+    close_button_pixels, content_geometry, expected_frame, frame_of, layout_for, observe_window,
+    title_bar_colours, title_bar_findings,
+};
 
-const WINDOW_WIDTH: i32 = 200;
-const WINDOW_HEIGHT: i32 = 120;
 const RESIZED_WIDTH: i32 = 320;
 const RESIZED_HEIGHT: i32 = 160;
-const TITLE_BAR_HEIGHT: i32 = 28;
-const BACKGROUND_COLOUR: [u8; 4] = [0, 0, 0, 255];
 const CONTENT_COLOUR: [u8; 4] = [32, 96, 160, 255];
-const SCHEMES: [ColourScheme; 2] = [ColourScheme::Light, ColourScheme::Dark];
 
 fn window_request(title: &str, preference: DecorationPreference) -> WindowRequest {
     WindowRequest::builder()
@@ -95,118 +99,6 @@ fn client_side_request_is_honoured() {
             Some(CompositorMode::ClientSide)
         ),
         "a client that asks for client-side mode must be configured client-side and recorded as such"
-    );
-}
-
-fn content_geometry(running: &RunningCompositor, title: &str) -> Option<Rectangle> {
-    let identifier = running
-        .window_list_snapshot()
-        .ok()?
-        .into_iter()
-        .find_map(|record| (record.title == title).then_some(record.identifier))?;
-    running.window_geometry(identifier).ok().flatten()
-}
-
-fn frame_of(running: &RunningCompositor, title: &str) -> Option<Rectangle> {
-    running.window_frame(title).ok()?
-}
-
-fn title_bar_colours() -> Vec<[u8; 4]> {
-    SCHEMES
-        .into_iter()
-        .map(|scheme| TitleBarTokens::for_scheme(scheme).background())
-        .map(|colour| [colour.red(), colour.green(), colour.blue(), colour.alpha()])
-        .collect()
-}
-
-fn band_pixels(content: Rectangle, left: i32, width: i32) -> Vec<(u32, u32)> {
-    area_pixels((
-        left,
-        content.y - TITLE_BAR_HEIGHT,
-        width.cast_unsigned(),
-        TITLE_BAR_HEIGHT.cast_unsigned(),
-    ))
-}
-
-#[derive(Builder)]
-struct Observed {
-    content: Rectangle,
-    frame: Option<Rectangle>,
-    capture: CapturedFrame,
-}
-
-fn observe_window(name: &str, title: &str, preference: DecorationPreference) -> Option<Observed> {
-    let running = start_compositor(name).ok()?;
-    let mut client = TestClient::connect(running.socket_path()).ok()?;
-    let _window = client
-        .open_window(&window_request(title, preference))
-        .ok()?;
-    Some(
-        Observed::builder()
-            .content(content_geometry(&running, title)?)
-            .maybe_frame(frame_of(&running, title))
-            .capture(running.render_frame().ok()?)
-            .build(),
-    )
-}
-
-fn expected_frame(content: Rectangle, bar_height: i32) -> Rectangle {
-    Rectangle::builder()
-        .x(content.x)
-        .y(content.y - bar_height)
-        .width(WINDOW_WIDTH)
-        .height(WINDOW_HEIGHT + bar_height)
-        .build()
-}
-
-fn layout_for(window_width: i32) -> TitleBarLayout {
-    TitleBarLayout::builder()
-        .window_width(window_width.cast_unsigned())
-        .tokens(TitleBarTokens::for_scheme(ColourScheme::Light))
-        .build()
-}
-
-fn close_button_pixels(layout: &TitleBarLayout, content: Rectangle) -> Vec<(u32, u32)> {
-    layout
-        .button_bounds(TitleBarPart::Close)
-        .map(|(left, top, width, height)| {
-            let top = top + content.y - TITLE_BAR_HEIGHT;
-            (left + content.x, top, width, height)
-        })
-        .map(area_pixels)
-        .unwrap_or_default()
-}
-
-fn title_bar_findings(observed: &Observed) -> (bool, bool, bool) {
-    let content = observed.content;
-    let bar_colours = title_bar_colours();
-    let plain = |colour: [u8; 4]| bar_colours.contains(&colour);
-    let drawn = |colour: [u8; 4]| !plain(colour) && colour != BACKGROUND_COLOUR;
-    let layout = layout_for(WINDOW_WIDTH);
-    let close = close_button_pixels(&layout, content);
-    let (_, _, title_width, _) = layout.title_bounds();
-    let title = band_pixels(content, content.x, title_width.cast_signed());
-    let band = band_pixels(content, content.x, WINDOW_WIDTH);
-    let capture = &observed.capture;
-    (
-        pixels_where(capture, &band, plain) > band.len() / 2,
-        pixels_where(capture, &close, drawn) > 0,
-        pixels_where(capture, &title, drawn) > 0,
-    )
-}
-
-fn assert_without_title_bar(observed: &Observed, preference: DecorationPreference) {
-    let bar_colours = title_bar_colours();
-    let title_bar_pixels = pixels_where(
-        &observed.capture,
-        &whole_frame_pixels(&observed.capture),
-        |colour| bar_colours.contains(&colour),
-    );
-    assert_eq!(
-        (observed.frame, title_bar_pixels),
-        (Some(expected_frame(observed.content, 0)), 0),
-        "a window at {:?} in {preference:?} mode must have its frame equal to its content and no pixel of the surface/titlebar colour",
-        observed.content
     );
 }
 
@@ -287,5 +179,107 @@ fn title_bar_follows_a_window_that_resizes_itself() {
         ),
         (Some(expected), true, true),
         "a server-side window framed at {before:?} that commits {RESIZED_WIDTH}x{RESIZED_HEIGHT} must keep its frame origin, have a frame of the new width with the {TITLE_BAR_HEIGHT} px bar on top, the surface/titlebar colour above the added width and its close button drawn at the new right edge"
+    );
+}
+
+fn mapped_and_mode(running: &RunningCompositor) -> Option<(bool, CompositorMode)> {
+    running
+        .toplevel_snapshots()
+        .ok()?
+        .first()
+        .map(|snapshot| (snapshot.is_mapped(), snapshot.decoration_mode()))
+}
+
+fn show_server_side_window(name: &str) -> Option<(RunningCompositor, DecorationClient)> {
+    let running = start_compositor(name).ok()?;
+    let mut client = DecorationClient::connect(running.socket_path(), name).ok()?;
+    client.decorate();
+    client.show().ok()?;
+    let shown = mapped_and_mode(&running) == Some((true, CompositorMode::ServerSide));
+    shown.then_some((running, client))
+}
+
+#[test]
+fn version_one_rejects_a_decoration_for_a_mapped_toplevel() {
+    let running = start_compositor("decor_mapped").expect("start headless compositor");
+    let mut client =
+        DecorationClient::connect(running.socket_path(), "Mapped").expect("connect client");
+    client.show().expect("map the window without a decoration");
+
+    client.decorate();
+    let answer = client.roundtrip();
+
+    let error = client
+        .protocol_error()
+        .map(|error| (error.object_interface, error.code));
+    let expected = (
+        ZxdgToplevelDecorationV1::interface().name.to_owned(),
+        u32::from(DecorationError::UnconfiguredBuffer),
+    );
+    assert_eq!(
+        error,
+        Some(expected),
+        "a version 1 decoration for a mapped toplevel must raise unconfigured_buffer; the roundtrip answered {answer:?}"
+    );
+}
+
+#[test]
+fn mode_changes_at_commit_after_acknowledgement() {
+    let (running, mut client) =
+        show_server_side_window("decor_change").expect("show a server-side window");
+    let observe = || mapped_and_mode(&running).map(|(_, mode)| mode);
+
+    client
+        .request_mode(Mode::ClientSide)
+        .expect("ask for client-side mode");
+    let configured = (client.configured_mode(), observe());
+    client.acknowledge().expect("acknowledge the new mode");
+    let acknowledged = observe();
+    client.commit().expect("commit the acknowledged state");
+
+    assert_eq!(
+        (configured, acknowledged, observe()),
+        (
+            (Some(Mode::ClientSide), Some(CompositorMode::ServerSide)),
+            Some(CompositorMode::ServerSide),
+            Some(CompositorMode::ClientSide),
+        ),
+        "the snapshot must keep the old mode through configure and acknowledgement and change at the commit"
+    );
+}
+
+#[test]
+fn server_side_mode_survives_a_remap() {
+    let (running, mut client) =
+        show_server_side_window("decor_remap").expect("show a server-side window");
+
+    client.unmap().expect("unmap the window");
+    client
+        .show()
+        .expect("map it again with the same decoration");
+
+    assert_eq!(
+        (client.configured_mode(), mapped_and_mode(&running)),
+        (
+            Some(Mode::ServerSide),
+            Some((true, CompositorMode::ServerSide))
+        ),
+        "a window that keeps its decoration object must be server-side again after a remap"
+    );
+}
+
+#[test]
+fn destroying_the_decoration_during_unmap_shows_client_side() {
+    let (running, mut client) =
+        show_server_side_window("decor_destroyed").expect("show a server-side window");
+
+    client.destroy_decoration();
+    client.unmap().expect("unmap with the decoration destroyed");
+    client.show().expect("map the window again");
+
+    assert_eq!(
+        mapped_and_mode(&running),
+        Some((true, CompositorMode::ClientSide)),
+        "a window whose decoration object was destroyed during unmap must show client-side"
     );
 }
