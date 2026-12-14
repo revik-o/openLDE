@@ -212,6 +212,25 @@ fn null_buffer_unmaps_the_toplevel() {
 }
 
 #[test]
+fn a_null_buffer_commit_receives_no_configure() {
+    let running = start_compositor("null-configure").expect("start headless compositor");
+    let mut client = RemapClient::connect(running.socket_path(), "Hidden").expect("connect");
+    client.map(HIDDEN_SIZE).expect("map the window");
+    let before = client.configures();
+
+    client.commit_null_buffer().expect("commit a null buffer");
+    let unmapped = client.configures();
+    client.commit().expect("commit without a buffer");
+
+    assert_eq!(
+        (unmapped, client.configures()),
+        (before, before + 1),
+        "(configures after the null-buffer commit, after the following empty commit)"
+    );
+    running.stop().expect("stop compositor");
+}
+
+#[test]
 fn unmapped_toplevel_maps_again_after_a_new_initial_configure() {
     let running = start_compositor("remap").expect("start headless compositor");
     let mut client = RemapClient::connect(running.socket_path(), "Hidden").expect("connect");

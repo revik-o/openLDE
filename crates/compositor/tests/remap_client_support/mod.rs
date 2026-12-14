@@ -70,9 +70,13 @@ impl RemapClient {
         self.commit()
     }
 
-    pub fn unmap(&mut self) -> ClientResult<()> {
+    pub fn commit_null_buffer(&mut self) -> ClientResult<()> {
         self.objects.surface.attach(None, 0, 0);
-        self.commit()?;
+        self.commit()
+    }
+
+    pub fn unmap(&mut self) -> ClientResult<()> {
+        self.commit_null_buffer()?;
         self.events.configures.clear();
         Ok(())
     }
