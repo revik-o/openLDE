@@ -8,6 +8,7 @@ use openlde_end_to_end_testing::{OPEN_WINDOW_DEADLINE, TestClient, TestClientErr
 use openlde_window_management::Rectangle;
 
 use crate::support::start_compositor;
+use crate::temporary_compositor::TemporaryCompositor;
 
 mod application_window;
 mod selection;
@@ -44,7 +45,7 @@ fn described(error: impl Debug) -> String {
 
 #[derive(Builder)]
 pub struct Applications {
-    running: RunningCompositor,
+    running: TemporaryCompositor,
     source_client: TestClient,
     target_client: TestClient,
     source_window: TestWindow,

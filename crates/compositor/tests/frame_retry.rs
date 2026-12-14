@@ -1,16 +1,18 @@
 mod client_support;
 mod support;
+mod temporary_compositor;
 
 use std::sync::mpsc::{RecvTimeoutError, channel as reply_channel};
 use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
 use client_support::exchange_with_compositor;
-use openlde_compositor::{CompositorError, FrameFailures, RunningCompositor};
+use openlde_compositor::{CompositorError, FrameFailures};
 use openlde_end_to_end_testing::{Colour, TestClient, TestClientError, TestWindow, WindowRequest};
 use openlde_window_management::OutputIdentifier;
 use smithay::reexports::calloop::channel::channel;
 use support::start_compositor;
+use temporary_compositor::TemporaryCompositor;
 
 const SCREEN: u64 = 0;
 const TRANSIENT_FAILURES: u32 = 2;
@@ -18,7 +20,7 @@ const ENDLESS_FAILURES: u32 = 1000;
 const RETRY_DEADLINE: Duration = Duration::from_secs(5);
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
-type Desktop = (RunningCompositor, TestClient, TestWindow);
+type Desktop = (TemporaryCompositor, TestClient, TestWindow);
 
 fn open_window(client: &mut TestClient) -> Result<TestWindow, TestClientError> {
     let request = WindowRequest::builder()
@@ -76,11 +78,11 @@ fn callback_at_once_and_after_retries(
 }
 
 fn how_it_ended(
-    running: RunningCompositor,
+    running: TemporaryCompositor,
 ) -> Result<Result<(), CompositorError>, RecvTimeoutError> {
     let (outcome_sender, outcome) = reply_channel();
     let (never_shut_down, shutdown) = channel::<()>();
-    spawn(move || outcome_sender.send(running.run_until(shutdown)));
+    spawn(move || outcome_sender.send(running.running.run_until(shutdown)));
     let ended = outcome.recv_timeout(RETRY_DEADLINE);
     drop(never_shut_down);
     ended

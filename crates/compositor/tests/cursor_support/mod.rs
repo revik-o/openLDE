@@ -5,8 +5,11 @@ use std::io::{Error as InputOutputError, Write, stdout};
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-use openlde_compositor::{Compositor, CompositorError, HeadlessOutput, RunningCompositor};
-use openlde_end_to_end_testing::{TestBinaryRun, process_runtime_directory};
+use openlde_compositor::{Compositor, CompositorError, HeadlessOutput};
+use openlde_end_to_end_testing::{TestBinaryRun, runtime_directory};
+use tempfile::TempDir;
+
+use crate::temporary_compositor::{TemporaryCompositor, temporary_directory};
 
 pub const OUTPUT_WIDTH: u32 = 640;
 pub const OUTPUT_HEIGHT: u32 = 480;
@@ -78,10 +81,9 @@ fn write_fixture_theme(root: &Path) -> Result<(), InputOutputError> {
         .try_for_each(|(name, pixel)| write(cursors.join(name), encode_cursor(pixel)))
 }
 
-fn write_theme_of_this_process(test_name: &str) -> Result<PathBuf, InputOutputError> {
-    let themes = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cursor-themes");
-    let root = process_runtime_directory(&themes, test_name)?;
-    write_fixture_theme(&root)?;
+fn write_theme_of_this_process(test_name: &str) -> Result<TempDir, InputOutputError> {
+    let root = runtime_directory(&format!("openlde-cursor-theme-{test_name}-"))?;
+    write_fixture_theme(root.path())?;
     Ok(root)
 }
 
@@ -104,7 +106,7 @@ pub fn has_announced_theme_directory(test_name: &str) -> bool {
         return false;
     }
     let announced = write_theme_of_this_process(test_name)
-        .and_then(|root| writeln!(stdout(), "{THEME_ANNOUNCEMENT}{}", root.display()));
+        .and_then(|root| writeln!(stdout(), "{THEME_ANNOUNCEMENT}{}", root.path().display()));
     assert!(
         announced.is_ok(),
         "could not announce the theme directory: {announced:?}"
@@ -121,7 +123,7 @@ pub fn theme_directory_of_another_process(
 fn run_in_themed_process(test_name: &str) -> Result<Output, InputOutputError> {
     let root = write_theme_of_this_process(test_name)?;
     let environment = [
-        ("XCURSOR_PATH", root.into_os_string()),
+        ("XCURSOR_PATH", OsString::from(root.path())),
         ("XCURSOR_THEME", OsString::from(THEME_NAME)),
         ("XCURSOR_SIZE", OsString::from(CURSOR_EDGE.to_string())),
     ]
@@ -155,20 +157,18 @@ pub fn is_inside_fixture_theme(test_name: &str) -> bool {
     false
 }
 
-pub fn start_cursor_compositor(name: &str) -> Result<RunningCompositor, CompositorError> {
-    let runtime_directory: PathBuf =
-        process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
-            .map_err(|_| CompositorError::Unavailable)?;
+pub fn start_cursor_compositor(name: &str) -> Result<TemporaryCompositor, CompositorError> {
     let output = HeadlessOutput::builder()
         .width(OUTPUT_WIDTH)
         .height(OUTPUT_HEIGHT)
         .scale(1.0)
         .build();
-    Compositor::builder()
+    let directory = temporary_directory(name)?;
+    let compositor = Compositor::builder()
         .headless_output(output)
         .background_colour(BACKGROUND_COLOUR)
-        .runtime_directory(runtime_directory)
+        .runtime_directory(directory.path().to_path_buf())
         .socket_name("wl-cursor")
-        .build()
-        .start_headless()
+        .build();
+    TemporaryCompositor::start(compositor, directory)
 }

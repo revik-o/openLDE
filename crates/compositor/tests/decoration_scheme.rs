@@ -1,4 +1,5 @@
 mod support;
+mod temporary_compositor;
 
 use openlde_end_to_end_testing::{Colour, DecorationPreference, TestClient, WindowRequest};
 use openlde_theme::{Colour as ThemeColour, ColourScheme, TitleBarTokens};

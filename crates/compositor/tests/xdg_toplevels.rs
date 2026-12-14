@@ -3,6 +3,8 @@ mod registry_support;
 mod remap_client_support;
 mod shell_events_support;
 mod support;
+mod temporary_compositor;
+mod temporary_compositor_stop;
 mod toplevel_support;
 
 use std::error::Error;

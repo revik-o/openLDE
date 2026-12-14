@@ -1,6 +1,8 @@
 mod dmabuf_support;
 mod registry_support;
 mod support;
+mod temporary_compositor;
+mod temporary_compositor_stop;
 
 use std::collections::BTreeSet;
 

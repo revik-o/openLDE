@@ -1,5 +1,6 @@
 mod popup_support;
 mod registry_support;
+mod temporary_compositor;
 
 use openlde_end_to_end_testing::{Anchor, ConstraintAdjustment, Gravity, PopupRequest, TestClient};
 

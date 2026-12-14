@@ -1,16 +1,15 @@
 mod registry_support;
 mod support;
+mod temporary_compositor;
+mod temporary_compositor_stop;
 mod window_list_support;
 
-use std::path::Path;
-
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
-use openlde_end_to_end_testing::{
-    Colour, TestClient, TestClientError, TestWindow, WindowRequest, process_runtime_directory,
-};
+use openlde_end_to_end_testing::{Colour, TestClient, TestClientError, TestWindow, WindowRequest};
 use openlde_window_management::{
     OutputIdentifier, OutputRecord, Placement, Rectangle, Size, WindowIdentifier,
 };
+use temporary_compositor::{TemporaryCompositor, temporary_directory};
 
 use support::start_compositor;
 use window_list_support::{HEIGHT, RenamableWindow, WIDTH};
@@ -44,15 +43,14 @@ fn listed_titles(windows: &[(WindowIdentifier, String)]) -> Vec<&str> {
     windows.iter().map(|(_, title)| title.as_str()).collect()
 }
 
-fn start_without_outputs(name: &str) -> Result<RunningCompositor, CompositorError> {
-    let runtime_directory = process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
-        .map_err(|_| CompositorError::Unavailable)?;
-    Compositor::builder()
+fn start_without_outputs(name: &str) -> Result<TemporaryCompositor, CompositorError> {
+    let directory = temporary_directory(name)?;
+    let compositor = Compositor::builder()
         .outputs(Vec::new())
-        .runtime_directory(runtime_directory)
+        .runtime_directory(directory.path().to_path_buf())
         .socket_name("wayland")
-        .build()
-        .start_headless()
+        .build();
+    TemporaryCompositor::start(compositor, directory)
 }
 
 fn small_output() -> (OutputRecord, Rectangle) {

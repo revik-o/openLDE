@@ -1,14 +1,14 @@
-use std::path::{Path, PathBuf};
-
 use openlde_compositor::{
     CapturedFrame, Compositor, CompositorError, HeadlessOutput, RunningCompositor,
 };
-use openlde_end_to_end_testing::{TestClient, TestWindow, process_runtime_directory};
+use openlde_end_to_end_testing::{TestClient, TestWindow};
 use openlde_window_management::{OutputIdentifier, OutputRecord, Rectangle};
 
 mod render_windows_support;
+mod temporary_compositor;
 
 use render_windows_support::{WINDOW_HEIGHT, WINDOW_WIDTH, open_coloured_window};
+use temporary_compositor::{TemporaryCompositor, temporary_directory};
 
 const OUTPUT_WIDTH: u32 = 640;
 const OUTPUT_HEIGHT: u32 = 480;
@@ -25,12 +25,6 @@ type Layer = (Rectangle, [u8; 4]);
 type WrongPixel = (u32, u32, Option<[u8; 4]>);
 type CapturedWindow = (TestClient, TestWindow, Rectangle, CapturedFrame);
 
-fn runtime_directory_for(name: &str) -> Result<PathBuf, CompositorError> {
-    let runtime_directory = process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
-        .map_err(|_| CompositorError::Unavailable)?;
-    Ok(runtime_directory)
-}
-
 fn advertised_output(width: u32, height: u32, scale: f64) -> OutputRecord {
     OutputRecord::builder()
         .identifier(OutputIdentifier::new(0))
@@ -44,23 +38,24 @@ fn advertised_output(width: u32, height: u32, scale: f64) -> OutputRecord {
 fn start_with_headless_output(
     name: &str,
     outputs: Option<Vec<OutputRecord>>,
-) -> Result<RunningCompositor, CompositorError> {
+) -> Result<TemporaryCompositor, CompositorError> {
     let headless_output = HeadlessOutput::builder()
         .width(OUTPUT_WIDTH)
         .height(OUTPUT_HEIGHT)
         .scale(1.0)
         .build();
-    Compositor::builder()
+    let directory = temporary_directory(name)?;
+    let compositor = Compositor::builder()
         .maybe_outputs(outputs)
         .headless_output(headless_output)
         .background_colour(BACKGROUND_COLOUR)
-        .runtime_directory(runtime_directory_for(name)?)
+        .runtime_directory(directory.path().to_path_buf())
         .socket_name("wl")
-        .build()
-        .start_headless()
+        .build();
+    TemporaryCompositor::start(compositor, directory)
 }
 
-fn start_rendering_compositor(name: &str) -> Result<RunningCompositor, CompositorError> {
+fn start_rendering_compositor(name: &str) -> Result<TemporaryCompositor, CompositorError> {
     let record = advertised_output(OUTPUT_WIDTH, OUTPUT_HEIGHT, 1.0);
     start_with_headless_output(name, Some(vec![record]))
 }
@@ -200,12 +195,13 @@ fn unchanged_frame_reports_no_damage() {
 
 #[test]
 fn default_builder_captures_a_mapped_window() {
-    let running = Compositor::builder()
-        .runtime_directory(runtime_directory_for("default-builder").expect("create a directory"))
+    let directory = temporary_directory("default-builder").expect("create runtime directory");
+    let compositor = Compositor::builder()
+        .runtime_directory(directory.path().to_path_buf())
         .socket_name("wl")
-        .build()
-        .start_headless()
-        .expect("start headless compositor");
+        .build();
+    let running =
+        TemporaryCompositor::start(compositor, directory).expect("start headless compositor");
 
     let (_client, _window, geometry, frame) =
         capture_mapped_window(&running).expect("map a window and render a frame");

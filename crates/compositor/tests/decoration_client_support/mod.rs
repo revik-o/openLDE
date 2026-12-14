@@ -26,6 +26,7 @@ use wayland_protocols::xdg::shell::client::{
 use crate::buffer_support::attach_buffer;
 use crate::registry_support::GlobalNames;
 use crate::support::start_compositor;
+use crate::temporary_compositor::TemporaryCompositor;
 use crate::toplevel_support::create_toplevel;
 
 const WIDTH: i32 = 200;
@@ -202,7 +203,7 @@ pub fn mapped_and_mode(running: &RunningCompositor) -> Option<(bool, CompositorM
         .map(|snapshot| (snapshot.is_mapped(), snapshot.decoration_mode()))
 }
 
-pub fn show_server_side_window(name: &str) -> Option<(RunningCompositor, DecorationClient)> {
+pub fn show_server_side_window(name: &str) -> Option<(TemporaryCompositor, DecorationClient)> {
     let running = start_compositor(name).ok()?;
     let mut client = DecorationClient::connect(running.socket_path(), name).ok()?;
     client.decorate();

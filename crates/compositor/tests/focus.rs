@@ -1,10 +1,12 @@
 mod focus_support;
 mod support;
+mod temporary_compositor;
 
 use bon::Builder;
 use openlde_compositor::{CompositorError, RunningCompositor};
 use openlde_end_to_end_testing::{TestClient, TestWindow};
 use openlde_window_management::Rectangle;
+use temporary_compositor::TemporaryCompositor;
 
 use focus_support::{dispatch_while, geometry_of, open_coloured_window};
 use support::start_compositor;
@@ -17,7 +19,7 @@ const TYPED: [(u32, bool); 2] = [(KEY_CODE, true), (KEY_CODE, false)];
 
 #[derive(Builder)]
 struct FocusDesktop {
-    running: RunningCompositor,
+    running: TemporaryCompositor,
     client: TestClient,
     windows: Vec<TestWindow>,
 }

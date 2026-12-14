@@ -4,6 +4,7 @@ mod decoration_client_support;
 mod decorations_support;
 mod registry_support;
 mod support;
+mod temporary_compositor;
 mod title_bar_findings_support;
 mod toplevel_support;
 

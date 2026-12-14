@@ -1,17 +1,15 @@
-use std::path::Path;
-
-use openlde_compositor::{
-    CapturedFrame, Compositor, CompositorError, HeadlessOutput, RunningCompositor,
-};
-use openlde_end_to_end_testing::{TestClient, TestClientError, process_runtime_directory};
+use openlde_compositor::{CapturedFrame, Compositor, CompositorError, HeadlessOutput};
+use openlde_end_to_end_testing::{TestClient, TestClientError};
 use openlde_window_management::{Rectangle, automatic_scale};
 
 mod buffer_support;
 mod output_scale_support;
 mod render_windows_support;
+mod temporary_compositor;
 
 use output_scale_support::{TITLE, await_surface_state, map_window};
 use render_windows_support::{WINDOW_HEIGHT, WINDOW_WIDTH, open_coloured_window};
+use temporary_compositor::{TemporaryCompositor, temporary_directory};
 
 const PIXEL_WIDTH: u32 = 2880;
 const PIXEL_HEIGHT: u32 = 1620;
@@ -22,9 +20,9 @@ const BACKGROUND_COLOUR: [u8; 4] = [0, 0, 0, 255];
 type PixelArea = (u32, u32, u32, u32);
 type Advertised = ((i32, i32), i32);
 
-fn start_scaled_compositor(scale: f64, name: &str) -> Result<RunningCompositor, CompositorError> {
-    let directory = Path::new(env!("CARGO_TARGET_TMPDIR"));
-    Compositor::builder()
+fn start_scaled_compositor(scale: f64, name: &str) -> Result<TemporaryCompositor, CompositorError> {
+    let directory = temporary_directory(name)?;
+    let compositor = Compositor::builder()
         .headless_output(
             HeadlessOutput::builder()
                 .width(PIXEL_WIDTH)
@@ -32,12 +30,10 @@ fn start_scaled_compositor(scale: f64, name: &str) -> Result<RunningCompositor, 
                 .scale(scale)
                 .build(),
         )
-        .runtime_directory(
-            process_runtime_directory(directory, name).map_err(|_| CompositorError::Unavailable)?,
-        )
+        .runtime_directory(directory.path().to_path_buf())
         .socket_name("wl")
-        .build()
-        .start_headless()
+        .build();
+    TemporaryCompositor::start(compositor, directory)
 }
 
 fn to_pixels(logical: u32) -> u32 {

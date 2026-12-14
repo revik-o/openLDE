@@ -1,5 +1,6 @@
 mod clipboard_support;
 mod support;
+mod temporary_compositor;
 
 use clipboard_support::{Applications, COPIED, PLAIN_TEXT, Selection};
 

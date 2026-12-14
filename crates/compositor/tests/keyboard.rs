@@ -1,13 +1,15 @@
-use std::path::Path;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
+use openlde_compositor::{Compositor, CompositorError};
 use openlde_configuration::KeyboardLayout;
 use openlde_end_to_end_testing::{
     Colour, OPEN_WINDOW_DEADLINE, TestClient, TestClientError, TestWindow, WindowRequest,
-    process_runtime_directory,
 };
+
+mod temporary_compositor;
+
+use temporary_compositor::{TemporaryCompositor, temporary_directory};
 
 const KEY_CODE: u32 = 30;
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
@@ -15,17 +17,14 @@ const POLL_INTERVAL: Duration = Duration::from_millis(5);
 fn start_with_layout(
     layout: KeyboardLayout,
     name: &str,
-) -> Result<RunningCompositor, CompositorError> {
-    process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
-        .map_err(|_| CompositorError::Unavailable)
-        .and_then(|runtime_directory| {
-            Compositor::builder()
-                .runtime_directory(runtime_directory)
-                .socket_name("wl")
-                .keyboard_layout(layout)
-                .build()
-                .start_headless()
-        })
+) -> Result<TemporaryCompositor, CompositorError> {
+    let directory = temporary_directory(name)?;
+    let compositor = Compositor::builder()
+        .runtime_directory(directory.path().to_path_buf())
+        .socket_name("wl")
+        .keyboard_layout(layout)
+        .build();
+    TemporaryCompositor::start(compositor, directory)
 }
 
 fn open_typing_window(client: &mut TestClient) -> Result<TestWindow, TestClientError> {

@@ -6,6 +6,7 @@ use openlde_window_management::Rectangle;
 
 use crate::decorations_support::area_pixels;
 use crate::support::start_compositor;
+use crate::temporary_compositor::TemporaryCompositor;
 use crate::title_bar_findings_support::{TITLE_BAR_HEIGHT, frame_of};
 use crate::window_request;
 
@@ -18,7 +19,7 @@ const DRAG_RIGHT: i32 = 250;
 const AWAY: (i32, i32) = (1, 1);
 
 pub type BarInks = [Option<[u8; 4]>; 2];
-type Desktop = (RunningCompositor, TestClient, [TestWindow; 2]);
+type Desktop = (TemporaryCompositor, TestClient, [TestWindow; 2]);
 
 fn move_to(running: &RunningCompositor, (x, y): (i32, i32)) -> Result<(), CompositorError> {
     running.move_pointer_to(f64::from(x), f64::from(y))

@@ -1,11 +1,14 @@
 mod screens_support;
+mod temporary_compositor;
+mod temporary_compositor_stop;
 
 use std::os::unix::net::UnixStream;
 
-use openlde_compositor::{CompositorError, RunningCompositor};
+use openlde_compositor::CompositorError;
 use openlde_end_to_end_testing::{OutputDescription, TestClient};
 use openlde_window_management::{OutputIdentifier, OutputRecord};
 use screens_support::start_with_outputs;
+use temporary_compositor::TemporaryCompositor;
 use wayland_client::protocol::wl_registry::{Event, WlRegistry};
 use wayland_client::{Connection, Dispatch, QueueHandle};
 
@@ -41,7 +44,7 @@ fn output(identifier: u64, name: &str, scale: f64) -> OutputRecord {
         .build()
 }
 
-fn start_compositor(name: &str) -> Result<RunningCompositor, CompositorError> {
+fn start_compositor(name: &str) -> Result<TemporaryCompositor, CompositorError> {
     start_with_outputs(name, vec![output(1, "TEST-1", 1.5)])
 }
 

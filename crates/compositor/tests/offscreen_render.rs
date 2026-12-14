@@ -1,26 +1,26 @@
-use std::path::Path;
-
 use openlde_compositor::{Compositor, HeadlessOutput};
-use openlde_end_to_end_testing::process_runtime_directory;
+
+mod temporary_compositor;
+mod temporary_compositor_stop;
+
+use temporary_compositor::{TemporaryCompositor, temporary_directory};
 
 #[test]
 fn empty_output_renders_the_background_colour() {
-    let runtime_directory =
-        process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), "offscreen")
-            .expect("create runtime directory");
     let background_colour = [18, 22, 28, 255];
     let output = HeadlessOutput::builder()
         .width(640)
         .height(480)
         .scale(1.0)
         .build();
+    let directory = temporary_directory("offscreen").expect("create runtime directory");
     let compositor = Compositor::builder()
-        .runtime_directory(runtime_directory)
+        .runtime_directory(directory.path().to_path_buf())
         .socket_name("wl-off")
         .headless_output(output)
         .background_colour(background_colour)
         .build();
-    let running = compositor.start_headless().expect("start compositor");
+    let running = TemporaryCompositor::start(compositor, directory).expect("start compositor");
     let rendered = running.render_frame();
     running.stop().expect("stop compositor");
     let frame = rendered.expect("render offscreen frame");

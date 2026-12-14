@@ -266,9 +266,10 @@ ended, is named as unreadable and the rest of the report is still printed.
 test binary started from the same target directory do not share a compositor's socket. The
 directories are not removed; `cargo clean` removes them with the target directory. The suffix
 takes at most 8 bytes, and a socket path may have at most 107, so keep the names short.
-The cursor tests of the compositor write their fixture cursor theme into such a directory under
-`CARGO_TARGET_TMPDIR/cursor-themes`, one per test and process, so two copies of `cursor.rs` do not
-rewrite each other's theme files (T-1116).
+The compositor tests do not use it (T-1134): their `temporary_compositor` module holds a
+`runtime_directory` for as long as the compositor runs, so the directory is removed with the
+fixture. The cursor tests write their fixture cursor theme into a `runtime_directory` too, one per
+test and process, so two copies of `cursor.rs` do not rewrite each other's theme files (T-1116).
 
 `CapturedProcess::start(command)` starts a child for a process test (T-1120) and `child` gives
 access to it; dropping it kills and reaps the child. It pipes the child's standard error, so a

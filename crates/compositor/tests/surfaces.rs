@@ -1,4 +1,6 @@
 mod support;
+mod temporary_compositor;
+mod temporary_compositor_stop;
 
 use openlde_compositor::{RunningCompositor, SurfaceSnapshot};
 use openlde_end_to_end_testing::{

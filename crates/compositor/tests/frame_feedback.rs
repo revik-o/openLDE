@@ -1,5 +1,6 @@
 mod client_support;
 mod screens_support;
+mod temporary_compositor;
 
 use client_support::exchange_with_compositor;
 use openlde_compositor::{CompositorError, RunningCompositor};
@@ -9,6 +10,7 @@ use openlde_end_to_end_testing::{
 };
 use openlde_window_management::{OutputIdentifier, OutputRecord, Rectangle};
 use screens_support::start_with_outputs;
+use temporary_compositor::TemporaryCompositor;
 
 const SCREEN_WIDTH: i32 = 1280;
 const LEFT_SCREEN: u64 = 1;
@@ -37,7 +39,7 @@ fn screen(identifier: u64, name: &str, refresh_millihertz: u32) -> OutputRecord 
         .build()
 }
 
-fn start_two_screens(name: &str) -> Result<RunningCompositor, CompositorError> {
+fn start_two_screens(name: &str) -> Result<TemporaryCompositor, CompositorError> {
     let screens = vec![
         screen(LEFT_SCREEN, "LEFT-1", 60_000),
         screen(RIGHT_SCREEN, "RIGHT-1", 144_000),

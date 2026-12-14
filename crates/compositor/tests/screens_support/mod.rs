@@ -1,19 +1,17 @@
-use std::path::Path;
-
-use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
-use openlde_end_to_end_testing::process_runtime_directory;
+use openlde_compositor::{Compositor, CompositorError};
 use openlde_window_management::OutputRecord;
+
+use crate::temporary_compositor::{TemporaryCompositor, temporary_directory};
 
 pub fn start_with_outputs(
     name: &str,
     outputs: Vec<OutputRecord>,
-) -> Result<RunningCompositor, CompositorError> {
-    let directory = process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
-        .map_err(|_| CompositorError::Unavailable)?;
-    Compositor::builder()
+) -> Result<TemporaryCompositor, CompositorError> {
+    let directory = temporary_directory(name)?;
+    let compositor = Compositor::builder()
         .outputs(outputs)
         .socket_name("wayland")
-        .runtime_directory(directory)
-        .build()
-        .start_headless()
+        .runtime_directory(directory.path().to_path_buf())
+        .build();
+    TemporaryCompositor::start(compositor, directory)
 }

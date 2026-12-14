@@ -1,5 +1,6 @@
 mod client_support;
 mod support;
+mod temporary_compositor;
 
 use std::thread::sleep;
 use std::time::{Duration, Instant};

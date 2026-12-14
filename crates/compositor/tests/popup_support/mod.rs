@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -7,9 +6,11 @@ use openlde_compositor::{
 };
 use openlde_end_to_end_testing::{
     Colour, OPEN_WINDOW_DEADLINE, PointerEvent, Rectangle as RelativeRectangle, TestClient,
-    TestClientError, TestWindow, WindowRequest, process_runtime_directory,
+    TestClientError, TestWindow, WindowRequest,
 };
 use openlde_window_management::Rectangle as OutputRectangle;
+
+use crate::temporary_compositor::{TemporaryCompositor, temporary_directory};
 
 mod focus_client;
 mod focus_events;
@@ -43,21 +44,20 @@ pub const POPUP_COLOUR: [u8; 4] = [240, 200, 20, 255];
 const OUTPUT_WIDTH: u32 = 640;
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 
-pub fn start_popup_compositor(name: &str) -> Result<RunningCompositor, CompositorError> {
-    let runtime_directory = process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), name)
-        .map_err(|_| CompositorError::Unavailable)?;
+pub fn start_popup_compositor(name: &str) -> Result<TemporaryCompositor, CompositorError> {
     let height = u32::try_from(OUTPUT_HEIGHT).map_err(|_| CompositorError::Unavailable)?;
     let output = HeadlessOutput::builder()
         .width(OUTPUT_WIDTH)
         .height(height)
         .scale(1.0)
         .build();
-    Compositor::builder()
+    let directory = temporary_directory(name)?;
+    let compositor = Compositor::builder()
         .headless_output(output)
-        .runtime_directory(runtime_directory)
+        .runtime_directory(directory.path().to_path_buf())
         .socket_name("wl")
-        .build()
-        .start_headless()
+        .build();
+    TemporaryCompositor::start(compositor, directory)
 }
 
 pub fn open_parent(
