@@ -1,7 +1,7 @@
-Task: paused at the human's request (2026-12-14 07:50 UTC); two tasks wait for their next round
+Task: T-1044 round 4 and T-1132 round 2 running (resumed 2026-12-14 12:48 UTC)
 Branch: main
-Step: between rounds
+Step: test author, implementer, cross-vendor review in target/worktrees/T-1044 and T-1132
 Last green commit: 7402403a
-Next action: resume T-1044 round 4 (docs/roadmap/reviews/T-1044-round-3.md item 1: with no output connected, capture only the background, keep window geometry for reconnection) and T-1132 round 2 (docs/roadmap/reviews/T-1132-round-1.md item 1: output membership must round the cursor origin the way rendering does, after scaling); worktrees target/worktrees/T-1044 and T-1132 are clean and committed. Then T-1138, T-1136, T-1040, T-1032.
+Next action: merge whichever is approved; then T-1138, T-1136, T-1040, T-1032.
 Blockers: none
-Updated: 2026-12-14 07:50 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-14 12:48 UTC by lead (claude-opus-5-5)
