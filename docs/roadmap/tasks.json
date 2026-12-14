@@ -1431,10 +1431,16 @@
       ],
       "files": [
         "crates/compositor/src/",
-        "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "crates/window_management/src/",
+        "crates/compositor/tests/maximize.rs",
+        "crates/compositor/tests/maximize_support/",
+        "crates/compositor/tests/window_corners.rs",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/window_management.md",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "Maximize a terminal with the button, a double click and the app's own shortcut; restore each way; corners are square while maximized.",
       "status": "todo",
       "routing": {}
     },
