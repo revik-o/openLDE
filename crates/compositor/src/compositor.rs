@@ -1,4 +1,5 @@
 use std::io::{Error as InputOutputError, Result as InputOutputResult};
+use std::iter::from_fn;
 use std::os::fd::AsFd;
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
@@ -16,6 +17,7 @@ use smithay::reexports::calloop::{EventLoop, Interest, LoopHandle, LoopSignal, M
 use smithay::reexports::wayland_server::{Display, DisplayHandle, ListeningSocket};
 
 use crate::backend_loop::{BackendStart, MessageHandler};
+use crate::client_insertion::accept_inserted_client;
 use crate::compositor_state::{CompositorRequest, HeadlessClient, HeadlessState};
 use crate::compositor_thread::CompositorThread;
 use crate::drm_backend::DrmBackend;
@@ -257,15 +259,15 @@ fn client_listener(
     loop_handle
         .insert_source(
             Generic::new(socket, Interest::READ, Mode::Level),
-            move |_, socket, _state| {
-                while let Some(stream) = socket.accept()? {
-                    let _ = display.insert_client(stream, Arc::new(HeadlessClient::default()));
-                }
-                Ok(PostAction::Continue)
+            move |_, socket, _state| -> InputOutputResult<PostAction> {
+                let mut streams = from_fn(|| socket.accept().transpose());
+                streams.try_fold(PostAction::Continue, |_, stream| {
+                    let data = Arc::new(HeadlessClient::default());
+                    Ok(accept_inserted_client(display.insert_client(stream?, data)))
+                })
             },
         )
-        .map_err(|_| CompositorError::Unavailable)?;
-    Ok(())
+        .map_or(Err(CompositorError::Unavailable), |_| Ok(()))
 }
 
 fn stop_channel(

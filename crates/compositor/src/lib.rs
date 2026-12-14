@@ -1,5 +1,6 @@
 mod backend_loop;
 mod captured_frame;
+mod client_insertion;
 mod client_release;
 mod compositor;
 mod compositor_error;

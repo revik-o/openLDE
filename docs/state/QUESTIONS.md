@@ -1681,3 +1681,26 @@ Answer: (lead, 2026-12-14) A. The brief now allows `crates/compositor/Cargo.toml
 `Cargo.lock` for the `log` feature of `wayland-backend` (no new crate; MIT). Forwarding `log`
 records to `tracing` with a rate limit becomes its own task. Renumbered from Q-0070, which
 main already uses for T-1088.
+
+## Q-0073 (2026-12-13) T-1072: the briefed test cannot fail, and the brief's file list is stale (test author)
+
+`compositor_keeps_serving_after_a_failed_client_insertion` passes on the unchanged code. A
+connection that closes at once is still inserted without an error, and no public input was found
+that makes `Display::insert_client` fail. It is written as briefed, but it only guards against a
+regression. The logging is covered by a unit test,
+`client_insertion::tests::a_failed_client_insertion_is_logged_as_a_warning_with_the_error`, which
+gives `report_client_insertion` an `Err` and fails today.
+
+The brief's "Files that may change" also needs updating. `compositor.rs` was at 298 of 300 lines,
+so the stub is in the new `crates/compositor/src/client_insertion.rs`. The rename of
+`RunningCompositor::signal` to `stop_sender` has nothing left to rename: the field is gone, and
+`CompositorThread` holds `stop_request`.
+
+- A (recommended): add `client_insertion.rs` to the brief's files, list the unit test as a second
+  acceptance test (also in `tasks.json`), and drop the rename.
+- B: keep the brief as it is and accept that the warning has no acceptance test.
+
+Answer: (lead, 2026-12-14) A, and more for review round 1 item 1: the listener's per-connection
+step becomes `accept_inserted_client(insertion) -> PostAction`, and its unit test proves a failed
+insertion is logged and the listener keeps accepting. The brief lists `client_insertion.rs` and
+`lib.rs` and drops the rename.

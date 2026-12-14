@@ -3801,16 +3801,36 @@
         "T-1005"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/headless.rs::compositor_keeps_serving_after_a_failed_client_insertion"
+        "crates/compositor/tests/headless.rs::compositor_keeps_serving_after_a_failed_client_insertion",
+        "crates/compositor/src/client_insertion/tests.rs::a_failed_client_insertion_is_logged_and_the_listener_keeps_accepting"
       ],
       "files": [
         "crates/compositor/src/compositor.rs",
         "crates/compositor/src/running_compositor.rs",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/compositor/src/client_insertion.rs",
+        "crates/compositor/src/client_insertion/tests.rs",
+        "crates/compositor/src/lib.rs"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 2
+        }
+      }
     },
     {
       "id": "T-1073",

@@ -60,3 +60,6 @@ where
         .run(None, &mut signal, |_| {})
         .map_err(|_| CompositorError::Unavailable)
 }
+
+#[cfg(test)]
+mod tests;
