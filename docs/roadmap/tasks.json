@@ -11247,9 +11247,47 @@
         "crates/session/tests/nested_session.rs"
       ],
       "manual_check": null,
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
+      "notes": "From docs/roadmap/reviews/T-1134-round-1.md follow-ups 1 to 3. Test author only; assertions do not change. Name the test command as cargo test -p <crate> (follow-up 4). Also docs/roadmap/reviews/T-1133-round-3.md follow-up 1 (startup wiring of LogBridge is untested)."
+    },
+    {
+      "id": "T-1138",
+      "title": "Remaining shared test paths: title bar snapshots, renamable buffers, and the process_runtime_directory helper",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "test_infrastructure",
+      "tier": "small",
+      "dependencies": [
+        "T-1137"
+      ],
+      "acceptance_tests": [
+        "crates/shell_interface/tests/approved_image/mod.rs writes snapshots under a per-test temporary directory, not a fixed title_bar_snapshot directory",
+        "crates/compositor/tests/window_list_support/mod.rs gives each RenamableWindow its own buffer file",
+        "process_runtime_directory is removed with its test and public-interface entry, or docs/architecture/crates/end_to_end_testing.md says only its own test uses it"
+      ],
+      "files": [
+        "crates/shell_interface/tests/",
+        "crates/compositor/tests/window_list_support/",
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
       "status": "todo",
       "routing": {},
-      "notes": "From docs/roadmap/reviews/T-1134-round-1.md follow-ups 1 to 3. Test author only; assertions do not change. Name the test command as cargo test -p <crate> (follow-up 4). Also docs/roadmap/reviews/T-1133-round-3.md follow-up 1 (startup wiring of LogBridge is untested)."
+      "notes": "From docs/roadmap/reviews/T-1137-round-1.md follow-ups 1 to 3. Test author, plus an implementer only if the helper is removed from the crate."
     }
   ]
 }

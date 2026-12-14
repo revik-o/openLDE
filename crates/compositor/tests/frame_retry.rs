@@ -82,7 +82,13 @@ fn how_it_ended(
 ) -> Result<Result<(), CompositorError>, RecvTimeoutError> {
     let (outcome_sender, outcome) = reply_channel();
     let (never_shut_down, shutdown) = channel::<()>();
-    spawn(move || outcome_sender.send(running.running.run_until(shutdown)));
+    spawn(move || {
+        let ended = {
+            let compositor = running;
+            compositor.running.run_until(shutdown)
+        };
+        outcome_sender.send(ended)
+    });
     let ended = outcome.recv_timeout(RETRY_DEADLINE);
     drop(never_shut_down);
     ended

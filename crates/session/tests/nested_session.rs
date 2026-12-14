@@ -1,7 +1,7 @@
 mod runtime_directory_support;
 
 use std::fmt::Debug;
-use std::fs::metadata;
+use std::fs::{metadata, read_dir, read_to_string};
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
@@ -22,6 +22,7 @@ const WINDOW_RGB: [u8; 3] = [200, 40, 120];
 const DRAW_TIMEOUT: Duration = Duration::from_secs(10);
 const MATCHING_PERCENT: u64 = 90;
 const MAXIMUM_BROKEN_PIPE_LINES: usize = 6;
+const BRIDGED_TARGET: &str = "wayland_backend";
 
 #[derive(Builder)]
 struct Desktop {
@@ -138,6 +139,26 @@ fn best_match_within(desktop: &mut Desktop, expected: u64, timeout: Duration) ->
     best
 }
 
+fn session_log_text(runtime_directory: &Path) -> String {
+    read_dir(runtime_directory.join("state").join("openlde").join("logs"))
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter_map(|entry| read_to_string(entry.path()).ok())
+        .collect()
+}
+
+fn standard_error_after_host_loss(mut desktop: Desktop) -> Result<String, String> {
+    desktop.host.stop().map_err(failed("the host must stop"))?;
+    desktop
+        .session
+        .wait_for_exit(EXIT_DEADLINE)
+        .map_err(failed(
+            "the nested session must exit when its host goes away",
+        ))?;
+    Ok(desktop.session.standard_error())
+}
+
 #[test]
 fn test_window_colour_reaches_the_host_frame() {
     let runtime_directory = temporary_runtime_directory().unwrap();
@@ -200,14 +221,9 @@ fn session_exits_when_the_host_goes_away() {
 #[test]
 fn host_loss_leaves_no_burst_of_broken_pipe_errors() {
     let runtime_directory = temporary_runtime_directory().unwrap();
-    let mut desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
-    desktop.host.stop().unwrap();
-    desktop
-        .session
-        .wait_for_exit(EXIT_DEADLINE)
-        .expect("the nested session must exit when its host goes away");
+    let desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
 
-    let standard_error = desktop.session.standard_error();
+    let standard_error = standard_error_after_host_loss(desktop).expect("lose the host");
 
     assert!(
         !standard_error.is_empty(),
@@ -221,6 +237,21 @@ fn host_loss_leaves_no_burst_of_broken_pipe_errors() {
         broken_pipe_lines <= MAXIMUM_BROKEN_PIPE_LINES,
         "losing the host must not leave a burst of errors on standard error, found \
          {broken_pipe_lines} lines with 'Broken pipe'"
+    );
+}
+
+#[test]
+fn host_loss_reaches_the_session_log_through_the_bridge() {
+    let runtime_directory = temporary_runtime_directory().unwrap();
+    let desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
+
+    let standard_error = standard_error_after_host_loss(desktop).expect("lose the host");
+    let session_log = session_log_text(runtime_directory.path());
+
+    assert!(
+        standard_error.contains(BRIDGED_TARGET) || session_log.contains(BRIDGED_TARGET),
+        "losing the host must leave at least one {BRIDGED_TARGET} record on standard error or in \
+         the session log, got standard error {standard_error:?} and session log {session_log:?}"
     );
 }
 

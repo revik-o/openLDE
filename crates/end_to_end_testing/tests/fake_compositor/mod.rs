@@ -18,7 +18,6 @@ mod shell;
 mod subcompositing;
 mod surface_data;
 
-use std::fs::remove_file;
 use std::io::Error as InputOutputError;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
@@ -28,7 +27,8 @@ use std::thread::spawn;
 use std::time::Duration;
 
 use bon::Builder;
-use openlde_end_to_end_testing::process_runtime_directory;
+use openlde_end_to_end_testing::runtime_directory;
+use tempfile::TempDir;
 use wayland_protocols::xdg::decoration::zv1::server::zxdg_decoration_manager_v1::ZxdgDecorationManagerV1;
 use wayland_protocols::xdg::shell::server::xdg_wm_base::XdgWmBase;
 use wayland_protocols::xdg::xdg_output::zv1::server::zxdg_output_manager_v1::{
@@ -100,13 +100,13 @@ pub struct FakeCompositor {
     socket_path: PathBuf,
     instructions: Sender<Instruction>,
     commits: Receiver<CommittedBuffer>,
+    runtime_directory: TempDir,
 }
 
 impl FakeCompositor {
     pub fn start(name: &str) -> Result<Self, InputOutputError> {
-        let directory = process_runtime_directory(Path::new(env!("CARGO_TARGET_TMPDIR")), "fake")?;
-        let socket_path = directory.join(name);
-        let _absent = remove_file(&socket_path);
+        let directory = runtime_directory("fake-")?;
+        let socket_path = directory.path().join(name);
         let listener = UnixListener::bind(&socket_path)?;
         listener.set_nonblocking(true)?;
         let display = Display::<ServerState>::new().map_err(InputOutputError::other)?;
@@ -124,6 +124,7 @@ impl FakeCompositor {
             .socket_path(socket_path)
             .instructions(instructions)
             .commits(commits)
+            .runtime_directory(directory)
             .build())
     }
 

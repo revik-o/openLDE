@@ -43,6 +43,7 @@ impl RenamableWindow {
         title: &str,
         application_identifier: &str,
     ) -> ClientResult<Self> {
+        let directory = socket_path.parent().ok_or("no socket directory")?;
         let connection = Connection::from_socket(UnixStream::connect(socket_path)?)?;
         let globals = GlobalNames::collect(&connection).ok_or("no registry")?;
         let mut queue = connection.new_event_queue::<RenamableEvents>();
@@ -59,7 +60,11 @@ impl RenamableWindow {
         surface.commit();
         queue.roundtrip(&mut events)?;
         shell_surface.ack_configure(events.configure_serial.ok_or("no configure")?);
-        surface.attach(Some(&blank_buffer(&shared_memory, &handle)?), 0, 0);
+        surface.attach(
+            Some(&blank_buffer(&shared_memory, &handle, directory)?),
+            0,
+            0,
+        );
         surface.commit();
         queue.roundtrip(&mut events)?;
         Ok(Self::builder()
@@ -115,13 +120,14 @@ delegate_noop!(RenamableEvents: ignore XdgWmBase);
 fn blank_buffer(
     shared_memory: &WlShm,
     handle: &QueueHandle<RenamableEvents>,
+    directory: &Path,
 ) -> ClientResult<WlBuffer> {
     let backing = File::options()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
-        .open(Path::new(env!("CARGO_TARGET_TMPDIR")).join("renamable-buffer"))?;
+        .open(directory.join("renamable-buffer"))?;
     backing.set_len(u64::try_from(BUFFER_BYTES)?)?;
     let pool = shared_memory.create_pool(backing.as_fd(), BUFFER_BYTES, handle, ());
     Ok(pool.create_buffer(0, WIDTH, HEIGHT, STRIDE, Format::Argb8888, handle, ()))
