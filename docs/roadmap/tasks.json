@@ -2078,8 +2078,12 @@
       ],
       "files": [
         "crates/compositor/src/",
-        "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "crates/end_to_end_testing/src/",
+        "crates/compositor/tests/viewporter.rs",
+        "crates/compositor/tests/window_shadows.rs",
+        "crates/compositor/tests/window_shadows_support/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
       "status": "todo",
