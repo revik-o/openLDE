@@ -1242,6 +1242,7 @@ version = "0.1.0"
 dependencies = [
  "bon",
  "calloop",
+ "log",
  "openlde_application_launch",
  "openlde_compositor",
  "openlde_configuration",
@@ -1256,6 +1257,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-appender",
+ "tracing-log",
  "tracing-subscriber",
 ]
 

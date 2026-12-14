@@ -21,7 +21,7 @@ const WINDOW_HEIGHT: u32 = 100;
 const WINDOW_RGB: [u8; 3] = [200, 40, 120];
 const DRAW_TIMEOUT: Duration = Duration::from_secs(10);
 const MATCHING_PERCENT: u64 = 90;
-const MAXIMUM_BROKEN_PIPE_LINES: usize = 1;
+const MAXIMUM_BROKEN_PIPE_LINES: usize = 6;
 
 #[derive(Builder)]
 struct Desktop {

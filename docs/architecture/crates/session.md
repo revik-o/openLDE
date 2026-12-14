@@ -85,6 +85,36 @@ empty or unknown text means `info`. Subscribers made by the same logger share th
 writers. Keep the logger alive until the session finishes
 so its worker guards can flush the final events.
 
+## Records from the `log` crate
+
+Dependencies that report through `log`, among them `wayland-backend` since T-1086, reach the
+same writers through `LogBridge`. `main` installs it right after the tracing subscriber with
+`repeats_per_window(5)` and `window(Duration::from_secs(1))`, because a lost host makes
+`wayland-backend` repeat `Io error: Broken pipe` without end.
+`host_loss_leaves_no_burst_of_broken_pipe_errors` allows six such lines (ADR-0047): five from
+`wayland-backend` and one from `winit_wayland::event_loop`, which logs through `tracing` and so
+passes the bridge by. `install` makes the bridge the `log` crate's logger with the maximum level
+`Trace`; a second call in one process returns a `LoggingError`.
+
+A record the subscriber would not take, because of `OPENLDE_LOG`, is ignored before its message
+is formatted. Every other record goes to `tracing` through `tracing_log::LogTracer`, unless a
+record with the same level, target and formatted message was already forwarded
+`repeats_per_window` times in the current window. A window starts with the first such record and
+is not extended by later ones. When a window that dropped records has ended, the next record with
+that key is preceded by one `warn` record, `<n> repeats of the previous <target> record were
+dropped`. Nothing runs on a timer, so the count of a burst that never recurs is not reported, and
+`OPENLDE_LOG=error` hides the summary.
+
+The compositor thread logs through the bridge and never waits for anything, so the bridge only
+tries its lock. While another thread holds it, the record is forwarded without being counted or
+limited, so concurrent records can exceed the limit.
+
+The table holds at most 256 keys. At most once per window the bridge forgets the keys whose
+window has ended without a drop. A new key that finds the table full evicts the key whose window
+started earliest, with its unreported count; if that record recurs, it is limited afresh. The
+bound is on the number of keys, not on the length of their messages. The bridge does not hold
+its lock while it forwards.
+
 ## Services runtime
 
 `ServicesRuntime::start` builds a multi-thread tokio runtime (at least one worker, threads
@@ -189,6 +219,7 @@ lib.rs: use crash_report::CrashReport
 lib.rs: use crash_report_error::CrashReportError
 lib.rs: use display_environment::DisplayEnvironment
 lib.rs: use level_filter::LevelFilter
+lib.rs: use log_bridge::LogBridge
 lib.rs: use logging::Logging
 lib.rs: use logging_error::LoggingError
 lib.rs: use logging_subscriber::LoggingSubscriber
@@ -198,6 +229,8 @@ lib.rs: use running_services::RunningServices
 lib.rs: use services_runtime::ServicesRuntime
 lib.rs: use services_runtime_error::ServicesRuntimeError
 lib.rs: use session_environment::SessionEnvironment
+log_bridge.rs: impl LogBridge: fn install(self) -> Result<(), LoggingError>
+log_bridge.rs: struct LogBridge
 logging.rs: impl Logging: fn log_file_path(&self) -> &Path
 logging.rs: impl Logging: fn subscriber(&self) -> Result<LoggingSubscriber, LoggingError>
 logging.rs: struct Logging

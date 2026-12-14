@@ -5,12 +5,14 @@ use std::io::{Write, stdout};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind, take_hook};
 use std::path::PathBuf;
 use std::process::{ExitCode, id};
+use std::time::Duration;
 
 use calloop::signals::{Signal, Signals};
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
 use openlde_configuration::{CommandLine, SessionOptions};
 use openlde_session::{
-    CrashReport, DisplayEnvironment, LevelFilter, Logging, ResolvedBackend, SessionEnvironment,
+    CrashReport, DisplayEnvironment, LevelFilter, LogBridge, Logging, ResolvedBackend,
+    SessionEnvironment,
 };
 use tracing::subscriber::set_global_default;
 use tracing::{error, info};
@@ -115,7 +117,7 @@ fn report_failure(message: &str) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn run(logging: &Logging, launched: Result<Option<Launch>, String>) -> ExitCode {
+fn install_logging(logging: &Logging) {
     match logging.subscriber() {
         Ok(subscriber) => {
             if let Err(error) = set_global_default(subscriber) {
@@ -124,6 +126,17 @@ fn run(logging: &Logging, launched: Result<Option<Launch>, String>) -> ExitCode 
         }
         Err(error) => eprintln!("{error}"),
     }
+    let bridge = LogBridge::builder()
+        .repeats_per_window(5)
+        .window(Duration::from_secs(1))
+        .build();
+    if let Err(error) = bridge.install() {
+        eprintln!("{error}");
+    }
+}
+
+fn run(logging: &Logging, launched: Result<Option<Launch>, String>) -> ExitCode {
+    install_logging(logging);
     match launched.and_then(|launch| launch.map(run_compositor).transpose()) {
         Ok(Some(())) => ExitCode::SUCCESS,
         Ok(None) => CommandLine::from_environment().answer_informational_request("openlde"),

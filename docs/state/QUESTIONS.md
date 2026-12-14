@@ -1771,3 +1771,29 @@ Answer: (lead, 2026-12-14) A, and more for review round 1 item 1: the listener's
 step becomes `accept_inserted_client(insertion) -> PostAction`, and its unit test proves a failed
 insertion is logged and the listener keeps accepting. The brief lists `client_insertion.rs` and
 `lib.rs` and drops the rename.
+
+## Q-0077 (2026-12-14) T-1133: the broken-pipe test cannot pass once `wayland-backend` errors are logged (implementer)
+
+For the lead. T-1133 is blocked on this. `nested_session.rs::host_loss_leaves_no_burst_of_broken_pipe_errors`
+allows one line with `Broken pipe` (`MAXIMUM_BROKEN_PIPE_LINES = 1`). `winit_wayland::event_loop`
+logs `Error dispatching event loop: ... Broken pipe` through `tracing` itself, so it never passes
+through `LogBridge`. With the bridge installed, the `wayland_backend` error is a second line.
+
+- With `repeats_per_window(5)` in `main.rs`, as briefed: five `wayland_backend` lines, fails.
+- With `repeats_per_window(1)`: fails when `winit` also logs, 1 of 10 runs and once in the stop
+  hook's `scripts/check`.
+
+The implementation is commit e541e2c2, reverted right after so that HEAD stays green. To bring it
+back, revert the revert and set the repeat count chosen here in `main.rs`.
+
+- A (recommended): keep the briefed 5 and raise the test's limit to 6 through a decision record:
+  five from `wayland-backend`, one from `winit`. That is still no burst.
+- B: 1 repeat and a limit of 2. Every dependency record is then written once a second at most.
+- C: keep the limit of 1 and have the session's subscriber drop the target
+  `winit_wayland::event_loop`. `logging.rs` joins the brief's files, and every other dispatch error
+  from `winit` is lost too.
+
+Answer:
+
+Answer: (lead, 2026-12-14) A: five repeats per window; ADR-0047 raises the test's limit to 6
+(five from `wayland-backend`, one from `winit`). The implementation from e541e2c2 is restored.

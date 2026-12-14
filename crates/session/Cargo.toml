@@ -14,9 +14,11 @@ path = "src/main.rs"
 [dependencies]
 bon.workspace = true
 calloop = { workspace = true, features = ["signals"] }
+log = { version = "0.4", features = ["std"] }
 tokio.workspace = true
 tracing.workspace = true
 tracing-appender.workspace = true
+tracing-log = "0.2"
 tracing-subscriber.workspace = true
 openlde_compositor.workspace = true
 openlde_window_management.workspace = true
