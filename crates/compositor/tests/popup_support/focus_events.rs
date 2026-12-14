@@ -20,6 +20,7 @@ pub struct FocusEvents {
     pub history: Vec<Option<&'static str>>,
     pub latest_enter_serial: Option<u32>,
     pub latest_press_serial: Option<u32>,
+    pub latest_release_serial: Option<u32>,
     #[builder(default)]
     pub dismissed_popups: usize,
     #[builder(default)]
@@ -110,13 +111,18 @@ impl Dispatch<WlPointer, ()> for FocusEvents {
         _connection: &Connection,
         _queue: &QueueHandle<Self>,
     ) {
-        if let PointerEvent::Button {
-            serial,
-            state: WEnum::Value(ButtonState::Pressed),
-            ..
-        } = event
-        {
-            events.latest_press_serial = Some(serial);
+        match event {
+            PointerEvent::Button {
+                serial,
+                state: WEnum::Value(ButtonState::Pressed),
+                ..
+            } => events.latest_press_serial = Some(serial),
+            PointerEvent::Button {
+                serial,
+                state: WEnum::Value(ButtonState::Released),
+                ..
+            } => events.latest_release_serial = Some(serial),
+            _ => {}
         }
     }
 }

@@ -15,6 +15,7 @@ mod focus_client;
 mod focus_events;
 mod grab_authority_tests;
 mod grab_expiry_tests;
+mod grab_handoff_tests;
 mod keyboard_focus_tests;
 mod shadowed;
 mod submenu;

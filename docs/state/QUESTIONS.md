@@ -6,6 +6,28 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-0075 (2026-12-14) T-1131: the briefed click cannot both dismiss a menu and reach the other window (test author)
+
+Acceptance test 1 says the user clicks on client B's window, "which dismisses A's popup", and B
+then grabs with the serial of that press. While A's grab is open, the compositor gives such a
+click to nobody (`popups.rs::click_outside_dismisses_grabbing_popup`, and the crate page), so B
+gets no press serial. The follow-up it comes from (T-1085 round 3, item 1) is about the click
+after a menu has closed, while Smithay's ended pointer grab is still installed.
+
+`click_that_closes_a_menu_lets_the_window_it_reaches_open_one` therefore does this: the pointer
+rests on B while A's menu is open, A destroys the menu without moving the pointer, and the next
+click removes the ended grab and reaches B. The test fails if `dispatch_button` reads the
+receiver before the dispatch.
+
+- A (recommended): keep the test and reword the brief to "after A's popup closes".
+- B: the click that dismisses A's popup should also reach B. That reverses T-1085's consumed
+  click and needs its own task and decision record.
+
+Answer: (lead, 2026-12-14) A. The brief was wrong: the click that dismisses a grabbing popup is
+consumed (T-1085). Test 1 now reads "after A's popup closes", and the brief allows the shared
+fixtures under `crates/compositor/tests/popup_support/` (review round 1 item 2).
+
+
 ## Q-0057 (2026-12-10) T-1123: `DisplayHandle::flush_clients` cannot return `Err` in `wayland-backend` 0.3.17
 
 For the lead. No test or source file was written, following the brief's first note ("If there is

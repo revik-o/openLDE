@@ -5,12 +5,12 @@ use openlde_compositor::RunningCompositor;
 
 use super::{FocusClient, LEFT_BUTTON, centre_of, newest_geometry, start_popup_compositor};
 
-const RIGHT_BUTTON: u32 = 0x111;
+pub(super) const RIGHT_BUTTON: u32 = 0x111;
 const PAST_THE_PRESS_LIFETIME: Duration = Duration::from_millis(5500);
 
 type Outcome = (usize, Vec<Option<&'static str>>);
 
-fn client_under_pointer(running: &RunningCompositor) -> Option<FocusClient> {
+pub(super) fn client_under_pointer(running: &RunningCompositor) -> Option<FocusClient> {
     let client = FocusClient::with_focused_window(running.socket_path())?;
     let (x, y) = centre_of(newest_geometry(running)?);
     running.move_pointer_to(x, y).ok()?;

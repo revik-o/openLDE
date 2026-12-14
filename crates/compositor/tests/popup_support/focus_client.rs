@@ -106,6 +106,21 @@ impl FocusClient {
         self.wait_until(|events| events.latest_press_serial != earlier)
     }
 
+    pub fn release_button(&mut self, running: &RunningCompositor, button: u32) -> Option<u32> {
+        let earlier = self.events.latest_release_serial;
+        running.release_pointer_button(button).ok()?;
+        self.wait_until(|events| events.latest_release_serial != earlier)?;
+        self.events.latest_release_serial
+    }
+
+    pub fn latest_press_serial(&self) -> Option<u32> {
+        self.events.latest_press_serial
+    }
+
+    pub fn use_press_serial(&mut self, serial: Option<u32>) {
+        self.events.latest_press_serial = serial;
+    }
+
     pub fn copy_press_serial_of(&mut self, recipient: &Self) {
         self.events.latest_press_serial = recipient.events.latest_press_serial;
     }
