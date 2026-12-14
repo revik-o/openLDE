@@ -6,6 +6,29 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-0078 (2026-12-14) T-2057: where the daily wallpaper comes from, and whether it is on by default (lead)
+
+You asked for a wallpaper that the DE fetches from the internet and changes every day. The
+download runs on the services runtime, so the desktop never waits for the network; the picture
+is cached, and an offline day keeps yesterday's picture. Tests use a local HTTP server, never
+the real internet. Two choices are yours:
+
+Source:
+- A (recommended): Wikimedia Commons Picture of the Day. Free licences, a documented API with no
+  key, and the photographer and licence come with each picture, so the DE can show credit.
+- B: NASA Astronomy Picture of the Day. No key needed for low use, but some days are videos or
+  copyrighted images, and the subjects are only space.
+- C: Bing image of the day. Good landscapes, but the endpoint is undocumented and the images are
+  licensed only as wallpaper for Bing users.
+- D: Unsplash. Needs an API key registered to the project and rate limits apply.
+
+Default:
+- A (recommended): off until the user turns it on in the configuration (later the settings app),
+  because it contacts a server every day and reveals the user's IP address to it.
+- B: on by default.
+
+Answer:
+
 ## Q-0075 (2026-12-14) T-1131: the briefed click cannot both dismiss a menu and reach the other window (test author)
 
 Acceptance test 1 says the user clicks on client B's window, "which dismisses A's popup", and B

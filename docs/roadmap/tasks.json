@@ -11288,6 +11288,34 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1137-round-1.md follow-ups 1 to 3. Test author, plus an implementer only if the helper is removed from the crate."
+    },
+    {
+      "id": "T-2057",
+      "title": "Daily wallpaper: fetch a picture of the day from the internet, cache it, switch at local midnight",
+      "milestone": "M2",
+      "crate": "system_services",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [
+        "T-2017"
+      ],
+      "acceptance_tests": [
+        "crates/system_services/tests/daily_wallpaper.rs::new_day_fetches_and_shows_a_new_picture",
+        "crates/system_services/tests/daily_wallpaper.rs::same_day_reuses_the_cached_picture_without_network",
+        "crates/system_services/tests/daily_wallpaper.rs::offline_keeps_the_last_picture_and_retries_later",
+        "crates/system_services/tests/daily_wallpaper.rs::disabled_by_default_makes_no_request",
+        "crates/system_services/tests/daily_wallpaper.rs::attribution_and_licence_are_kept_with_the_picture"
+      ],
+      "files": [
+        "crates/system_services/src/",
+        "crates/system_services/Cargo.toml",
+        "crates/configuration/src/",
+        "docs/architecture/crates/system_services.md",
+        "docs/architecture/crates/configuration.md"
+      ],
+      "manual_check": "Turn the daily wallpaper on, see today's picture; change the system date to tomorrow or wait past midnight and see a new one; unplug the network and confirm the last picture stays.",
+      "status": "todo",
+      "routing": {}
     }
   ]
 }
