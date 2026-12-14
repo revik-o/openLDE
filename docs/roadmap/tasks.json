@@ -11086,6 +11086,28 @@
       "status": "todo",
       "routing": {},
       "notes": "Q-0072: T-1086 turned on the log feature of wayland-backend, so its errors go to the log crate and are dropped, because the session installs no log logger. Forward log records to tracing (tracing-log) with a rate limit, so the errors come back without the Broken pipe burst."
+    },
+    {
+      "id": "T-1134",
+      "title": "Compositor test fixtures remove their socket directories at teardown",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "test_infrastructure",
+      "tier": "small",
+      "dependencies": [
+        "T-1130"
+      ],
+      "acceptance_tests": [
+        "no fixture under crates/compositor/tests/ calls process_runtime_directory; each takes the runtime_directory helper that removes the directory when the test ends (ADR-0026)",
+        "a test run of openlde_compositor leaves no new directory under CARGO_TARGET_TMPDIR"
+      ],
+      "files": [
+        "crates/compositor/tests/"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1130-round-1.md follow-up 1 and T-1072 round 2: support/mod.rs, cursor_support, screens_support, popup_support, keyboard.rs, output_scale.rs, offscreen_render.rs, render_windows.rs and window_list_integration.rs still use process_runtime_directory. Test author only; assertions do not change."
     }
   ]
 }
