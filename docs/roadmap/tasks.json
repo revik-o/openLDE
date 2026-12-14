@@ -11343,6 +11343,34 @@
       "manual_check": "Turn the daily wallpaper on, see today's picture; change the system date to tomorrow or wait past midnight and see a new one; unplug the network and confirm the last picture stays.",
       "status": "todo",
       "routing": {}
+    },
+    {
+      "id": "T-1139",
+      "title": "A monitor that comes back gets its windows back, maximized and fullscreen included",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-1044",
+        "T-1136"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/output_hotplug.rs::a_returning_output_gets_its_maximized_window_back",
+        "crates/compositor/tests/output_hotplug.rs::a_returning_output_gets_its_floating_window_back_at_its_old_place"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/window_management/src/",
+        "crates/compositor/tests/output_hotplug.rs",
+        "crates/compositor/tests/output_hotplug_support/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/window_management.md"
+      ],
+      "manual_check": "Maximize a window on an external monitor, unplug it (the window moves to the laptop), plug it back: the window returns to the external monitor, still maximized.",
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1136-round-1.md item 1. Match the returning output by connector name (the OutputRecord name); remember each displaced window's output name, geometry and state until that output returns or the user moves the window."
     }
   ]
 }
