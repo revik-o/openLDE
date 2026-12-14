@@ -27,7 +27,8 @@ Default:
   because it contacts a server every day and reveals the user's IP address to it.
 - B: on by default.
 
-Answer:
+Answer: (human, 2026-12-14) Source A, Wikimedia Commons Picture of the Day; default A, off
+until the user turns it on.
 
 ## Q-0075 (2026-12-14) T-1131: the briefed click cannot both dismiss a menu and reach the other window (test author)
 

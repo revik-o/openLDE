@@ -11291,7 +11291,7 @@
     },
     {
       "id": "T-2057",
-      "title": "Daily wallpaper: fetch a picture of the day from the internet, cache it, switch at local midnight",
+      "title": "Daily wallpaper: Wikimedia Commons Picture of the Day, off by default, cached, switches at local midnight",
       "milestone": "M2",
       "crate": "system_services",
       "type": "feature",
