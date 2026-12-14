@@ -11236,14 +11236,15 @@
       ],
       "acceptance_tests": [
         "crates/end_to_end_testing/tests/fake_compositor/mod.rs takes runtime_directory instead of process_runtime_directory",
-        "crates/compositor/tests/window_list_support/mod.rs writes its buffer file inside the test's own temporary directory, not a fixed name under CARGO_TARGET_TMPDIR",
-        "crates/compositor/tests/frame_retry.rs keeps the TempDir alive as long as the spawned compositor thread",
-        "crates/session/tests/ gains a test that a nested session losing its host writes at least one wayland_backend record to standard error or the session log, so the LogBridge wiring in main.rs is covered"
+        "crates/compositor/tests/window_list_support/mod.rs writes its buffer file inside the test's own temporary directory",
+        "crates/compositor/tests/frame_retry.rs moves the TempDir into the spawned thread",
+        "crates/session/tests/nested_session.rs::host_loss_reaches_the_session_log_through_the_bridge"
       ],
       "files": [
-        "crates/end_to_end_testing/tests/",
-        "crates/compositor/tests/",
-        "crates/session/tests/"
+        "crates/end_to_end_testing/tests/fake_compositor/mod.rs",
+        "crates/compositor/tests/window_list_support/mod.rs",
+        "crates/compositor/tests/frame_retry.rs",
+        "crates/session/tests/nested_session.rs"
       ],
       "manual_check": null,
       "status": "todo",
