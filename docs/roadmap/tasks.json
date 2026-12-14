@@ -1503,11 +1503,14 @@
         "crates/compositor/tests/move_request.rs::move_request_follows_pointer_until_release"
       ],
       "files": [
-        "crates/compositor/src/",
-        "crates/compositor/Cargo.toml",
+        "crates/compositor/tests/move_request.rs",
+        "crates/compositor/tests/title_bar_actions_support/",
+        "crates/compositor/src/move_grab.rs",
+        "crates/compositor/src/held_grab.rs",
+        "crates/compositor/src/xdg_shell_handler.rs",
         "docs/architecture/crates/compositor.md"
       ],
-      "manual_check": null,
+      "manual_check": "Drag GNOME Text Editor and Chrome by their own title bars; the window follows the pointer and stops on release.",
       "status": "todo",
       "routing": {}
     },
