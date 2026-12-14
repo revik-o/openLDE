@@ -11024,12 +11024,13 @@
         "T-1085"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/popup_support/ gains a test that a press reaching a different window after Smithay restores pointer focus authorizes that window's menu",
-        "crates/compositor/tests/popup_support/ gains a test of release pairing that does not depend on expiry"
+        "crates/compositor/tests/popup_support/grab_handoff_tests.rs::click_that_closes_a_menu_lets_the_window_it_reaches_open_one",
+        "crates/compositor/tests/popup_support/grab_handoff_tests.rs::a_release_is_paired_with_the_press_of_its_own_button"
       ],
       "files": [
-        "crates/compositor/tests/",
-        "crates/compositor/src/"
+        "crates/compositor/tests/popup_support/",
+        "crates/compositor/src/",
+        "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
       "status": "todo",
