@@ -11235,11 +11235,15 @@
         "T-1128"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/drm_hotplug.rs (or a unit test of the connector diff): a connector that becomes connected is set up with ADR-0043's mode and scale and connected to the layout; one that becomes disconnected frees its CRTC and is disconnected from the layout"
+        "crates/compositor/tests/drm_hotplug.rs::a_newly_connected_connector_appears",
+        "crates/compositor/tests/drm_hotplug.rs::an_unplugged_connector_disappears",
+        "crates/compositor/tests/drm_hotplug.rs::an_unchanged_set_changes_nothing",
+        "crates/compositor/tests/drm_hotplug.rs::a_swapped_monitor_disappears_and_appears"
       ],
       "files": [
         "crates/compositor/src/",
-        "crates/compositor/tests/",
+        "crates/compositor/Cargo.toml",
+        "crates/compositor/tests/drm_hotplug.rs",
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "Plug and unplug an external monitor twice; the new monitor lights up at its largest mode and fastest refresh, and no window is lost",
