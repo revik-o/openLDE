@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use openlde_window_management::{OutputIdentifier, OutputLayout, OutputRecord, Rectangle};
 use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::wayland_server::DisplayHandle;
+use smithay::reexports::wayland_server::backend::GlobalId;
 use smithay::utils::{Logical, Point, Transform};
 
 use crate::CompositorError;
@@ -39,9 +40,55 @@ impl OutputRegistry {
             .logical_geometry(identifier)
             .ok_or(CompositorError::Unavailable)?;
         announce(&output, (mode, scale), geometry);
-        output.create_global::<HeadlessState>(display);
+        let global = output.create_global::<HeadlessState>(display);
+        output.user_data().insert_if_missing_threadsafe(|| global);
         self.outputs.insert(output, identifier);
         Ok(())
+    }
+
+    pub(crate) fn disconnect(
+        &mut self,
+        display: &DisplayHandle,
+        identifier: OutputIdentifier,
+    ) -> Result<(Output, GlobalId), CompositorError> {
+        let output = self
+            .output_of(identifier)
+            .cloned()
+            .ok_or(CompositorError::Unavailable)?;
+        let global = output
+            .user_data()
+            .get::<GlobalId>()
+            .cloned()
+            .ok_or(CompositorError::Unavailable)?;
+        output.leave_all();
+        self.outputs.remove(&output);
+        self.layout.disconnect(identifier);
+        display.disable_global::<HeadlessState>(global.clone());
+        self.reposition();
+        Ok((output, global))
+    }
+
+    fn reposition(&self) {
+        self.placed().for_each(|(output, area)| {
+            output.change_current_state(None, None, None, Some((area.x, area.y).into()));
+        });
+    }
+
+    pub(crate) fn areas(&self) -> Vec<(OutputIdentifier, Rectangle)> {
+        self.outputs
+            .values()
+            .filter_map(|identifier| {
+                Some((*identifier, self.layout.logical_geometry(*identifier)?))
+            })
+            .collect()
+    }
+
+    pub(crate) fn usable_area_holding(&self, frame: Rectangle) -> Option<Rectangle> {
+        let middle = |start: i32, length: i32| f64::from(start) + f64::from(length) / 2.0;
+        self.layout
+            .output_at(middle(frame.x, frame.width), middle(frame.y, frame.height))
+            .or_else(|| self.primary_identifier())
+            .and_then(|identifier| self.layout.usable_area(identifier))
     }
 
     pub(crate) fn reconfigure(&mut self, record: OutputRecord) -> Result<(), CompositorError> {

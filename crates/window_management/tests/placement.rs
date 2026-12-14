@@ -1,15 +1,9 @@
-use openlde_window_management::{Placement, Rectangle, Size};
+mod geometry_support;
+
+use geometry_support::rectangle;
+use openlde_window_management::{Placement, Size};
 use proptest::collection::vec as sequence;
 use proptest::prelude::*;
-
-fn rectangle((x, y): (i32, i32), (width, height): (i32, i32)) -> Rectangle {
-    Rectangle::builder()
-        .x(x)
-        .y(y)
-        .width(width)
-        .height(height)
-        .build()
-}
 
 #[test]
 fn first_window_is_centred() {

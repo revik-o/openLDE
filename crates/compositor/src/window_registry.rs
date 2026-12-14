@@ -19,6 +19,8 @@ use crate::title_bar_worker::TitleBarKey;
 use crate::window_layer::WindowLayer;
 use crate::xdg_shell_handler::{decoration_mode, names};
 
+mod output_changes;
+
 pub(crate) type Arrangement = (Option<WindowIdentifier>, Vec<WindowIdentifier>);
 pub(crate) type TitleBarTarget = (WindowIdentifier, TitleBarPart);
 
@@ -100,7 +102,7 @@ impl WindowRegistry {
     }
 
     fn follow_size(&mut self, identifier: WindowIdentifier, content: Size) -> bool {
-        let Some(frame) = self.windows.geometry(identifier) else {
+        let Some(frame) = self.resizable_frame(identifier) else {
             return false;
         };
         let resized = Rectangle {
@@ -157,10 +159,7 @@ impl WindowRegistry {
     }
 
     pub(crate) fn frame_titled(&self, title: &str) -> Option<Rectangle> {
-        self.windows
-            .bottom_to_top()
-            .find(|record| record.title == title)
-            .and_then(|record| self.windows.geometry(record.identifier))
+        self.frame(self.identifier_titled(title)?)
     }
 
     pub(crate) fn title_bar_keys(

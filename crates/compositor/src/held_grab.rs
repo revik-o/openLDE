@@ -105,5 +105,7 @@ impl<Held: HeldPointer> PointerGrab<HeadlessState> for HeldGrab<Held> {
         &self.start_data
     }
 
-    fn unset(&mut self, _state: &mut HeadlessState) {}
+    fn unset(&mut self, state: &mut HeadlessState) {
+        self.held.finish(state);
+    }
 }

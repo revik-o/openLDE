@@ -1796,6 +1796,26 @@ step becomes `accept_inserted_client(insertion) -> PostAction`, and its unit tes
 insertion is logged and the listener keeps accepting. The brief lists `client_insertion.rs` and
 `lib.rs` and drops the rename.
 
+## Q-0077 (2026-12-14) T-1044: maximize is not there yet, and two tests differ from the brief's wording (test author)
+
+`removing_headless_output_reconfigures_clients` needs a maximized toplevel, but the compositor
+cannot maximize (T-1029, `todo`, not a dependency of T-1044). The test therefore uses a new
+public seam, like `resize_toplevel`: `RunningCompositor::maximize_window(title)`, stubbed to do
+nothing. It should maximize the window, through `WindowList::maximize`, on the usable area of the
+output that holds the window, and send a configure with that size. The test drags the window to
+the second output first.
+
+- A (recommended): keep the seam, add it to the brief's public interface; T-1029 reuses the same
+  internal step for client and button requests.
+- B: make T-1044 depend on T-1029 and let the test send `xdg_toplevel.set_maximized` instead.
+
+Two more things for the lead and reviewer:
+
+- `an_output_connected_later_is_announced_to_bound_clients` passes on the unchanged code: the
+  brief says `connect_output` already announces the global. It only guards against a regression.
+- The brief says "the visible state reports" the pointer inside the first output, but
+  `VisibleState` is private. `the_pointer_leaves_a_removed_output` instead compares rendered
+  frames of the first output: after removal, the frame must show the cursor.
 ## Q-0077 (2026-12-14) T-1133: the broken-pipe test cannot pass once `wayland-backend` errors are logged (implementer)
 
 For the lead. T-1133 is blocked on this. `nested_session.rs::host_loss_leaves_no_burst_of_broken_pipe_errors`

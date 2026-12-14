@@ -18,7 +18,7 @@ use smithay::utils::{Clock, ClockSource, Monotonic};
 use smithay::utils::{Logical, Point};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::cursor_shape::CursorShapeManagerState;
-use smithay::wayland::output::{OutputHandler, OutputManagerState};
+use smithay::wayland::output::OutputManagerState;
 use smithay::wayland::presentation::PresentationState;
 use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::selection::primary_selection::PrimarySelectionState;
@@ -36,6 +36,7 @@ use crate::output_registry::OutputRegistry;
 use crate::pointer_cursor::PointerCursor;
 use crate::pointer_handling::Focus;
 use crate::recent_press::RecentPress;
+use crate::retired_outputs::RetiredOutputs;
 use crate::scene::Scene;
 use crate::shadow_textures::ShadowTextures;
 use crate::shortcut_actions::TerminalLauncher;
@@ -47,12 +48,15 @@ use crate::{CapturedFrame, CompositorError, SurfaceIdentifier, SurfaceSnapshot, 
 
 const SEAT_NAME: &str = "seat0";
 
+pub(crate) type StateAction =
+    Box<dyn FnOnce(&mut HeadlessState) -> Result<(), CompositorError> + Send>;
+
 pub(crate) enum CompositorRequest {
     Input(InputAction, Sender<Result<(), CompositorError>>),
     SurfaceSnapshots(Sender<Vec<SurfaceSnapshot>>),
     ToplevelSnapshots(Sender<Vec<ToplevelSnapshot>>),
     RenderFrame(Sender<Result<CapturedFrame, CompositorError>>),
-    ConnectOutput(OutputRecord, Sender<Result<(), CompositorError>>),
+    Perform(StateAction, Sender<Result<(), CompositorError>>),
     PresentOutput(OutputIdentifier, Sender<Result<(), CompositorError>>),
     FailFrames(OutputIdentifier, u32, Sender<Result<(), CompositorError>>),
     WindowListSnapshot(Sender<Vec<WindowRecord>>),
@@ -100,6 +104,11 @@ pub(crate) struct HeadlessState {
     pub(crate) title_bar_press: Option<TitleBarTarget>,
     #[builder(default)]
     pub(crate) outputs: OutputRegistry,
+    #[builder(default)]
+    pub(crate) retired_outputs: RetiredOutputs,
+    #[builder(default)]
+    connected_before: bool,
+    pub(crate) dragged_window: Option<WindowIdentifier>,
     pub(crate) windows: WindowRegistry,
     #[builder(default)]
     pub(crate) open_timings: WindowOpenTimings,
@@ -153,15 +162,18 @@ impl HeadlessState {
     }
 
     pub(crate) fn connect_output(&mut self, record: OutputRecord) -> Result<(), CompositorError> {
-        let primary = self
-            .outputs
-            .primary_area(OutputLayout::logical_geometry)
-            .is_none();
-        if primary && !self.offscreen.matches(&record) {
+        if !self.connected_before && !self.offscreen.matches(&record) {
             return Err(CompositorError::Unavailable);
         }
         self.outputs.connect(&self.display, record)?;
+        self.connected_before = true;
+        self.follow_primary_capture();
+        self.bring_back_windows();
         self.place_waiting_windows();
+        self.announce_changes()
+    }
+
+    pub(crate) fn announce_changes(&mut self) -> Result<(), CompositorError> {
         self.refresh_pointer_focus();
         self.refresh_surface_outputs();
         self.display
@@ -175,11 +187,7 @@ impl HeadlessState {
             self.windows.keep_inside(usable_area);
         }
         self.place_waiting_windows();
-        self.refresh_pointer_focus();
-        self.refresh_surface_outputs();
-        self.display
-            .flush_clients()
-            .map_err(|_| CompositorError::Unavailable)
+        self.announce_changes()
     }
 
     pub(crate) fn answer(&mut self, request: CompositorRequest) {
@@ -187,9 +195,7 @@ impl HeadlessState {
             CompositorRequest::Input(action, reply) => {
                 respond(&reply, self.apply_input(action).map(|_shortcut| ()));
             }
-            CompositorRequest::ConnectOutput(record, reply) => {
-                respond(&reply, self.connect_output(record));
-            }
+            CompositorRequest::Perform(action, reply) => respond(&reply, action(self)),
             CompositorRequest::PresentOutput(identifier, reply) => {
                 respond(&reply, self.present_output(identifier));
             }
@@ -266,5 +272,4 @@ pub(crate) struct HeadlessClient {
 }
 
 impl ClientData for HeadlessClient {}
-impl OutputHandler for HeadlessState {}
 delegate_dispatch2!(HeadlessState);

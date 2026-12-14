@@ -2238,7 +2238,13 @@
         "crates/window_management/tests/output_removal.rs::windows_on_an_output_that_shifted_move_with_it",
         "crates/compositor/tests/output_hotplug.rs::removing_headless_output_reconfigures_clients",
         "crates/compositor/tests/output_hotplug.rs::an_output_connected_later_is_announced_to_bound_clients",
-        "crates/compositor/tests/output_hotplug.rs::the_pointer_leaves_a_removed_output"
+        "crates/compositor/tests/output_hotplug.rs::the_pointer_leaves_a_removed_output",
+        "crates/window_management/tests/output_removal.rs::a_window_taller_than_the_destination_keeps_its_horizontal_offset",
+        "crates/compositor/tests/output_hotplug.rs::a_client_may_ask_for_the_xdg_output_of_a_removed_output",
+        "crates/compositor/tests/output_hotplug.rs::a_window_dragged_on_a_removed_output_keeps_its_offset",
+        "crates/compositor/tests/output_hotplug.rs::an_output_connected_after_the_last_was_removed_is_announced",
+        "crates/compositor/tests/output_hotplug.rs::a_window_below_a_shorter_remaining_output_is_brought_back",
+        "crates/compositor/tests/output_hotplug.rs::windows_left_outside_come_back_when_a_smaller_output_connects"
       ],
       "files": [
         "crates/window_management/src/",
@@ -2246,11 +2252,28 @@
         "docs/architecture/crates/window_management.md",
         "crates/compositor/src/",
         "crates/compositor/tests/",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/compositor/Cargo.toml"
       ],
       "manual_check": "After T-1136: plug and unplug an external monitor twice; no window is lost",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 4
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 4
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 4
+        }
+      },
       "notes": "Model and headless path; real hardware detection is T-1136. A newly connected monitor goes to the right of the others until T-6040, T-6010 and T-6011 let it be placed and remembered."
     },
     {

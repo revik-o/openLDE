@@ -71,7 +71,8 @@ impl OffscreenOutput {
             Some(canvas) => canvas,
             None => Canvas::new(size, output.scale, self.background())?,
         };
-        let (mapping, damage, states) = canvas.draw(scene, (0, 0))?;
+        let shown = advertised.map(|_| scene);
+        let (mapping, damage, states) = canvas.draw(shown, (0, 0))?;
         let pixels = canvas.pixels(&mapping)?;
         self.canvas = Some(canvas);
         let frame = CapturedFrame::builder()
@@ -89,7 +90,9 @@ impl OffscreenOutput {
         (origin, size, scale): ScreenArea,
     ) -> Result<RenderElementStates, CompositorError> {
         let mut canvas = Canvas::new(size, scale, self.background())?;
-        canvas.draw(scene, origin).map(|(_, _, states)| states)
+        canvas
+            .draw(Some(scene), origin)
+            .map(|(_, _, states)| states)
     }
 
     pub(crate) fn background(&self) -> Color32F {
@@ -120,8 +123,14 @@ impl Canvas {
             .build())
     }
 
-    fn draw(&mut self, scene: &Scene, origin: (i32, i32)) -> Result<DrawnFrame, CompositorError> {
-        let elements = screen_list(&mut self.renderer, scene, (origin, self.scale));
+    fn draw(
+        &mut self,
+        scene: Option<&Scene>,
+        origin: (i32, i32),
+    ) -> Result<DrawnFrame, CompositorError> {
+        let elements = scene
+            .map(|scene| screen_list(&mut self.renderer, scene, (origin, self.scale)))
+            .unwrap_or_default();
         let mut target = self
             .renderer
             .bind(&mut self.image)

@@ -48,6 +48,11 @@ impl HeadlessScreens {
             .iter_mut()
             .find(|screen| screen.identifier == identifier)
     }
+
+    pub(crate) fn forget(&mut self, identifier: OutputIdentifier) {
+        self.screens
+            .retain(|screen| screen.identifier != identifier);
+    }
 }
 
 impl HeadlessState {
@@ -128,7 +133,7 @@ impl HeadlessState {
         Some((origin, size, output.current_scale().fractional_scale()))
     }
 
-    fn stop_on_failure(&mut self, outcome: Result<(), CompositorError>) {
+    pub(crate) fn stop_on_failure(&mut self, outcome: Result<(), CompositorError>) {
         if let Err(error) = outcome {
             self.failure = Some(error);
             self.loop_signal.iter().for_each(LoopSignal::stop);

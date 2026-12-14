@@ -9,7 +9,7 @@ use smithay::backend::input::{ButtonState, KeyState};
 use smithay::reexports::calloop::EventSource;
 use smithay::reexports::calloop::channel::Sender;
 
-use crate::compositor_state::CompositorRequest;
+use crate::compositor_state::{CompositorRequest, HeadlessState};
 use crate::compositor_thread::CompositorThread;
 use crate::drm_backend::DrmBackend;
 use crate::host_following::HostChange;
@@ -34,7 +34,16 @@ pub struct RunningCompositor {
 
 impl RunningCompositor {
     pub fn connect_output(&self, record: OutputRecord) -> Result<(), CompositorError> {
-        self.request(|reply| CompositorRequest::ConnectOutput(record, reply))?
+        self.perform(move |state| state.connect_output(record))
+    }
+
+    pub fn disconnect_output(&self, identifier: OutputIdentifier) -> Result<(), CompositorError> {
+        self.perform(move |state| state.disconnect_output(identifier))
+    }
+
+    pub fn maximize_window(&self, title: &str) -> Result<(), CompositorError> {
+        let title = title.to_owned();
+        self.perform(move |state| state.maximize_window(&title))
     }
 
     pub fn socket_path(&self) -> &Path {
@@ -71,6 +80,13 @@ impl RunningCompositor {
 
     pub fn activate_session(&self) -> Result<(), CompositorError> {
         self.request(CompositorRequest::ActivateSession)?
+    }
+
+    fn perform(
+        &self,
+        action: impl FnOnce(&mut HeadlessState) -> Result<(), CompositorError> + Send + 'static,
+    ) -> Result<(), CompositorError> {
+        self.request(|reply| CompositorRequest::Perform(Box::new(action), reply))?
     }
 
     fn send_input(&self, action: InputAction) -> Result<(), CompositorError> {

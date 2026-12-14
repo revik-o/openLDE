@@ -71,6 +71,15 @@ by the caller for each identifier. A record whose size is unavailable waits for 
 - `usable_area` is the logical geometry minus the reserved edges. `left` and `top` apply first, then `right` and `bottom`, each clamped to what remains, so the area can be empty but never negative.
 - Reserved edges do not affect `logical_geometry` or `output_at`.
 
+## Output removal
+
+`WindowList::follow_output_removal` (T-1044) moves windows after an output went away. `OutputRemoval` holds the removed output's area, the destination (a usable area) and, for each output that changed place, its area before and after.
+
+- A window whose centre was in `removed` moves to the destination, keeping its offset from the removed area's top left corner, and is then pushed wholly inside. Along an axis where it is larger than the destination it starts at the destination's edge. Its size never changes.
+- A window whose centre was in a shifted output's old area moves by that output's offset.
+- A maximized window on the removed output takes the destination as its maximized geometry. Its floating geometry, which it restores to, follows the two rules above on its own.
+- Only windows whose current geometry changed are returned. Stacking order, focus and window state stay; a window without geometry is skipped.
+
 ## Automatic scale
 
 `automatic_scale(pixel_width, pixel_height)` is the scale a screen starts at (ADR-0043): `min(long / 1920, short / 1080)` of the sorted sides, rounded to the nearest 0.25 and clamped to 1.0 to 3.0. Sorting the sides gives a rotated panel the same scale as an upright one. So 1920 by 1080 stays at 1.0, 2880 by 1620 gets 1.5 and 3840 by 2160 gets 2.0. It uses pixels only, not the physical size of the panel. Overrides from the configuration are T-6010.
@@ -93,6 +102,7 @@ lib.rs: use dialog_placement::DialogPlacement
 lib.rs: use output_identifier::OutputIdentifier
 lib.rs: use output_layout::OutputLayout
 lib.rs: use output_record::OutputRecord
+lib.rs: use output_removal::OutputRemoval
 lib.rs: use placement::Placement
 lib.rs: use rectangle::Rectangle
 lib.rs: use reserved_edges::ReservedEdges
@@ -117,6 +127,11 @@ output_record.rs: struct OutputRecord.pixel_height: u32
 output_record.rs: struct OutputRecord.pixel_width: u32
 output_record.rs: struct OutputRecord.refresh_millihertz: u32
 output_record.rs: struct OutputRecord.scale: f64
+output_removal.rs: impl WindowList: fn follow_output_removal(&mut self, change: OutputRemoval,) -> Vec<(WindowIdentifier, Rectangle)>
+output_removal.rs: struct OutputRemoval
+output_removal.rs: struct OutputRemoval.destination: Rectangle
+output_removal.rs: struct OutputRemoval.removed: Rectangle
+output_removal.rs: struct OutputRemoval.shifted: Vec<(Rectangle, Rectangle)>
 placement.rs: impl Placement: fn place(&self, requested_size: Size, existing_geometries: &[Rectangle]) -> Rectangle
 placement.rs: struct Placement
 rectangle.rs: struct Rectangle

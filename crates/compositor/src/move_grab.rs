@@ -17,6 +17,10 @@ impl HeldPointer for WindowMove {
         let origin = (self.initial_origin + travelled).to_i32_round::<i32>();
         state.move_window((self.window, origin.x, origin.y));
     }
+
+    fn finish(&self, state: &mut HeadlessState) {
+        state.dragged_window = None;
+    }
 }
 
 impl HeadlessState {
@@ -38,6 +42,7 @@ impl HeadlessState {
             .held(moving)
             .build();
         pointer.set_grab(self, grab, serial, Focus::Clear);
+        self.dragged_window = Some(window);
     }
 
     pub(crate) fn move_on_request(&mut self, toplevel: &ToplevelSurface, serial: Serial) {

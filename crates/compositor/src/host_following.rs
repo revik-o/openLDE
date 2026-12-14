@@ -13,6 +13,14 @@ pub(crate) type HostChange = Box<dyn FnOnce(&mut OutputRecord) + Send>;
 
 struct StopOnDrop(LoopSignal);
 
+pub(crate) fn captured_like(record: &OutputRecord) -> HeadlessOutput {
+    HeadlessOutput::builder()
+        .width(record.pixel_width)
+        .height(record.pixel_height)
+        .scale(record.scale)
+        .build()
+}
+
 impl Drop for StopOnDrop {
     fn drop(&mut self) {
         self.0.stop();
@@ -55,11 +63,7 @@ impl HeadlessState {
             .primary_record()
             .ok_or(CompositorError::Unavailable)?;
         change(&mut record);
-        let captured = HeadlessOutput::builder()
-            .width(record.pixel_width)
-            .height(record.pixel_height)
-            .scale(record.scale)
-            .build();
+        let captured = captured_like(&record);
         self.follow_output(record)?;
         self.offscreen.follow(captured);
         Ok(())

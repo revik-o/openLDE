@@ -13,6 +13,16 @@ pub(crate) fn inside(window: Rectangle, area: Rectangle) -> Rectangle {
     }
 }
 
+pub(crate) fn overlaps_any(frame: Rectangle, areas: &[Rectangle]) -> bool {
+    let shared = |(first, first_length): (i32, i32), (second, second_length): (i32, i32)| {
+        first < second.saturating_add(second_length) && second < first.saturating_add(first_length)
+    };
+    areas.iter().any(|area| {
+        shared((frame.x, frame.width), (area.x, area.width))
+            && shared((frame.y, frame.height), (area.y, area.height))
+    })
+}
+
 pub(crate) fn union(first: Rectangle, second: Rectangle) -> Rectangle {
     let left = first.x.min(second.x);
     let top = first.y.min(second.y);

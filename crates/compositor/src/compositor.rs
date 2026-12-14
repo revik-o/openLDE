@@ -164,7 +164,7 @@ fn run(
     event_loop
         .run(None, &mut state, |state| {
             state.answer_dmabuf_imports(|_| false);
-            state.schedule_retries(&loop_handle);
+            state.schedule_timers(&loop_handle);
         })
         .map_err(|_| CompositorError::Unavailable)?;
     let failure = state.failure.take();
