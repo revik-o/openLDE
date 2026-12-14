@@ -11114,12 +11114,15 @@
         "T-1086"
       ],
       "acceptance_tests": [
-        "crates/session/tests/ gains a test that a burst of identical log records from a dependency writes a bounded number of lines to the session log and standard error"
+        "crates/session/tests/log_bridge.rs::a_burst_of_identical_records_is_cut_to_the_limit",
+        "crates/session/tests/log_bridge.rs::different_records_are_limited_separately",
+        "crates/session/tests/log_bridge.rs::dropped_repeats_are_summarised_once_the_window_ends",
+        "crates/session/tests/nested_session.rs::host_loss_leaves_no_burst_of_broken_pipe_errors"
       ],
       "files": [
         "crates/session/src/",
-        "crates/session/tests/",
         "crates/session/Cargo.toml",
+        "crates/session/tests/log_bridge.rs",
         "docs/architecture/crates/session.md"
       ],
       "manual_check": null,
