@@ -8,4 +8,5 @@ pub(crate) enum DrmMessage {
     RetryDue(CrtcHandle),
     SessionPaused,
     SessionActivated,
+    ConnectorsChanged,
 }

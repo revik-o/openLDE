@@ -40,6 +40,7 @@ enum Drawn {
 #[derive(Builder)]
 pub(crate) struct DrmScreen {
     compositor: ScreenCompositor,
+    connector_identity: String,
     identifier: OutputIdentifier,
     background: Color32F,
     scale: f64,
@@ -67,7 +68,7 @@ impl DrmScreen {
                 screen_compositor(graphics, connected, (crtc, *mode))
                     .and_then(|compositor| {
                         let looks = (identifier, background, scale_of_mode(*mode));
-                        Self::first_frame(graphics, compositor, looks)
+                        Self::first_frame(graphics, (compositor, connected.identity()), looks)
                     })
                     .inspect_err(|error| {
                         warn!(connector = %name, ?mode, ?error, "DRM mode refused");
@@ -100,11 +101,12 @@ impl DrmScreen {
 
     fn first_frame(
         graphics: &mut DrmGraphics,
-        compositor: ScreenCompositor,
+        (compositor, connector_identity): (ScreenCompositor, String),
         (identifier, background, scale): (OutputIdentifier, Color32F, f64),
     ) -> Result<Self, CompositorError> {
         let mut screen = Self::builder()
             .compositor(compositor)
+            .connector_identity(connector_identity)
             .identifier(identifier)
             .background(background)
             .scale(scale)
@@ -115,6 +117,18 @@ impl DrmScreen {
 
     pub(crate) fn crtc(&self) -> CrtcHandle {
         self.compositor.crtc()
+    }
+
+    pub(crate) fn connector_identity(&self) -> &str {
+        &self.connector_identity
+    }
+
+    pub(crate) fn identifier(&self) -> OutputIdentifier {
+        self.identifier
+    }
+
+    pub(crate) fn flip_pending(&self) -> bool {
+        self.flip_pending
     }
 
     pub(crate) fn request_redraw(

@@ -15,10 +15,10 @@ use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
 use smithay::backend::renderer::multigpu::{GpuManager, MultiRenderer};
 use smithay::backend::session::libseat::{LibSeatSession, LibSeatSessionNotifier};
 use smithay::backend::session::{Event as SessionEvent, Session};
-use smithay::backend::udev::{all_gpus, primary_gpu};
+use smithay::backend::udev::{UdevBackend, UdevEvent, all_gpus, primary_gpu};
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::input::Libinput;
-use smithay::reexports::rustix::fs::OFlags;
+use smithay::reexports::rustix::fs::{Dev, OFlags};
 use smithay::utils::DeviceFd;
 use tracing::error;
 
@@ -67,6 +67,8 @@ impl DrmGraphics {
         let devices = listen_to_devices(loop_handle, &session, messages.clone())?;
         forward_session_events(loop_handle, session_events, (messages.clone(), devices))?;
         forward_device_events(loop_handle, device_events, messages.clone())?;
+        let watched = (device.device_id(), messages.clone());
+        forward_connector_events(loop_handle, &session.seat(), watched)?;
         Ok(Self::builder()
             .gpus(gpus)
             .render_node(render_node)
@@ -203,6 +205,24 @@ fn forward_device_events(
         .insert_source(device_events, move |event, _, _state| {
             if let DrmEvent::VBlank(crtc) = event {
                 let _ = messages.send(DrmMessage::FrameShown(crtc));
+            }
+        })
+        .map(drop)
+        .map_err(unavailable)
+}
+
+fn forward_connector_events(
+    loop_handle: &LoopHandle<'static, HeadlessState>,
+    seat: &str,
+    (device_in_use, messages): (Dev, Sender<DrmMessage>),
+) -> Result<(), CompositorError> {
+    let udev = UdevBackend::new(seat).map_err(unavailable)?;
+    loop_handle
+        .insert_source(udev, move |event, _, _state| {
+            if let UdevEvent::Changed { device_id } = event
+                && device_id == device_in_use
+            {
+                let _ = messages.send(DrmMessage::ConnectorsChanged);
             }
         })
         .map(drop)

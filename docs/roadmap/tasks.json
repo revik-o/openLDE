@@ -11247,8 +11247,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "Plug and unplug an external monitor twice; the new monitor lights up at its largest mode and fastest refresh, and no window is lost",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 4
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 5
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 5
+        }
+      },
       "notes": "Split from T-1044 on 2026-12-14. Smithay's UdevBackend emits UdevEvent::Changed for a DRM device when connectors change; diff the connected connectors (drm_connectors.rs) against the screens, then reuse T-1044's disconnect path. niri src/backend/tty.rs on_device_changed."
     },
     {

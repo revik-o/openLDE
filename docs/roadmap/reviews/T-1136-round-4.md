@@ -1,0 +1,3 @@
+changes required:
+
+1. `crates/compositor/src/drm_display.rs:122` breaks round 3 item 1 and the frame-completion contract in `docs/architecture/crates/compositor.md:304`. When a monitor is swapped while openLDE is inactive and seat activation is handled before the old screen's pending `FrameShown`, `resume` resets the screen before checking connectors. The reset clears `flip_pending` at `crates/compositor/src/drm_screen.rs:191`. The subsequent drop leaves the CRTC unmarked, so the replacement can queue its first frame and the old `FrameShown` can complete it early. [Smithay's compositor reset](https://github.com/Smithay/smithay/blob/57e69728632a5bff49a1f278d5fc1559e847e57e/src/backend/drm/compositor/mod.rs#L2538-L2542)

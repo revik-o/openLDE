@@ -1,3 +1,5 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use bon::Builder;
 use drm_ffi::drm_sys::{
     DRM_MODE_FLAG_PHSYNC, DRM_MODE_FLAG_PVSYNC, DRM_MODE_TYPE_USERDEF, drm_mode_modeinfo,
@@ -20,6 +22,7 @@ pub(crate) struct ConnectedConnector {
     pub(crate) connector: ConnectorInformation,
     pub(crate) crtcs: Vec<CrtcHandle>,
     pub(crate) modes: Vec<DisplayMode>,
+    pub(crate) fingerprint: u64,
 }
 
 impl ConnectedConnector {
@@ -29,6 +32,10 @@ impl ConnectedConnector {
             self.connector.interface().as_str(),
             self.connector.interface_id()
         )
+    }
+
+    pub(crate) fn identity(&self) -> String {
+        format!("{} {:016x}", self.name(), self.fingerprint)
     }
 
     pub(crate) fn free_crtc(&self, taken: &[CrtcHandle]) -> Option<CrtcHandle> {
@@ -48,14 +55,43 @@ pub(crate) fn connected_connectors(
         .iter()
         .filter_map(|handle| device.get_connector(*handle, true).ok())
         .filter(|connector| connector.state() == ConnectorState::Connected)
-        .map(|connector| {
-            ConnectedConnector::builder()
-                .crtcs(possible_crtcs(device, &resources, &connector))
-                .modes(ordered_modes(&connector))
-                .connector(connector)
-                .build()
-        })
+        .map(|connector| connected_connector(device, &resources, connector))
         .collect())
+}
+
+fn connected_connector(
+    device: &DrmDevice,
+    resources: &ResourceHandles,
+    connector: ConnectorInformation,
+) -> ConnectedConnector {
+    let modes = ordered_modes(&connector);
+    ConnectedConnector::builder()
+        .crtcs(possible_crtcs(device, resources, &connector))
+        .fingerprint(fingerprint(device, &connector, &modes))
+        .modes(modes)
+        .connector(connector)
+        .build()
+}
+
+fn fingerprint(device: &DrmDevice, connector: &ConnectorInformation, modes: &[DisplayMode]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    monitor_description(device, connector).hash(&mut hasher);
+    modes.hash(&mut hasher);
+    hasher.finish()
+}
+
+fn monitor_description(device: &DrmDevice, connector: &ConnectorInformation) -> Option<Vec<u8>> {
+    let properties = device.get_properties(connector.handle()).ok()?;
+    let (handles, values) = properties.as_props_and_values();
+    handles
+        .iter()
+        .zip(values)
+        .find(|(handle, _)| {
+            device
+                .get_property(**handle)
+                .is_ok_and(|property| property.name().to_bytes() == b"EDID")
+        })
+        .and_then(|(_, blob)| device.get_property_blob(*blob).ok())
 }
 
 fn possible_crtcs(

@@ -49,3 +49,4 @@
 | [ADR-0045](ADR-0045-titled-snapshot-shows-an-active-bar.md) | The titled title bar snapshot shows an active bar; a layout is inactive unless set active |
 | [ADR-0046](ADR-0046-nested-motion-during-a-host-scale-change.md) | Pointer motion in flight during a nested host scale change may land once at the wrong place (T-1135 upstream) |
 | [ADR-0047](ADR-0047-broken-pipe-limit-follows-the-log-bridge.md) | The host-loss test allows six Broken pipe lines once dependency errors reach the log (five from the bridge, one from winit) |
+| [ADR-0048](ADR-0048-monitor-hotplug-may-wait-for-the-kernel.md) | Monitor hotplug may wait for the kernel's forced connector probe and blocking modeset; frames, input and dispatch never wait |

@@ -1,0 +1,3 @@
+changes required:
+
+1. `crates/compositor/src/drm_display.rs:235` breaks the DRM frame-completion contract in `docs/architecture/crates/compositor.md:302`. When a dock's real modes replace its fallback mode with a page flip in flight, the hotplug handler can rebuild the screen on the same CRTC before the old flip notification is handled. `FrameShown` carries only the CRTC, so the old notification can complete the new screen's first frame and queue the next frame. The first frame's actual notification can then acknowledge that next frame before scanout, releasing the still-displayed buffer for reuse and sending frame callbacks early.

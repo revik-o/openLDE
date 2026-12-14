@@ -7,9 +7,8 @@ use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::renderer::Color32F;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::drm::control::crtc::Handle as CrtcHandle;
-use tracing::warn;
+use tracing::{info, warn};
 
-use crate::CompositorError;
 use crate::backend_loop::MessageHandler;
 use crate::compositor_state::HeadlessState;
 use crate::drm_connectors::{ConnectedConnector, connected_connectors};
@@ -17,6 +16,8 @@ use crate::drm_graphics::DrmGraphics;
 use crate::drm_message::DrmMessage;
 use crate::drm_screen::{DrmScreen, FollowUp};
 use crate::frame_retry::{RETRY_INTERVAL, schedule_after};
+use crate::stale_flips::StaleFlips;
+use crate::{CompositorError, connector_changes};
 
 const ESTIMATED_FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
@@ -31,6 +32,10 @@ pub(crate) struct DrmDisplay {
     background: Color32F,
     #[builder(default)]
     paused: bool,
+    #[builder(default)]
+    next_identifier: u64,
+    #[builder(default)]
+    stale_flips: StaleFlips,
 }
 
 impl DrmDisplay {
@@ -45,7 +50,7 @@ impl DrmDisplay {
             .scheduling(scheduling)
             .background(background)
             .build();
-        display.light_screens(state)?;
+        display.follow_connectors(state)?;
         Ok(display)
     }
 
@@ -86,6 +91,9 @@ impl DrmDisplay {
         crtc: CrtcHandle,
         state: &mut HeadlessState,
     ) -> Result<(), CompositorError> {
+        if self.stale_flips.absorb(crtc) {
+            return self.follow_connectors(state);
+        }
         let follow_up = match self.screen(crtc) {
             Some(screen) => screen.frame_shown(state)?,
             None => FollowUp::Idle,
@@ -108,40 +116,75 @@ impl DrmDisplay {
             self.graphics.activate()?;
             self.paused = false;
         }
+        let appeared = self.darken_unplugged(state)?;
         if was_paused {
             self.crtcs()
                 .into_iter()
                 .try_for_each(|crtc| self.act_on((crtc, DrmScreen::reset), state))?;
         }
-        self.light_screens(state)?;
-        self.redraw_all(state)
+        appeared.map_or(Ok(()), |appeared| self.light_appeared(&appeared, state))
     }
 
-    fn light_screens(&mut self, state: &mut HeadlessState) -> Result<(), CompositorError> {
-        if !self.screens.is_empty() || !self.graphics.is_active() {
-            return Ok(());
+    fn follow_connectors(&mut self, state: &mut HeadlessState) -> Result<(), CompositorError> {
+        let appeared = self.darken_unplugged(state)?;
+        appeared.map_or(Ok(()), |appeared| self.light_appeared(&appeared, state))
+    }
+
+    fn darken_unplugged(
+        &mut self,
+        state: &mut HeadlessState,
+    ) -> Result<Option<Vec<ConnectedConnector>>, CompositorError> {
+        if self.paused || !self.graphics.is_active() {
+            return Ok(None);
         }
-        connected_connectors(self.graphics.device())?
+        let connected = connected_connectors(self.graphics.device())?;
+        let identities: Vec<String> = connected.iter().map(ConnectedConnector::identity).collect();
+        let changes = connector_changes(&self.lit_identities(), &identities);
+        changes
+            .disappeared
+            .iter()
+            .try_for_each(|identity| self.darken_screen(identity, state))?;
+        let appeared = connected
             .into_iter()
-            .zip(0_u64..)
-            .try_for_each(|(connected, index)| {
-                self.light_screen((&connected, OutputIdentifier::new(index)), state)
-            })?;
-        if self.screens.is_empty() {
+            .filter(|connector| changes.appeared.contains(&connector.identity()))
+            .collect();
+        Ok(Some(appeared))
+    }
+
+    fn light_appeared(
+        &mut self,
+        appeared: &[ConnectedConnector],
+        state: &mut HeadlessState,
+    ) -> Result<(), CompositorError> {
+        let starting = self.next_identifier == 0;
+        let was_dark = self.screens.is_empty();
+        appeared
+            .iter()
+            .try_for_each(|connector| self.light_screen(connector, state))?;
+        if starting && self.screens.is_empty() {
             return Err(CompositorError::Unavailable);
         }
-        state.centre_pointer();
-        Ok(())
+        if was_dark {
+            state.centre_pointer();
+        }
+        self.redraw_all(state)
     }
 
     fn light_screen(
         &mut self,
-        (connected, identifier): (&ConnectedConnector, OutputIdentifier),
+        connected: &ConnectedConnector,
         state: &mut HeadlessState,
     ) -> Result<(), CompositorError> {
-        let Some(crtc) = connected.free_crtc(&self.crtcs()) else {
+        let free_crtc = connected.free_crtc(&self.crtcs());
+        if free_crtc.is_some_and(|crtc| self.stale_flips.is_awaited(crtc)) {
+            return Ok(());
+        }
+        log_change(&connected.identity(), "appeared");
+        let Some(crtc) = free_crtc else {
             return Ok(());
         };
+        let identifier = OutputIdentifier::new(self.next_identifier);
+        self.next_identifier += 1;
         let looks = (crtc, identifier, self.background);
         match DrmScreen::light(&mut self.graphics, connected, looks) {
             Ok((screen, record)) => {
@@ -153,6 +196,34 @@ impl DrmDisplay {
             }
         }
         Ok(())
+    }
+
+    fn darken_screen(
+        &mut self,
+        identity: &str,
+        state: &mut HeadlessState,
+    ) -> Result<(), CompositorError> {
+        log_change(identity, "disappeared");
+        let position = self
+            .screens
+            .iter()
+            .position(|screen| screen.connector_identity() == identity);
+        match position {
+            Some(position) => {
+                let screen = self.screens.remove(position);
+                self.stale_flips
+                    .screen_dropped(screen.crtc(), screen.flip_pending());
+                state.disconnect_output(screen.identifier())
+            }
+            None => Ok(()),
+        }
+    }
+
+    fn lit_identities(&self) -> Vec<String> {
+        self.screens
+            .iter()
+            .map(|screen| screen.connector_identity().to_owned())
+            .collect()
     }
 
     fn crtcs(&self) -> Vec<CrtcHandle> {
@@ -172,6 +243,10 @@ impl DrmDisplay {
     }
 }
 
+fn log_change(identity: &str, change: &str) {
+    info!(connector = %identity, "DRM connector {change}");
+}
+
 impl MessageHandler for DrmDisplay {
     type Message = DrmMessage;
 
@@ -186,7 +261,7 @@ impl MessageHandler for DrmDisplay {
         message: DrmMessage,
         state: &mut HeadlessState,
     ) -> Result<(), CompositorError> {
-        match message {
+        let handled = match message {
             DrmMessage::ContentChanged => self.redraw_all(state),
             DrmMessage::FrameShown(crtc) => self.frame_shown(crtc, state),
             DrmMessage::FrameDue(crtc) => {
@@ -202,6 +277,9 @@ impl MessageHandler for DrmDisplay {
                 Ok(())
             }
             DrmMessage::SessionActivated => self.resume(state),
-        }
+            DrmMessage::ConnectorsChanged => self.follow_connectors(state),
+        };
+        state.schedule_timers(&self.scheduling.0);
+        handled
     }
 }
