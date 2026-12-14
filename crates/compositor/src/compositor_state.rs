@@ -165,10 +165,12 @@ impl HeadlessState {
         if !self.connected_before && !self.offscreen.matches(&record) {
             return Err(CompositorError::Unavailable);
         }
+        let (identifier, name) = (record.identifier, record.name.clone());
         self.outputs.connect(&self.display, record)?;
         self.connected_before = true;
         self.follow_primary_capture();
         self.bring_back_windows();
+        self.return_windows(identifier, name);
         self.place_waiting_windows();
         self.announce_changes()
     }

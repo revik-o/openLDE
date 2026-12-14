@@ -7,10 +7,24 @@ pub struct OutputRemoval {
     pub removed: Rectangle,
     pub destination: Rectangle,
     #[builder(default)]
+    pub removed_output: String,
+    #[builder(default)]
     pub shifted: Vec<(Rectangle, Rectangle)>,
 }
 
 impl OutputRemoval {
+    fn displaces(&self, frame: Rectangle) -> bool {
+        holds_centre(self.removed, frame) || overlaps(frame, self.removed) && self.strands(frame)
+    }
+
+    fn strands(&self, frame: Rectangle) -> bool {
+        let carried = self.relocated(frame);
+        !self
+            .shifted
+            .iter()
+            .any(|&(_, after)| overlaps(carried, after))
+    }
+
     fn relocated(&self, frame: Rectangle) -> Rectangle {
         if holds_centre(self.removed, frame) {
             let carried = translated(frame, (self.removed, self.destination));
@@ -50,6 +64,11 @@ impl WindowList {
     ) -> Option<(WindowIdentifier, Rectangle)> {
         let identifier = record.identifier;
         let before = record.geometry()?;
+        if change.displaces(before)
+            && let Some(remembered) = self.mutable_record(identifier)
+        {
+            remembered.remember_return_place(change);
+        }
         match record.maximized_geometry {
             Some(maximized) => {
                 if let Some(floating) = self.restore(identifier) {
@@ -72,6 +91,13 @@ fn holds_centre(area: Rectangle, frame: Rectangle) -> bool {
     area.contains(middle(frame.x, frame.width), middle(frame.y, frame.height))
 }
 
+pub(crate) fn overlaps(first: Rectangle, second: Rectangle) -> bool {
+    first.x < second.x.saturating_add(second.width)
+        && second.x < first.x.saturating_add(first.width)
+        && first.y < second.y.saturating_add(second.height)
+        && second.y < first.y.saturating_add(first.height)
+}
+
 fn translated(frame: Rectangle, (origin, target): (Rectangle, Rectangle)) -> Rectangle {
     Rectangle {
         x: frame.x.saturating_add(target.x.saturating_sub(origin.x)),
@@ -80,7 +106,7 @@ fn translated(frame: Rectangle, (origin, target): (Rectangle, Rectangle)) -> Rec
     }
 }
 
-fn fitted(frame: Rectangle, area: Rectangle) -> Rectangle {
+pub(crate) fn fitted(frame: Rectangle, area: Rectangle) -> Rectangle {
     let along = |position: i32, length: i32, (start, available): (i32, i32)| {
         let last = start.saturating_add(available).saturating_sub(length);
         position.min(last).max(start)

@@ -1,5 +1,6 @@
 use bon::Builder;
 
+use crate::output_return::ReturnPlace;
 use crate::{Rectangle, WindowIdentifier, WindowState};
 
 #[derive(Builder, Clone, Debug)]
@@ -17,6 +18,8 @@ pub struct WindowRecord {
     pub(crate) maximized_geometry: Option<Rectangle>,
     #[builder(skip)]
     pub(crate) parent: Option<WindowIdentifier>,
+    #[builder(skip)]
+    pub(crate) return_place: Option<ReturnPlace>,
 }
 
 impl WindowRecord {

@@ -65,8 +65,14 @@ impl HeadlessState {
     }
 
     fn move_window(&mut self, moved: (WindowIdentifier, i32, i32)) {
-        if let Some(area) = self.outputs.bounds() {
-            self.windows.move_frame(moved, area);
+        let Some(area) = self.outputs.bounds() else {
+            return;
+        };
+        let (window, ..) = moved;
+        let before = self.windows.frame(window);
+        self.windows.move_frame(moved, area);
+        if self.windows.frame(window) != before {
+            self.windows.forget_return_place(window);
         }
     }
 }

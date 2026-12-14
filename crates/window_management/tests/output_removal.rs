@@ -1,21 +1,11 @@
 mod geometry_support;
+mod placed_support;
 mod support;
 
 use geometry_support::rectangle;
-use openlde_window_management::{OutputRemoval, Rectangle, WindowIdentifier, WindowList};
-use support::{list_with_windows, stacked_identifiers};
-
-fn list_with_geometries(geometries: &[Rectangle]) -> WindowList {
-    let numbers: Vec<u64> = (1..).take(geometries.len()).collect();
-    let mut list = list_with_windows(&numbers);
-    numbers
-        .into_iter()
-        .zip(geometries)
-        .for_each(|(number, &geometry)| {
-            list.set_geometry(WindowIdentifier::new(number), geometry);
-        });
-    list
-}
+use openlde_window_management::{OutputRemoval, WindowIdentifier};
+use placed_support::list_with_geometries;
+use support::stacked_identifiers;
 
 fn removal_of_a_larger_output() -> OutputRemoval {
     OutputRemoval::builder()

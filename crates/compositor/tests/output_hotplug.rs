@@ -1,44 +1,31 @@
+mod buffer_support;
 mod output_hotplug_support;
+mod registry_support;
 mod screens_support;
 mod temporary_compositor;
 mod temporary_compositor_stop;
+mod toplevel_support;
 
 use std::collections::BTreeMap;
 use std::thread::sleep;
 use std::time::Duration;
 
-use openlde_compositor::RunningCompositor;
-use openlde_end_to_end_testing::{TestClient, TestWindow};
+use openlde_end_to_end_testing::TestClient;
 use openlde_window_management::{OutputIdentifier, Rectangle};
 use output_hotplug_support::OutputWatcher;
 use output_hotplug_support::frames::{
     capture_with_pointer_at, differing_pixels, first_foreground_pixel,
 };
-use output_hotplug_support::records::{Placement, filling, output, single_screen};
+use output_hotplug_support::records::{filling, output, single_screen};
+use output_hotplug_support::returning::stranded_window_replugged;
+use output_hotplug_support::returning::{maximized_window_replugged, moved_window_replugged};
 use output_hotplug_support::window_driver::{
-    STRANDED, WIDE_SIZE, drag_right, drag_to, lies_inside, open_window, settle, start_drag,
-    strand_windows,
+    LEFT_BUTTON, STRANDED, WIDE_SIZE, WINDOW, WINDOW_TITLE, drag_right, drag_to, lies_inside,
+    maximize_on_second_output, open_window, placement, settle, start_drag, strand_windows,
 };
 use screens_support::{start_screens, start_with_outputs};
 
-const LEFT_BUTTON: u32 = 0x110;
-const WINDOW_TITLE: &str = "Hotplugged";
-const WINDOW: (&str, (u32, u32)) = (WINDOW_TITLE, (200, 100));
 const RETIREMENT_WAIT: Duration = Duration::from_secs(12);
-
-fn maximize_on_second_output(running: &RunningCompositor) -> Option<(TestClient, TestWindow)> {
-    let mut client = TestClient::connect(running.socket_path()).ok()?;
-    let window = open_window(&mut client, WINDOW)?;
-    drag_right(running, (&mut client, &window), (WINDOW_TITLE, 1280))?;
-    running.maximize_window(WINDOW_TITLE).ok()?;
-    settle(&mut client)?;
-    Some((client, window))
-}
-
-fn placement(running: &RunningCompositor, window: &TestWindow) -> Placement {
-    let frame = running.window_frame(WINDOW_TITLE).ok().flatten();
-    (window.latest_configure_size(), frame)
-}
 
 #[test]
 fn removing_headless_output_reconfigures_clients() {
@@ -288,4 +275,25 @@ fn removing_the_last_output_leaves_only_the_background_in_captures() {
         "without outputs the capture must show only the background and the window must keep its frame"
     );
     running.stop().expect("stop compositor");
+}
+
+#[test]
+fn a_returning_output_gets_its_maximized_window_back() {
+    let (seen, expected) = maximized_window_replugged().expect("replug the second output");
+    assert_eq!(seen, expected, "the window must come back maximized");
+}
+
+#[test]
+fn a_window_moved_after_the_removal_stays() {
+    let (seen, expected) = moved_window_replugged().expect("replug the second output");
+    assert_eq!(seen, expected, "only the window left alone must return");
+}
+
+#[test]
+fn a_window_centred_outside_every_output_returns_to_its_old_place() {
+    let (seen, expected) = stranded_window_replugged().expect("replug the second output");
+    assert_eq!(
+        seen, expected,
+        "the window must return to its place on the second output"
+    );
 }

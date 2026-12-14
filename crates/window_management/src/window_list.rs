@@ -40,6 +40,9 @@ impl WindowList {
         let minimized = record.state == WindowState::Minimized;
         let replaced = self.take_record(|existing| existing.identifier == identifier);
         record.parent = replaced.as_ref().and_then(|previous| previous.parent);
+        record.return_place = replaced
+            .as_ref()
+            .and_then(|previous| previous.return_place.clone());
         self.records.push(record);
         if replaced.is_some() {
             self.raise_with_descendants(identifier);
@@ -177,7 +180,14 @@ impl WindowList {
             .position(|record| record.identifier == identifier)
     }
 
-    fn mutable_record(&mut self, identifier: WindowIdentifier) -> Option<&mut WindowRecord> {
+    pub(crate) fn mutable_records(&mut self) -> impl Iterator<Item = &mut WindowRecord> {
+        self.records.iter_mut()
+    }
+
+    pub(crate) fn mutable_record(
+        &mut self,
+        identifier: WindowIdentifier,
+    ) -> Option<&mut WindowRecord> {
         let index = self.position(identifier)?;
         self.records.get_mut(index)
     }

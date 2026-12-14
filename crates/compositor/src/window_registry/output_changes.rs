@@ -1,5 +1,5 @@
 use openlde_window_management::{
-    OutputRemoval, Rectangle, WindowIdentifier, WindowRecord, WindowState,
+    Rectangle, WindowIdentifier, WindowList, WindowRecord, WindowState,
 };
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State;
 
@@ -7,11 +7,17 @@ use super::WindowRegistry;
 use crate::frame_bounds::{inside, overlaps_any};
 
 impl WindowRegistry {
-    pub(crate) fn follow_output_removal(&mut self, change: OutputRemoval) {
-        self.windows
-            .follow_output_removal(change)
+    pub(crate) fn follow(
+        &mut self,
+        change: impl FnOnce(&mut WindowList) -> Vec<(WindowIdentifier, Rectangle)>,
+    ) {
+        change(&mut self.windows)
             .into_iter()
             .for_each(|(identifier, frame)| self.apply_frame(identifier, frame));
+    }
+
+    pub(crate) fn forget_return_place(&mut self, identifier: WindowIdentifier) {
+        self.windows.forget_return_place(identifier);
     }
 
     pub(crate) fn bring_back(&mut self, outputs: &[Rectangle], destination: Rectangle) {
@@ -50,6 +56,7 @@ impl WindowRegistry {
     }
 
     pub(crate) fn maximize(&mut self, identifier: WindowIdentifier, usable_area: Rectangle) {
+        self.forget_return_place(identifier);
         if let Some(frame) = self.windows.maximize(identifier, usable_area) {
             self.apply_frame(identifier, frame);
         }

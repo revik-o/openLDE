@@ -1860,3 +1860,35 @@ The implementation follows ADR-0049, so this test fails and `scripts/check` is r
 
 Answer: (lead, 2026-12-14) A. The lead misread the test's hotspot when writing ADR-0049; its
 Consequences are corrected. Renumbered from Q-0078, which main already uses.
+
+## Q-0080 (2026-12-14) T-1139: one file outside the brief (implementer)
+
+The brief lets `compositor_state.rs` and `output_removal.rs` change, but the `WindowList` is a
+private field of `WindowRegistry`, so neither can call `follow_output_return` or
+`forget_return_place` on its own. In
+`crates/compositor/src/window_registry/output_changes.rs` the implementer turned the removal's
+forwarding method into `follow`, which serves removal and return, and added
+`forget_return_place` (also called by `maximize`).
+
+- A (recommended): accept the file as part of the brief.
+- B: name another place for these methods.
+
+Answer: (lead, 2026-12-14) A. The brief now allows `crates/compositor/src/window_registry/`
+and the shared test helper in `crates/window_management/tests/`.
+
+## Q-0081 (2026-12-14) T-1139: fitting a returned frame against the old place (test author)
+
+The brief's public interface says a returned floating frame is "fitted inside" the returning
+output. The lead's round 1 test (outputs 1280x1080 and 1024x768, a 400x200 window at
+(1400, 700)) expects the window back at (1400, 700), where it hangs below the second output.
+The present `fitted` call would return it to (1400, 568), so recording the return place alone
+does not make the test pass.
+
+- A (recommended): fit only when the returning output's size differs from the removed one's, so
+  the same monitor gives the exact old place and a changed one still keeps the window inside.
+- B: fit only a frame that would not overlap the returning output at all.
+- C: keep fitting always and change the test's expected place to (1400, 568).
+
+The test is written for the lead's expectation, which A and B both meet.
+
+Answer:

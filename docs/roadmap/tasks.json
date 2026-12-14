@@ -11409,8 +11409,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "Maximize a window on an external monitor, unplug it (the window moves to the laptop), plug it back: the window returns to the external monitor, still maximized.",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 3
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1136-round-1.md item 1. Match the returning output by connector name (the OutputRecord name); remember each displaced window's output name, geometry and state until that output returns or the user moves the window."
     }
   ]

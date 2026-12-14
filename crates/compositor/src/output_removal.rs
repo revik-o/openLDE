@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use openlde_window_management::{OutputIdentifier, OutputLayout, OutputRemoval, Rectangle};
+use openlde_window_management::{
+    OutputIdentifier, OutputLayout, OutputRemoval, OutputReturn, Rectangle,
+};
 use smithay::backend::input::InputTime;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::utils::SERIAL_COUNTER;
@@ -20,12 +22,13 @@ impl HeadlessState {
     ) -> Result<(), CompositorError> {
         let before = self.outputs.areas();
         let (output, global) = self.outputs.disconnect(&self.display, identifier)?;
+        let name = output.name();
         self.retired_outputs.retire(output, global);
         self.headless_screens.forget(identifier);
         self.follow_primary_capture();
         if let Some(removed) = area_of(&before, identifier) {
             self.end_displaced_move(removed);
-            self.move_windows_off(removed, &before);
+            self.move_windows_off((removed, name), &before);
         }
         self.keep_pointer_on_outputs();
         self.refresh_title_bars(None);
@@ -89,7 +92,27 @@ impl HeadlessState {
         }
     }
 
-    fn move_windows_off(&mut self, removed: Rectangle, before: &[(OutputIdentifier, Rectangle)]) {
+    pub(crate) fn return_windows(&mut self, identifier: OutputIdentifier, name: String) {
+        let Some(area) = area_of(&self.outputs.areas(), identifier) else {
+            return;
+        };
+        let Some(usable_area) = self.outputs.usable_area_holding(area) else {
+            return;
+        };
+        let change = OutputReturn::builder()
+            .output(name)
+            .area(area)
+            .usable_area(usable_area)
+            .build();
+        self.windows
+            .follow(|windows| windows.follow_output_return(change));
+    }
+
+    fn move_windows_off(
+        &mut self,
+        (removed, name): (Rectangle, String),
+        before: &[(OutputIdentifier, Rectangle)],
+    ) {
         let after = self.outputs.areas();
         let Some(destination) = self.outputs.primary_area(OutputLayout::usable_area) else {
             return;
@@ -101,9 +124,11 @@ impl HeadlessState {
         let change = OutputRemoval::builder()
             .removed(removed)
             .destination(destination)
+            .removed_output(name)
             .shifted(shifted)
             .build();
-        self.windows.follow_output_removal(change);
+        self.windows
+            .follow(|windows| windows.follow_output_removal(change));
         self.bring_back_windows();
     }
 

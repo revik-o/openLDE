@@ -80,6 +80,16 @@ by the caller for each identifier. A record whose size is unavailable waits for 
 - A maximized window on the removed output takes the destination as its maximized geometry. Its floating geometry, which it restores to, follows the two rules above on its own.
 - Only windows whose current geometry changed are returned. Stacking order, focus and window state stay; a window without geometry is skipped.
 
+## Output return
+
+`WindowList::follow_output_return` (T-1139) brings windows back to an output that is connected again. Outputs are matched by name, so `OutputRemoval::removed_output` and `OutputReturn::output` hold the same connector name.
+
+- `follow_output_removal` gives a return place to every window it moves off `removed`, even when its geometry stays: a window whose centre was in `removed`, and a window whose frame overlapped `removed` and overlaps no remaining output (the after areas in `shifted`), which the caller brings back. The place is recorded before any move and holds the output name, the offset of its floating frame from that area's top left corner and whether it was maximized. A window holds at most one place. It keeps the first one, so a window displaced twice still returns to where the user last put it.
+- A returning window takes its floating frame at the remembered offset from the new area's origin. That place is kept exactly while the frame overlaps the area, also when it hangs over an edge or the area's size changed (Q-0081, option B). A frame that would miss the area altogether is fitted inside it. Both use the current size, because a client may have resized itself since the removal.
+- A window remembered as maximized is maximized to `usable_area`. A minimized one stays minimized.
+- The places of that output are forgotten, places of other outputs stay, and only windows whose current geometry changed are returned. Stacking order and focus stay.
+- `forget_return_place` drops the place of one window; callers use it for every change the user makes. `set_geometry`, `maximize` and `restore` keep the place, because following outputs uses them too. Replacing a record with `add` keeps it, and `remove` drops it with the record.
+
 ## Automatic scale
 
 `automatic_scale(pixel_width, pixel_height)` is the scale a screen starts at (ADR-0043): `min(long / 1920, short / 1080)` of the sorted sides, rounded to the nearest 0.25 and clamped to 1.0 to 3.0. Sorting the sides gives a rotated panel the same scale as an upright one. So 1920 by 1080 stays at 1.0, 2880 by 1620 gets 1.5 and 3840 by 2160 gets 2.0. It uses pixels only, not the physical size of the panel. Overrides from the configuration are T-6010.
@@ -103,6 +113,7 @@ lib.rs: use output_identifier::OutputIdentifier
 lib.rs: use output_layout::OutputLayout
 lib.rs: use output_record::OutputRecord
 lib.rs: use output_removal::OutputRemoval
+lib.rs: use output_return::OutputReturn
 lib.rs: use placement::Placement
 lib.rs: use rectangle::Rectangle
 lib.rs: use reserved_edges::ReservedEdges
@@ -131,7 +142,14 @@ output_removal.rs: impl WindowList: fn follow_output_removal(&mut self, change: 
 output_removal.rs: struct OutputRemoval
 output_removal.rs: struct OutputRemoval.destination: Rectangle
 output_removal.rs: struct OutputRemoval.removed: Rectangle
+output_removal.rs: struct OutputRemoval.removed_output: String
 output_removal.rs: struct OutputRemoval.shifted: Vec<(Rectangle, Rectangle)>
+output_return.rs: impl WindowList: fn follow_output_return(&mut self, change: OutputReturn,) -> Vec<(WindowIdentifier, Rectangle)>
+output_return.rs: impl WindowList: fn forget_return_place(&mut self, identifier: WindowIdentifier)
+output_return.rs: struct OutputReturn
+output_return.rs: struct OutputReturn.area: Rectangle
+output_return.rs: struct OutputReturn.output: String
+output_return.rs: struct OutputReturn.usable_area: Rectangle
 placement.rs: impl Placement: fn place(&self, requested_size: Size, existing_geometries: &[Rectangle]) -> Rectangle
 placement.rs: struct Placement
 rectangle.rs: struct Rectangle
