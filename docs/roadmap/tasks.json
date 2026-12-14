@@ -11088,8 +11088,8 @@
         "T-1129"
       ],
       "acceptance_tests": [
-        "crates/end_to_end_testing/ gains test client calls to set a cursor surface with a buffer and a hotspot and to report the outputs that surface entered",
-        "crates/compositor/tests/ gains a test that a client cursor with a nonzero hotspot near an output boundary enters the output where it is drawn"
+        "crates/compositor/tests/cursor_outputs.rs::a_cursor_near_an_edge_enters_the_output_its_hotspot_reaches_into",
+        "crates/compositor/tests/cursor_outputs.rs::a_cursor_with_a_zero_hotspot_stays_on_one_output"
       ],
       "files": [
         "crates/compositor/src/",
