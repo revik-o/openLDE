@@ -11357,7 +11357,8 @@
       "acceptance_tests": [
         "crates/shell_interface/tests/approved_image/mod.rs writes snapshots under a per-test temporary directory, not a fixed title_bar_snapshot directory",
         "crates/compositor/tests/window_list_support/mod.rs gives each RenamableWindow its own buffer file",
-        "process_runtime_directory is removed with its test and public-interface entry, or docs/architecture/crates/end_to_end_testing.md says only its own test uses it"
+        "process_runtime_directory is removed with its test and public-interface entry, or docs/architecture/crates/end_to_end_testing.md says only its own test uses it",
+        "crates/end_to_end_testing/src/surface_session.rs reuses one wp_viewporter binding per test client (or destroys it with the session); single-pixel buffers and viewports are destroyed after use (T-1040 review round 3 follow-up)"
       ],
       "files": [
         "crates/shell_interface/tests/",
@@ -11369,7 +11370,7 @@
       "manual_check": null,
       "status": "todo",
       "routing": {},
-      "notes": "From docs/roadmap/reviews/T-1137-round-1.md follow-ups 1 to 3. Test author, plus an implementer only if the helper is removed from the crate."
+      "notes": "From docs/roadmap/reviews/T-1137-round-1.md follow-ups 1 to 3. Test author, plus an implementer only if the helper is removed from the crate. T-1040 round 3 follow-up added 2026-12-15."
     },
     {
       "id": "T-2057",
