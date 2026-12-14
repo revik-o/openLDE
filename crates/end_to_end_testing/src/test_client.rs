@@ -10,9 +10,11 @@ use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
 use crate::OutputDescription;
 use crate::connection_wait::ClientConnection;
+use crate::cursor_image::CursorImage;
 use crate::cursor_shape::CursorShape;
 use crate::deadlines::OPEN_WINDOW_DEADLINE;
 use crate::output_events::OutputEvents;
+use crate::presentation_feedback::PresentationFeedback;
 use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
 use crate::surface_session::SurfaceSession;
@@ -131,12 +133,32 @@ impl TestClient {
         self.pointer_queue()?.set_cursor_surface()
     }
 
+    pub fn set_cursor_image(&mut self, image: CursorImage) -> Result<(), TestClientError> {
+        self.pointer_queue()?.set_cursor_image(image)
+    }
+
+    pub fn cursor_outputs(&self) -> Vec<String> {
+        self.read_queue(WindowQueue::cursor_outputs)
+    }
+
+    pub fn cursor_badge_outputs(&self) -> Vec<String> {
+        self.read_queue(WindowQueue::cursor_badge_outputs)
+    }
+
     pub fn destroy_cursor_surface(&mut self) -> Result<(), TestClientError> {
         self.pointer_queue()?.destroy_cursor_surface()
     }
 
     pub fn cursor_frame_callback_done(&self) -> bool {
         matches!(&self.window_queue, Some(queue) if queue.cursor_frame_callback_done())
+    }
+
+    pub fn request_cursor_presentation_feedback(&mut self) -> Result<(), TestClientError> {
+        self.pointer_queue()?.request_cursor_presentation_feedback()
+    }
+
+    pub fn cursor_presentation_feedback(&self) -> Option<PresentationFeedback> {
+        self.read_queue(WindowQueue::cursor_presentation_feedback)
     }
 
     pub fn keymap_text(&self) -> Option<String> {

@@ -216,7 +216,13 @@ one image in magenta.
 
 `TestClient::set_cursor_surface` gives the pointer a cursor surface of its own (T-1020, review round 1): it creates a `wl_surface`, attaches an 8 by 8 opaque white `Argb8888` buffer, sends `wl_pointer.set_cursor` with the latest pointer serial, requests `wl_surface.frame` and commits, then ends in a roundtrip. `cursor_frame_callback_done` reports whether the compositor has fired that frame callback; the flag is shared with no window, so it stays `false` when no cursor surface was set. The same preconditions as `set_cursor_shape` apply.
 
-`TestClient::destroy_cursor_surface` destroys the `wl_surface` the latest `set_cursor_surface` created, without another `set_cursor`, so the client keeps the pointer focus and the compositor is left with a dead cursor surface (T-1101). It ends in a roundtrip and fails with an `InputOutput` error that names the cursor surface when none is left to destroy.
+`TestClient::set_cursor_image` does the same with a `CursorImage`, whose builder takes the buffer size and the hotspot sent with `wl_pointer.set_cursor` (T-1132). It ends in two roundtrips, so the `wl_surface.enter` and `leave` events the compositor sends after handling the commit have arrived when the call returns. `cursor_outputs` names, in the order they were entered, the outputs whose `wl_surface.enter` the latest cursor surface received and has not left; it is empty when there is no cursor surface. The window queue binds every `wl_output` advertised when it starts, at version 4 at most, to learn these names, so an output connected later is not named.
+
+`request_cursor_presentation_feedback` asks `wp_presentation` for feedback on the latest cursor surface, commits it and ends in a roundtrip; `cursor_presentation_feedback` returns the outcome, `None` while none has arrived (T-1132). The request fails with `InputOutput` when there is no cursor surface; without the `wp_presentation` global it asks for nothing.
+
+`CursorImage::badge` takes an optional `CursorBadge`, whose builder takes a buffer size and a position (T-1132). `set_cursor_image` then gives the cursor surface a subsurface there, with an opaque white buffer, before it commits the cursor surface. `cursor_badge_outputs` names the outputs the badge of the latest cursor image entered and has not left, as `cursor_outputs` does for the cursor surface; it is empty for an image without a badge.
+
+`TestClient::destroy_cursor_surface` destroys the `wl_surface` the latest `set_cursor_surface` or `set_cursor_image` created, without another `set_cursor`, so the client keeps the pointer focus and the compositor is left with a dead cursor surface (T-1101). It ends in a roundtrip and fails with an `InputOutput` error that names the cursor surface when none is left to destroy.
 
 `TestClient::request_move` sends `xdg_toplevel.move` for a window with the client's seat and a serial the caller chooses, then ends in a roundtrip, so the compositor has handled the request when the call returns (T-1092). `latest_press_serial` returns the serial of the latest `wl_pointer.button` press the client received on any of its windows; it is kept apart from the shared latest serial because a press that raises a window is followed by a `wl_keyboard.enter` with a newer serial. Tests pass a current, a released or another window's press serial to check which move requests the compositor honours. `request_move` fails with `InputOutput` (a missing global) before a window was opened.
 
@@ -377,6 +383,8 @@ colour.rs: impl Colour: fn with_alpha(self, alpha: u8) -> Self
 colour.rs: struct Colour
 comparison_outcome.rs: enum ComparisonOutcome { Match, SizeMismatch{ actual:(u32, u32), approved:(u32, u32), }, Mismatch{ differing_region: Rectangle, differing_pixels: usize, } }
 constraint_adjustment.rs: enum ConstraintAdjustment { None, SlideX, SlideY, FlipX, FlipY, ResizeX, ResizeY }
+cursor_badge.rs: struct CursorBadge
+cursor_image.rs: struct CursorImage
 cursor_shape.rs: enum CursorShape { Default, Text }
 deadlines.rs: const EXIT_DEADLINE: Duration
 deadlines.rs: const OPEN_WINDOW_DEADLINE: Duration
@@ -394,6 +402,8 @@ lib.rs: use captured_process::CapturedProcess
 lib.rs: use colour::Colour
 lib.rs: use comparison_outcome::ComparisonOutcome
 lib.rs: use constraint_adjustment::ConstraintAdjustment
+lib.rs: use cursor_badge::CursorBadge
+lib.rs: use cursor_image::CursorImage
 lib.rs: use cursor_shape::CursorShape
 lib.rs: use deadlines::EXIT_DEADLINE
 lib.rs: use deadlines::OPEN_WINDOW_DEADLINE
@@ -470,7 +480,10 @@ test_binary_run.rs: impl TestBinaryRun: fn start(&self) -> InputOutputResult<Cap
 test_binary_run.rs: struct TestBinaryRun
 test_client.rs: impl TestClient: fn commit_window_size(&mut self, window: &TestWindow, size:(u32, u32),) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
+test_client.rs: impl TestClient: fn cursor_badge_outputs(&self) -> Vec<String>
 test_client.rs: impl TestClient: fn cursor_frame_callback_done(&self) -> bool
+test_client.rs: impl TestClient: fn cursor_outputs(&self) -> Vec<String>
+test_client.rs: impl TestClient: fn cursor_presentation_feedback(&self) -> Option<PresentationFeedback>
 test_client.rs: impl TestClient: fn destroy_cursor_surface(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn dispatch_pending(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn global_interfaces(&self) -> Result<Vec<String>, TestClientError>
@@ -481,9 +494,11 @@ test_client.rs: impl TestClient: fn latest_press_serial(&self) -> u32
 test_client.rs: impl TestClient: fn open_window(&mut self, request: &WindowRequest) -> Result<TestWindow, TestClientError>
 test_client.rs: impl TestClient: fn outputs(&self) -> Result<Vec<OutputDescription>, TestClientError>
 test_client.rs: impl TestClient: fn registry_states(&self) -> Vec<Weak<dyn Any + Send + Sync>>
+test_client.rs: impl TestClient: fn request_cursor_presentation_feedback(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_fullscreen(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_move(&mut self, window: &TestWindow, serial: u32,) -> Result<(), TestClientError>
+test_client.rs: impl TestClient: fn set_cursor_image(&mut self, image: CursorImage) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_surface(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn surface_session(&self) -> Result<SurfaceSession, TestClientError>

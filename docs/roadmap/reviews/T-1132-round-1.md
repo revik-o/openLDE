@@ -1,0 +1,2 @@
+changes required:
+1. `crates/compositor/src/surface_outputs.rs:27` breaks the brief’s requirement that output membership follow where the cursor is drawn. When a user moves a client cursor along a 2×/1× monitor boundary, output membership rounds the hotspot-adjusted origin in logical pixels while rendering rounds it after scaling. In a headless probe, a 32×32 cursor at x=1949.6 with hotspot x=30 painted the last column of the 2× output, but the client received `wl_surface.enter` only for the 1× output.

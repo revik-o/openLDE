@@ -11122,8 +11122,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 7
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 8
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 8
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1129-round-2.md and Q-0071: surface_outputs.rs takes the pointer position as the cursor surface origin, ignoring the hotspot. T-1084 round 1 tried a fix without a test; the review sent it here."
     },
     {

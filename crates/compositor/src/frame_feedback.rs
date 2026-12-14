@@ -36,7 +36,8 @@ impl HeadlessState {
             let mut feedback = OutputPresentationFeedback::new(&output);
             self.shown_surfaces().for_each(|placed| {
                 self.send_frame_callbacks(&placed, (&output, time));
-                collect_feedback(&placed.0, (&output, states), &mut feedback);
+                let source = (&placed.0, self.cursor_takes_feedback(&placed, &output));
+                collect_feedback(source, (&output, states), &mut feedback);
             });
             feedback.presented::<_, Monotonic>(
                 self.clock.now(),
@@ -58,7 +59,7 @@ impl HeadlessState {
 }
 
 fn collect_feedback(
-    surface: &WlSurface,
+    (surface, cursor_decision): (&WlSurface, Option<bool>),
     (output, states): (&Output, &RenderElementStates),
     feedback: &mut OutputPresentationFeedback,
 ) {
@@ -66,8 +67,8 @@ fn collect_feedback(
         surface,
         feedback,
         |tree_surface, _| {
-            states
-                .element_was_presented(tree_surface)
+            cursor_decision
+                .unwrap_or_else(|| states.element_was_presented(tree_surface))
                 .then(|| output.clone())
         },
         |_, _| Kind::empty(),

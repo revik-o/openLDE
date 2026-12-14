@@ -4,9 +4,11 @@ use wayland_client::QueueHandle;
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
 use crate::connection_wait::{ClientConnection, synchronize};
+use crate::cursor_image::CursorImage;
 use crate::cursor_shape::CursorShape;
 use crate::deadlines::COMMIT_DEADLINE;
 use crate::object_queue::ObjectQueue;
+use crate::presentation_feedback::PresentationFeedback;
 use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
 use crate::test_client_error::TestClientError;
@@ -117,8 +119,29 @@ impl WindowQueue {
         self.change_cursor(WindowDispatch::request_cursor_surface)
     }
 
+    pub(crate) fn set_cursor_image(&mut self, image: CursorImage) -> Result<(), TestClientError> {
+        self.change_cursor(|state, handle| state.request_cursor_image(image, handle))?;
+        self.objects.roundtrip()
+    }
+
+    pub(crate) fn cursor_outputs(&self) -> Vec<String> {
+        self.objects.state().cursor_output_names()
+    }
+
+    pub(crate) fn cursor_badge_outputs(&self) -> Vec<String> {
+        self.objects.state().cursor_badge_output_names()
+    }
+
     pub(crate) fn destroy_cursor_surface(&mut self) -> Result<(), TestClientError> {
         self.change_cursor(|state, _| state.request_cursor_surface_destruction())
+    }
+
+    pub(crate) fn request_cursor_presentation_feedback(&mut self) -> Result<(), TestClientError> {
+        self.change_cursor(|state, _| state.request_cursor_presentation_feedback())
+    }
+
+    pub(crate) fn cursor_presentation_feedback(&self) -> Option<PresentationFeedback> {
+        self.objects.state().cursor_frames().feedback()
     }
 
     fn change_cursor(

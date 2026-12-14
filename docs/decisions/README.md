@@ -50,3 +50,4 @@
 | [ADR-0046](ADR-0046-nested-motion-during-a-host-scale-change.md) | Pointer motion in flight during a nested host scale change may land once at the wrong place (T-1135 upstream) |
 | [ADR-0047](ADR-0047-broken-pipe-limit-follows-the-log-bridge.md) | The host-loss test allows six Broken pipe lines once dependency errors reach the log (five from the bridge, one from winit) |
 | [ADR-0048](ADR-0048-monitor-hotplug-may-wait-for-the-kernel.md) | Monitor hotplug may wait for the kernel's forced connector probe and blocking modeset; frames, input and dispatch never wait |
+| [ADR-0049](ADR-0049-cursor-frame-callbacks-follow-the-pointer-output.md) | A cursor's frame callbacks come from the output under the pointer; its output membership follows the drawn pixels per surface |

@@ -1,0 +1,2 @@
+changes required:
+1. `crates/compositor/src/frame_feedback.rs:70` breaks ADR-0049’s presentation feedback rule. When the cursor root in the existing seam test requests feedback, TEST-1 draws the root but is filtered out, and TEST-2 draws only the badge, so neither output takes the root’s feedback. A headless probe confirmed that TEST-2 completed the root’s frame callback while its presentation feedback remained pending. Cover this case and ensure the pointer output resolves the feedback.

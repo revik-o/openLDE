@@ -1,27 +1,39 @@
+use std::mem::replace;
 use std::sync::Mutex;
 
+use bon::Builder;
 use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
 use smithay::backend::renderer::{ImportAll, ImportMem, Renderer};
 use smithay::input::pointer::{CursorImageAttributes, CursorImageStatus};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{IsAlive, Logical, Point};
+use smithay::utils::{IsAlive, Logical, Physical, Point};
 use smithay::wayland::compositor::with_states;
 
 use crate::cursor_images::CursorImages;
 use crate::scene_element::SceneElement;
 
+#[derive(Builder)]
 pub(crate) struct PointerCursor {
     images: CursorImages,
     status: CursorImageStatus,
+    #[builder(default)]
+    surfaces_given_outputs: Vec<WlSurface>,
 }
 
 impl PointerCursor {
     pub(crate) fn load() -> Self {
-        Self {
-            images: CursorImages::load(),
-            status: CursorImageStatus::default_named(),
-        }
+        Self::builder()
+            .images(CursorImages::load())
+            .status(CursorImageStatus::default_named())
+            .build()
+    }
+
+    pub(crate) fn replace_surfaces_given_outputs(
+        &mut self,
+        surfaces: Vec<WlSurface>,
+    ) -> Vec<WlSurface> {
+        replace(&mut self.surfaces_given_outputs, surfaces)
     }
 
     pub(crate) fn show(&mut self, status: CursorImageStatus) {
@@ -83,6 +95,24 @@ where
     Backend: Renderer + ImportAll + ImportMem,
     Backend::TextureId: Send + Clone + 'static,
 {
+    let origin = cursor_pixel_origin(surface, location, scale);
+    render_elements_from_surface_tree(renderer, surface, origin, scale, 1.0, Kind::Unspecified)
+}
+
+pub(crate) fn cursor_pixel_origin(
+    surface: &WlSurface,
+    pointer_location: Point<f64, Logical>,
+    scale: f64,
+) -> Point<i32, Physical> {
+    cursor_origin(surface, pointer_location)
+        .to_physical(scale)
+        .to_i32_round()
+}
+
+pub(crate) fn cursor_origin(
+    surface: &WlSurface,
+    pointer_location: Point<f64, Logical>,
+) -> Point<f64, Logical> {
     let hotspot = with_states(surface, |states| {
         states
             .data_map
@@ -91,8 +121,5 @@ where
             .map(|attributes| attributes.hotspot)
     })
     .unwrap_or_default();
-    let origin = (location - hotspot.to_f64())
-        .to_physical(scale)
-        .to_i32_round();
-    render_elements_from_surface_tree(renderer, surface, origin, scale, 1.0, Kind::Unspecified)
+    pointer_location - hotspot.to_f64()
 }

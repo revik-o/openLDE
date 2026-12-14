@@ -3,6 +3,8 @@ use std::io::Error as InputOutputError;
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_pointer::WlPointer;
 use wayland_client::protocol::wl_shm::Format;
+use wayland_client::protocol::wl_subcompositor::{Event as SubcompositorEvent, WlSubcompositor};
+use wayland_client::protocol::wl_subsurface::{Event as SubsurfaceEvent, WlSubsurface};
 use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_device_v1::{
@@ -13,6 +15,9 @@ use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_manager_v1:
 };
 
 use crate::colour::Colour;
+use crate::cursor_badge::CursorBadge;
+use crate::cursor_image::CursorImage;
+use crate::cursor_membership::CursorMembership;
 use crate::cursor_shape::CursorShape;
 use crate::flush_requests::flush_requests;
 use crate::shared_memory_buffer::SharedMemoryBuffer;
@@ -51,35 +56,86 @@ impl WindowDispatch {
         &mut self,
         queue: &QueueHandle<Self>,
     ) -> Result<(), TestClientError> {
+        let image = CursorImage::builder()
+            .size((CURSOR_EDGE, CURSOR_EDGE))
+            .hotspot((0, 0))
+            .build();
+        self.request_cursor_image(image, queue)
+    }
+
+    pub(crate) fn request_cursor_image(
+        &mut self,
+        image: CursorImage,
+        queue: &QueueHandle<Self>,
+    ) -> Result<(), TestClientError> {
         let (compositor, _) = self.surface_globals()?;
         let pointer = self.cursor_pointer()?;
-        let surface = compositor.create_surface(queue, ());
-        let buffer = self.cursor_buffer(queue)?;
-        pointer.set_cursor(self.pointer().serials().get(), Some(&surface), 0, 0);
+        let surface = compositor.create_surface(queue, CursorMembership::default());
+        let buffer = self.cursor_buffer(image.size, queue)?;
+        let (x, y) = image.hotspot;
+        pointer.set_cursor(self.pointer().serials().get(), Some(&surface), x, y);
         surface.attach(Some(&buffer), 0, 0);
         surface.damage(0, 0, i32::MAX, i32::MAX);
+        let badge = image
+            .badge
+            .map(|badge| self.create_cursor_badge((badge, &surface), queue))
+            .transpose()?;
         self.cursor_frames().request_callback(&surface);
         buffer.destroy();
         flush_requests(pointer);
         *self.cursor_surface_slot() = Some(surface);
+        *self.cursor_badge_slot() = badge;
         Ok(())
     }
 
     pub(crate) fn request_cursor_surface_destruction(&mut self) -> Result<(), TestClientError> {
-        let surface = self.cursor_surface_slot().take().ok_or_else(|| {
-            TestClientError::InputOutput(InputOutputError::other(
-                "no cursor surface is left to destroy",
-            ))
-        })?;
+        let surface = self
+            .cursor_surface_slot()
+            .take()
+            .ok_or_else(|| missing_cursor_surface("no cursor surface is left to destroy"))?;
         surface.destroy();
         flush_requests(self.cursor_pointer()?);
         Ok(())
     }
 
-    fn cursor_buffer(&self, queue: &QueueHandle<Self>) -> Result<WlBuffer, TestClientError> {
+    pub(crate) fn request_cursor_presentation_feedback(&mut self) -> Result<(), TestClientError> {
+        let surface = self.cursor_surface_slot().clone().ok_or_else(|| {
+            missing_cursor_surface("no cursor surface can ask for presentation feedback")
+        })?;
+        self.cursor_frames().request_feedback(&surface);
+        flush_requests(self.cursor_pointer()?);
+        Ok(())
+    }
+
+    fn create_cursor_badge(
+        &self,
+        (badge, cursor): (CursorBadge, &WlSurface),
+        queue: &QueueHandle<Self>,
+    ) -> Result<WlSurface, TestClientError> {
+        let (compositor, _) = self.surface_globals()?;
+        let surface = compositor.create_surface(queue, CursorMembership::default());
+        let role = self
+            .subcompositor()
+            .ok_or_else(|| missing_global("wl_subcompositor"))?
+            .get_subsurface(&surface, cursor, queue, ());
+        let (x, y) = badge.position;
+        role.set_position(x, y);
+        let buffer = self.cursor_buffer(badge.size, queue)?;
+        surface.attach(Some(&buffer), 0, 0);
+        surface.damage(0, 0, i32::MAX, i32::MAX);
+        surface.commit();
+        buffer.destroy();
+        Ok(surface)
+    }
+
+    fn cursor_buffer(
+        &self,
+        (width, height): (u32, u32),
+        queue: &QueueHandle<Self>,
+    ) -> Result<WlBuffer, TestClientError> {
         let backing = SharedMemoryBuffer::builder()
-            .width(CURSOR_EDGE)
-            .height(CURSOR_EDGE)
+            .width(width)
+            .height(height)
             .colour(Colour::opaque(255, 255, 255))
             .build()?;
         let (width, height) = backing.signed_dimensions()?;
@@ -104,6 +160,10 @@ impl WindowDispatch {
     }
 }
 
+fn missing_cursor_surface(reason: &'static str) -> TestClientError {
+    TestClientError::InputOutput(InputOutputError::other(reason))
+}
+
 macro_rules! ignore_events {
     ($proxy:ty, $event:ty) => {
         impl Dispatch<$proxy, ()> for WindowDispatch {
@@ -120,5 +180,7 @@ macro_rules! ignore_events {
     };
 }
 
+ignore_events!(WlSubcompositor, SubcompositorEvent);
+ignore_events!(WlSubsurface, SubsurfaceEvent);
 ignore_events!(WpCursorShapeManagerV1, ManagerEvent);
 ignore_events!(WpCursorShapeDeviceV1, DeviceEvent);

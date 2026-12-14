@@ -1841,3 +1841,22 @@ Answer:
 
 Answer: (lead, 2026-12-14) A: five repeats per window; ADR-0047 raises the test's limit to 6
 (five from `wayland-backend`, one from `winit`). The implementation from e541e2c2 is restored.
+
+## Q-0079 (2026-12-14) T-1132: ADR-0049 contradicts one acceptance test (implementer)
+
+For the lead. T-1132 is blocked on this. ADR-0049 says
+`cursor_outputs.rs::the_gap_in_a_cursor_tree_does_not_choose_its_frame_callback_output` holds
+unchanged, but it cannot. The pointer rests at (1290, 100), on TEST-2 (x 1280 to 2560). The root
+is at x 1260 to 1276 on TEST-1 and the badge at x 1300 to 1308 on TEST-2. The test presents
+TEST-1 and expects the root's frame callback; under ADR-0049 only a frame of TEST-2 completes it.
+The implementation follows ADR-0049, so this test fails and `scripts/check` is red.
+
+- A (recommended): keep ADR-0049, correct its Consequences and have the test author change the
+  test to present `OutputIdentifier::new(2)`, renamed to say that the pointer's output paces the
+  cursor. Also assert that presenting TEST-1 alone leaves the callback pending, so the test tells
+  the two rules apart. The implementation needs no further change.
+- B: go back to drawn-area scoring (commit 8d98ea6c) and fix round 5 item 1 by the area of the
+  union of the drawn surfaces, which ADR-0049 rejected.
+
+Answer: (lead, 2026-12-14) A. The lead misread the test's hotspot when writing ADR-0049; its
+Consequences are corrected. Renumbered from Q-0078, which main already uses.

@@ -1,0 +1,2 @@
+changes required:
+1. `crates/compositor/src/surface_outputs.rs:26` breaks round 4's per-surface `wl_surface.leave` requirement. When a client hides its cursor with `wl_pointer.set_cursor(NULL)` and keeps the surfaces for reuse, refresh skips the previous cursor tree and neither surface leaves its output. A headless capture confirmed the cursor disappeared while the root still reported `TEST-1` and the badge still reported `TEST-2`.

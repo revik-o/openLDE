@@ -5,7 +5,8 @@ use bon::Builder;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_shm::WlShm;
-use wayland_client::{Connection, Dispatch, QueueHandle};
+use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
+use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
 use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_manager_v1::WpCursorShapeManagerV1;
 use wayland_protocols::wp::presentation_time::client::wp_presentation::WpPresentation;
 use wayland_protocols::xdg::decoration::zv1::client::zxdg_decoration_manager_v1::ZxdgDecorationManagerV1;
@@ -14,6 +15,7 @@ use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
 
 use crate::connection_wait::ClientConnection;
+use crate::cursor_membership::{CursorMembership, OutputNames, bind_outputs};
 use crate::cursor_requests::CursorSurface;
 use crate::frame_requests::FrameRequests;
 use crate::keyboard_events::KeyboardEvents;
@@ -29,6 +31,7 @@ type Configuration = Arc<Mutex<WindowConfiguration>>;
 #[derive(Debug, Builder)]
 pub(crate) struct WindowDispatch {
     compositor: Option<WlCompositor>,
+    subcompositor: Option<WlSubcompositor>,
     shell: Option<XdgWmBase>,
     shared_memory: Option<WlShm>,
     presentation: Option<WpPresentation>,
@@ -36,6 +39,10 @@ pub(crate) struct WindowDispatch {
     cursor_shape_manager: Option<WpCursorShapeManagerV1>,
     #[builder(default)]
     cursor_surface: CursorSurface,
+    #[builder(default)]
+    cursor_badge: CursorSurface,
+    #[builder(default)]
+    output_names: OutputNames,
     error: Option<TestClientError>,
     connection: Option<ClientConnection>,
     #[builder(default)]
@@ -56,10 +63,15 @@ impl WindowDispatch {
     ) {
         self.compositor = registry_watch.bind(handle, 1..=1).ok();
         self.shared_memory = registry_watch.bind(handle, 1..=1).ok();
+        self.subcompositor = registry_watch.bind(handle, 1..=1).ok();
         self.shell = registry_watch.bind(handle, 1..=3).ok();
         self.presentation = registry_watch.bind(handle, 1..=1).ok();
         self.decoration_manager = registry_watch.bind(handle, 1..=1).ok();
         self.cursor_shape_manager = registry_watch.bind(handle, 1..=1).ok();
+        self.cursor_frames = FrameRequests::builder()
+            .maybe_presentation(self.presentation.clone())
+            .build();
+        bind_outputs(registry_watch, handle);
         let seat: Option<WlSeat> = registry_watch.bind(handle, 5..=7).ok();
         self.selections = seat
             .as_ref()
@@ -96,6 +108,29 @@ impl WindowDispatch {
 
     pub(crate) fn cursor_surface_slot(&mut self) -> &mut CursorSurface {
         &mut self.cursor_surface
+    }
+
+    pub(crate) fn cursor_badge_slot(&mut self) -> &mut CursorSurface {
+        &mut self.cursor_badge
+    }
+
+    pub(crate) fn output_names_mutable(&mut self) -> &mut OutputNames {
+        &mut self.output_names
+    }
+
+    pub(crate) fn cursor_output_names(&self) -> Vec<String> {
+        self.names_entered_by(&self.cursor_surface)
+    }
+
+    pub(crate) fn cursor_badge_output_names(&self) -> Vec<String> {
+        self.names_entered_by(&self.cursor_badge)
+    }
+
+    fn names_entered_by(&self, slot: &CursorSurface) -> Vec<String> {
+        slot.as_ref()
+            .and_then(|surface| surface.data::<CursorMembership>())
+            .map(|membership| membership.names(&self.output_names))
+            .unwrap_or_default()
     }
 
     pub(crate) fn keyboard(&self) -> &KeyboardEvents {
@@ -143,6 +178,10 @@ impl WindowDispatch {
                 .as_ref()
                 .ok_or_else(|| missing_global("xdg_wm_base"))?,
         ))
+    }
+
+    pub(crate) fn subcompositor(&self) -> Option<&WlSubcompositor> {
+        self.subcompositor.as_ref()
     }
 
     pub(crate) fn shared_memory(&self) -> Result<&WlShm, TestClientError> {
