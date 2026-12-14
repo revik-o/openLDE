@@ -1,0 +1,2 @@
+changes required:
+1. crates/compositor/src/host_following.rs:40 breaks the brief’s host-scale goal. When a user first moves the nested window from a 2× X11 display to a 1× display, Smithay reports `1.0`, the same value it reported for ordinary resizes before the move. `HostScale::follow` keeps the startup scale of 2×, so the advertised output scale, rendering, and pointer conversion stay at 2× on the 1× display. Use the host window’s actual scale to distinguish this transition from an ordinary resize.

@@ -28,6 +28,7 @@ use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
 
 use crate::headless_screens::HeadlessScreens;
+use crate::host_following::HostChange;
 use crate::input_action::InputAction;
 use crate::linux_dmabuf::LinuxDmabuf;
 use crate::offscreen_output::OffscreenOutput;
@@ -58,6 +59,7 @@ pub(crate) enum CompositorRequest {
     WindowGeometry(WindowIdentifier, Sender<Option<Rectangle>>),
     WindowFrame(String, Sender<Option<Rectangle>>),
     ResizeToplevel(String, (i32, i32), Sender<Result<(), CompositorError>>),
+    ChangeHost(HostChange, Sender<Result<(), CompositorError>>),
     PauseSession(Sender<Result<(), CompositorError>>),
     ActivateSession(Sender<Result<(), CompositorError>>),
 }
@@ -213,6 +215,9 @@ impl HeadlessState {
             }
             CompositorRequest::ResizeToplevel(title, size, reply) => {
                 respond(&reply, self.resize_toplevel(&title, size));
+            }
+            CompositorRequest::ChangeHost(change, reply) => {
+                respond(&reply, self.change_host(change));
             }
             CompositorRequest::PauseSession(reply) => respond(&reply, self.pause_session()),
             CompositorRequest::ActivateSession(reply) => respond(&reply, self.activate_session()),

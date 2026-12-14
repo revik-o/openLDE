@@ -26,7 +26,7 @@ pub(crate) type BackendStart<Handler> =
     ) -> Result<BackendLoop<Handler>, CompositorError>;
 
 pub(crate) trait MessageHandler: Sized + 'static {
-    type Message: Copy + 'static;
+    type Message: 'static;
 
     const CONTENT_CHANGED: Self::Message;
 

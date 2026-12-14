@@ -1704,6 +1704,51 @@ Answer: (lead, 2026-12-14) A. The brief now allows `crates/compositor/Cargo.toml
 records to `tracing` with a rate limit becomes its own task. Renumbered from Q-0070, which
 main already uses for T-1088.
 
+## Q-0074 (2026-12-13) T-1087: what the two acceptance tests can observe (test author)
+
+1. Acceptance test 1 names a "fractional scale preference". openLDE does not advertise
+   `wp_fractional_scale_manager_v1` (that is T-6008), so the test checks
+   `wl_surface.preferred_buffer_scale`, the only preference a client gets today.
+2. The brief puts `rescale_host` "beside `resize_host`", which does not exist; the host-side
+   helper is `resize_toplevel`. A host window with a whole logical size and scale 3 is at least
+   3 px wide, so it cannot produce the 1 px case. Test 2 therefore uses a headless output 1 px
+   wide and `rescale_host(1.5)`, then `rescale_host(3.0)`. `rescale_host` must go through the
+   same path as the nested host events (`follow_output`). The mode cannot change in this test.
+
+- A (recommended): keep both tests as written; T-6008 adds the `wp_fractional_scale_v1` check.
+- B: bring the fractional scale protocol into T-1087. It is no longer a small task.
+- C: also add a `resize_host(width, height)` test helper, so test 2 can try a changed mode.
+
+Answer: (lead, 2026-12-14) 1: A, `wp_fractional_scale_v1` stays in T-6008. 2: C, a
+`RunningCompositor::resize_host(width, height)` test helper through the same path as the nested
+host's resize events, so test 2 tries a changed mode at scale 3 and keeps the last valid one.
+Test 1 must also see the scale change on a `wl_output` bound before the change, without
+rebinding (review round 1 item 2). Renumbered from Q-0073, which T-1072 already uses.
+
+## Q-0076 (2026-12-14) T-1087: what the event's scale cannot tell (implementer)
+
+The round 4 direction is implemented: host input becomes an `InputAction` inside the winit
+source callback, with the scale of the last resize delivered before it. Two cases remain.
+
+1. Review round 3 item 1 is probably not fixed. It describes winit delivering the resize ahead
+   of a motion it had already converted to pixels at the old scale. Converting at delivery
+   time divides that motion by the new scale, as before, because the event carries no scale.
+   The position is right again after the next motion. Not probed in this round.
+2. Smithay's `Resized` carries 1 until winit reports a scale change (review round 1, 2x X11
+   host). The source therefore keeps the window's creation scale until the reported value
+   changes, so a 2x X11 host's first move to a 1x monitor is not followed.
+
+- A (recommended): accept both for T-1087 and open one follow-up task that makes Smithay's
+  winit backend report the window's real scale and logical pointer positions.
+- B: patch or fork Smithay and winit inside T-1087. This changes the pinned dependency.
+- C: discard pointer positions delivered in the same dispatch as a scale change. It also
+  drops correctly converted motions, and clicks then use the position from before the change.
+
+Answer: (lead, 2026-12-14) 1: A, accepted in ADR-0046, upstream follow-up T-1135. 2: fixed in
+round 6 instead: the backend reads the host window's actual scale on every resize, so a 2x X11
+host's first move to a 1x monitor is followed.
+
+
 ## Q-0073 (2026-12-13) T-1072: the briefed test cannot fail, and the brief's file list is stale (test author)
 
 `compositor_keeps_serving_after_a_failed_client_insertion` passes on the unchanged code. A

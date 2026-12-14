@@ -47,6 +47,12 @@ impl OffscreenOutput {
         })
     }
 
+    pub(crate) fn follow(&mut self, followed: HeadlessOutput) {
+        if let Some(output) = &mut self.output {
+            *output = followed;
+        }
+    }
+
     pub(crate) fn render(
         &mut self,
         scene: &Scene,
@@ -57,7 +63,11 @@ impl OffscreenOutput {
             .or_else(|| advertised.map(covering))
             .unwrap_or_default();
         let size = physical_size(output)?;
-        let mut canvas = match self.canvas.take().filter(|canvas| canvas.size == size) {
+        let kept = self
+            .canvas
+            .take()
+            .filter(|canvas| canvas.size == size && canvas.scale.total_cmp(&output.scale).is_eq());
+        let mut canvas = match kept {
             Some(canvas) => canvas,
             None => Canvas::new(size, output.scale, self.background())?,
         };

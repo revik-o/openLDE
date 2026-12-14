@@ -1,0 +1,2 @@
+changes required:
+1. crates/compositor/src/nested_backend.rs:92 breaks the brief’s host-scale goal. When a user clicks just as a Wayland host changes scale, winit can deliver the resize notification ahead of pointer motion it already converted to pixels at the previous scale. The handler divides that motion by the new scale, so the button event uses the wrong hit target. A hosted 1× to 2× probe delivered the click at (20, 36), with an expected client position of (380, 272). Preserve the coordinate scale of queued motion so the click uses the correct position.

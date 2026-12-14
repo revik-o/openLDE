@@ -12,6 +12,7 @@ use smithay::reexports::calloop::channel::Sender;
 use crate::compositor_state::CompositorRequest;
 use crate::compositor_thread::CompositorThread;
 use crate::drm_backend::DrmBackend;
+use crate::host_following::HostChange;
 use crate::input_action::InputAction;
 use crate::nested_backend::NestedBackend;
 use crate::parked_backend::ParkedBackend;
@@ -117,6 +118,21 @@ impl RunningCompositor {
 
     pub fn resize_toplevel(&self, title: &str, size: (i32, i32)) -> Result<(), CompositorError> {
         self.request(|reply| CompositorRequest::ResizeToplevel(title.to_owned(), size, reply))?
+    }
+
+    pub fn rescale_host(&self, scale: f64) -> Result<(), CompositorError> {
+        self.change_host(Box::new(move |record| record.scale = scale))
+    }
+
+    pub fn resize_host(&self, width: u32, height: u32) -> Result<(), CompositorError> {
+        self.change_host(Box::new(move |record| {
+            record.pixel_width = width;
+            record.pixel_height = height;
+        }))
+    }
+
+    fn change_host(&self, change: HostChange) -> Result<(), CompositorError> {
+        self.request(|reply| CompositorRequest::ChangeHost(change, reply))?
     }
 
     pub fn run_until<Shutdown>(self, shutdown: Shutdown) -> Result<(), CompositorError>

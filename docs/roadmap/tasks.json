@@ -10373,11 +10373,28 @@
       "files": [
         "crates/compositor/src/",
         "crates/compositor/tests/",
-        "docs/architecture/crates/compositor.md"
+        "docs/architecture/crates/compositor.md",
+        "crates/compositor/Cargo.toml"
       ],
       "manual_check": "Drag the nested window between monitors of different scale: text stays sharp.",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 5
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 6
+        }
+      }
     },
     {
       "id": "T-1088",
@@ -11125,6 +11142,27 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1130-round-1.md follow-up 1 and T-1072 round 2: support/mod.rs, cursor_support, screens_support, popup_support, keyboard.rs, output_scale.rs, offscreen_render.rs, render_windows.rs and window_list_integration.rs still use process_runtime_directory. Test author only; assertions do not change."
+    },
+    {
+      "id": "T-1135",
+      "title": "Nested pointer events carry the host scale they were produced at",
+      "milestone": "M2",
+      "crate": "compositor",
+      "type": "research",
+      "tier": "small",
+      "dependencies": [
+        "T-1087"
+      ],
+      "acceptance_tests": [
+        "docs/research/ gains a note on how winit-wayland orders scale changes and pointer events, with an upstream issue or patch for winit or Smithay that lets a pointer event carry its scale"
+      ],
+      "files": [
+        "docs/research/"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "ADR-0046 and docs/roadmap/reviews/T-1087-round-4.md: winit emits the resize before pointer events it already scaled at the old factor, and Smithay's WinitMouseMovedEvent divides by the new window size."
     }
   ]
 }

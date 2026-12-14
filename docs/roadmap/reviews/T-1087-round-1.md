@@ -1,0 +1,7 @@
+changes required:
+1. crates/compositor/src/host_following.rs:35 breaks the brief's host-scale goal. On a 2× X11 host, the window manager's initial configure can carry Smithay's default scale of 1 even though winit already knows the window is at scale 2. With `WINIT_X11_SCALE_FACTOR=2`, winit logged scale 2 and `wayland-info` reported `NESTED-1` at scale 1 after the initial resize. Use the host window's current scale for resize handling.
+2. crates/compositor/tests/nested_output.rs:82 misses acceptance test 1. A client already bound before a move to a 125% host monitor needs the update on its existing output and a fractional preference. The test switches from 1 to 2, rebinds `wl_output` on each query, and checks the integer `wl_surface.preferred_buffer_scale`. Observe the update on an existing binding and resolve Q-0073 in the brief for fractional preference.
+3. crates/compositor/tests/nested_output.rs:103 misses the mode-preservation part of acceptance test 2. When a user shrinks the nested host window to 1 px at scale 3, the mode from before that resize must survive. The fixture starts 1 px wide and issues only scale changes, so it can verify rejection of the invalid scale but cannot verify preservation of the previous mode across a resize. Exercise the nested resize path with a proposed pixel mode different from the last valid one.
+
+follow-up:
+1. crates/compositor/Cargo.toml:36 falls outside the brief's file list. The entry enables Cargo to run the acceptance harness on the main thread. Include the manifest in the allowed test files.

@@ -33,6 +33,10 @@ name = "nested_drop"
 harness = false
 
 [[test]]
+name = "nested_output"
+harness = false
+
+[[test]]
 name = "nested_resize"
 harness = false
 

@@ -1,0 +1,2 @@
+changes required:
+1. crates/compositor/src/host_following.rs:66 breaks the brief's host-scale goal. When a user clicks as a Wayland host changes from 1× to 2×, winit can deliver the resize ahead of motion it already converted at 1×. The callback divides the queued position by 2, so the click can hit the wrong control. The round 4 hosted probe delivered the click at (20, 36) instead of (380, 272). Preserve the scale used to produce the motion through input conversion.

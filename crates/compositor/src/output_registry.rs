@@ -50,9 +50,7 @@ impl OutputRegistry {
             .output_of(identifier)
             .cloned()
             .ok_or(CompositorError::Unavailable)?;
-        if record.pixel_width == 0 || record.pixel_height == 0 {
-            return Err(CompositorError::Unavailable);
-        }
+        let record = placeable(record)?;
         let (mode, scale) = (mode_of(&record)?, scale_of(&record)?);
         self.layout.connect(record);
         let geometry = self
@@ -66,6 +64,20 @@ impl OutputRegistry {
             .into_iter()
             .for_each(|previous| output.delete_mode(previous));
         Ok(())
+    }
+
+    pub(crate) fn primary_record(&self) -> Option<OutputRecord> {
+        let identifier = self.primary_identifier()?;
+        let output = self.output_of(identifier)?;
+        let mode = output.current_mode()?;
+        let record = OutputRecord::builder()
+            .identifier(identifier)
+            .name(output.name())
+            .pixel_width(u32::try_from(mode.size.w).ok()?)
+            .pixel_height(u32::try_from(mode.size.h).ok()?)
+            .refresh_millihertz(u32::try_from(mode.refresh).ok()?)
+            .scale(output.current_scale().fractional_scale());
+        Some(record.build())
     }
 
     pub(crate) fn placed(&self) -> impl Iterator<Item = (&Output, Rectangle)> {
@@ -154,6 +166,15 @@ fn clamped_into(geometry: Rectangle, location: Point<f64, Logical>) -> Point<f64
 fn distance(first: Point<f64, Logical>, second: Point<f64, Logical>) -> f64 {
     let offset = first - second;
     offset.x.hypot(offset.y)
+}
+
+fn placeable(record: OutputRecord) -> Result<OutputRecord, CompositorError> {
+    let identifier = record.identifier;
+    let mut trial = OutputLayout::default();
+    trial.connect(record);
+    trial
+        .disconnect(identifier)
+        .ok_or(CompositorError::Unavailable)
 }
 
 fn mode_of(record: &OutputRecord) -> Result<Mode, CompositorError> {

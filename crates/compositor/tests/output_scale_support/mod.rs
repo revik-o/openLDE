@@ -148,14 +148,19 @@ pub fn map_window(socket_path: &Path) -> ClientResult<MappedSurface> {
     Ok((queue, events))
 }
 
-pub fn await_surface_state((queue, events): &mut MappedSurface) -> ClientResult<SurfaceState> {
+pub fn refresh_preferred_scale((queue, events): &mut MappedSurface) -> ClientResult<Option<i32>> {
+    queue.roundtrip(events)?;
+    Ok(events.preferred_scale)
+}
+
+pub fn await_surface_state(surface: &mut MappedSurface) -> ClientResult<SurfaceState> {
     let deadline = Instant::now() + OPEN_WINDOW_DEADLINE;
-    while (events.entered.is_empty() || events.preferred_scale.is_none())
-        && Instant::now() < deadline
-    {
+    while surface.1.entered.is_empty() && Instant::now() < deadline {
         sleep(POLL_INTERVAL);
-        queue.roundtrip(events)?;
+        refresh_preferred_scale(surface)?;
     }
+    refresh_preferred_scale(surface)?;
+    let events = &surface.1;
     let version = events
         .compositor
         .as_ref()
