@@ -17,7 +17,7 @@ use crate::frame_bounds::inside;
 use crate::popup_placement::{PlacedSurface, popup_parent};
 use crate::title_bar_worker::TitleBarKey;
 use crate::window_layer::WindowLayer;
-use crate::xdg_shell_handler::{decoration_mode, names};
+use crate::xdg_shell_handler::{decoration_mode, framed_height, names};
 
 mod output_changes;
 
@@ -79,8 +79,10 @@ impl WindowRegistry {
             .build();
         self.windows.place_waiting(&placement, |identifier| {
             let listed = self.toplevels.get(&identifier)?;
-            committed_size(listed.toplevel.wl_surface())
-                .map(|size| Size::new(size.width, size.height + listed.title_bar_height))
+            committed_size(listed.toplevel.wl_surface()).map(|size| {
+                let height = framed_height(size.height, listed.title_bar_height);
+                Size::new(size.width, height)
+            })
         });
         self.remember_origins();
     }
@@ -107,7 +109,7 @@ impl WindowRegistry {
         };
         let resized = Rectangle {
             width: content.width,
-            height: content.height + self.title_bar_height(identifier),
+            height: framed_height(content.height, self.title_bar_height(identifier)),
             ..frame
         };
         resized != frame && self.windows.set_geometry(identifier, resized)
@@ -206,7 +208,7 @@ impl WindowRegistry {
     pub(crate) fn placed_window(&self, identifier: WindowIdentifier) -> Option<PlacedSurface> {
         let listed = self.toplevels.get(&identifier)?;
         let (horizontal, vertical) = listed.origin?;
-        let content_origin = (horizontal, vertical + listed.title_bar_height);
+        let content_origin = (horizontal, vertical.saturating_add(listed.title_bar_height));
         Some((listed.toplevel.wl_surface().clone(), content_origin))
     }
 
@@ -248,8 +250,8 @@ impl WindowRegistry {
         let frame = self.windows.geometry(identifier)?;
         let height = self.title_bar_height(identifier);
         Some(Rectangle {
-            y: frame.y + height,
-            height: frame.height - height,
+            y: frame.y.saturating_add(height),
+            height: frame.height.saturating_sub(height),
             ..frame
         })
     }

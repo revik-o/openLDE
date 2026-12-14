@@ -13,6 +13,7 @@ use crate::popup_site::PopupSite;
 use crate::presentation_feedback::PresentationFeedback;
 use crate::selection_endpoint::SelectionEndpoint;
 use crate::selections::Selections;
+use crate::surface_viewport::SurfaceViewport;
 use crate::test_client_error::TestClientError;
 use crate::test_popup::TestPopup;
 use crate::test_surface::TestSurface;
@@ -61,6 +62,7 @@ impl TestWindow {
         surface.commit();
         let objects = WindowObjects::builder()
             .surface(surface)
+            .viewport(SurfaceViewport::offered_by(globals.viewporter().cloned()))
             .shell_surface(shell_surface)
             .toplevel(toplevel)
             .maybe_decoration(decoration)
@@ -87,6 +89,7 @@ impl TestWindow {
     pub fn surface(&self) -> TestSurface {
         TestSurface {
             surface: self.objects.surface().clone(),
+            viewport: self.objects.viewport().clone(),
         }
     }
 

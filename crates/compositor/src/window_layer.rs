@@ -68,7 +68,7 @@ impl WindowRegistry {
 }
 
 fn fills_its_surface(surface: &WlSurface) -> bool {
-    let size = with_renderer_surface_state(surface, |state| state.buffer_size()).flatten();
+    let size = with_renderer_surface_state(surface, |state| state.surface_size()).flatten();
     let geometry = with_states(surface, |states| {
         states
             .cached_state

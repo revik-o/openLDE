@@ -9,6 +9,7 @@ use wayland_client::Connection;
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
 use crate::OutputDescription;
+use crate::colour::Colour;
 use crate::connection_wait::ClientConnection;
 use crate::cursor_image::CursorImage;
 use crate::cursor_shape::CursorShape;
@@ -17,8 +18,10 @@ use crate::output_events::OutputEvents;
 use crate::presentation_feedback::PresentationFeedback;
 use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
+use crate::single_pixel_buffer::attach_single_pixel;
 use crate::surface_session::SurfaceSession;
 use crate::test_client_error::TestClientError;
+use crate::test_surface::TestSurface;
 use crate::test_window::TestWindow;
 use crate::window_dispatch::missing_global;
 use crate::window_queue::WindowQueue;
@@ -53,6 +56,16 @@ impl TestClient {
 
     pub fn surface_session(&self) -> Result<SurfaceSession, TestClientError> {
         self.with_observed_registry(SurfaceSession::bind)
+    }
+
+    pub fn attach_single_pixel_buffer(
+        &self,
+        surface: &TestSurface,
+        colour: Colour,
+    ) -> Result<(), TestClientError> {
+        self.with_registry(|connection, watch| {
+            attach_single_pixel((connection, watch), surface, colour)
+        })
     }
 
     pub fn registry_states(&self) -> Vec<Weak<dyn Any + Send + Sync>> {

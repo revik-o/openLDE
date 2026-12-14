@@ -7,6 +7,7 @@ use bon::bon;
 use rustix::fs::{MemfdFlags, memfd_create};
 
 use crate::colour::Colour;
+use crate::rectangle::Rectangle;
 use crate::test_client_error::TestClientError;
 
 #[derive(Debug)]
@@ -47,6 +48,24 @@ impl SharedMemoryBuffer {
             .ok()
             .zip(i32::try_from(height).ok())
             .ok_or(TestClientError::InvalidDimensions)
+    }
+
+    pub fn fill(&self, area: Rectangle, colour: Colour) -> Result<(), TestClientError> {
+        let (width, height) = self.dimensions;
+        let right = area.x.checked_add(area.width);
+        let bottom = area.y.checked_add(area.height);
+        if right.is_none_or(|right| right > width) || bottom.is_none_or(|bottom| bottom > height) {
+            return Err(TestClientError::InvalidDimensions);
+        }
+        let row_length =
+            usize::try_from(area.width).map_err(|_| TestClientError::InvalidDimensions)?;
+        let row = colour.pixel.repeat(row_length);
+        (area.y..area.y + area.height)
+            .try_for_each(|line| {
+                let offset = (u64::from(line) * u64::from(width) + u64::from(area.x)) * 4;
+                self.file.write_all_at(&row, offset)
+            })
+            .map_err(TestClientError::InputOutput)
     }
 
     pub fn pixel_at(&self, x: u32, y: u32) -> Option<Colour> {

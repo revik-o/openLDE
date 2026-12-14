@@ -12,9 +12,11 @@ use crate::background_support::start_on_background;
 
 mod corner;
 mod side;
+mod viewport;
 
 pub use corner::{inside_bottom_corners, is_shadow_over_background, outermost_corners};
 pub use side::{SIDES, Side, outside};
+pub use viewport::viewport_shadows;
 
 pub const BACKGROUND_COLOUR: [u8; 4] = [220, 220, 220, 255];
 pub const WINDOW_WIDTH: u32 = 200;

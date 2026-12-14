@@ -1892,3 +1892,23 @@ does not make the test pass.
 The test is written for the lead's expectation, which A and B both meet.
 
 Answer:
+
+## Q-0081 (2026-12-14) T-1040: the brief's file list omits `xdg_shell_handler.rs` (test author)
+
+For the lead. The window's frame size comes from `committed_size` in
+`crates/compositor/src/xdg_shell_handler.rs`, which reads `buffer_size()`. The brief lists only
+`window_layer.rs` for that change. With the frame left at the buffer size, the shadow is drawn
+around the buffer instead of the viewport destination, so
+`viewport_destination_decides_whether_a_window_casts_a_shadow` and the window size in
+`viewport_scales_buffer_to_destination_size` cannot pass, and a title bar would be as wide as
+the buffer.
+
+- A (recommended): add `xdg_shell_handler.rs` to the brief's files and read `surface_size()`
+  there too. `tasks.json` already allows all of `crates/compositor/src/`.
+- B: keep the frame at the buffer size and weaken the two tests through a decision record.
+
+Answer: (lead, 2026-12-14) A; the brief lists `xdg_shell_handler.rs` and `window_registry.rs`.
+Renumbered from Q-0080, which T-1139 uses.
+
+Done (implementer, 2026-12-14): A, as `tasks.json` allows it: one line in `xdg_shell_handler.rs`
+now reads `surface_size()`. The lead still has to accept the file outside the brief's list.

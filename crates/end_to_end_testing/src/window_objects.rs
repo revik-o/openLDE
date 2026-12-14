@@ -5,10 +5,12 @@ use wayland_protocols::xdg::shell::client::xdg_surface::XdgSurface;
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
 use crate::queue_states::QueueStates;
+use crate::surface_viewport::SurfaceViewport;
 
 #[derive(Builder, Clone, Debug)]
 pub(crate) struct WindowObjects {
     surface: WlSurface,
+    viewport: SurfaceViewport,
     shell_surface: XdgSurface,
     toplevel: XdgToplevel,
     decoration: Option<ZxdgToplevelDecorationV1>,
@@ -25,6 +27,7 @@ impl WindowObjects {
         }
         self.toplevel.destroy();
         self.shell_surface.destroy();
+        self.viewport.destroy();
         self.surface.destroy();
     }
 
@@ -34,6 +37,10 @@ impl WindowObjects {
 
     pub(crate) fn surface(&self) -> &WlSurface {
         &self.surface
+    }
+
+    pub(crate) fn viewport(&self) -> &SurfaceViewport {
+        &self.viewport
     }
 
     pub(crate) fn toplevel(&self) -> &XdgToplevel {

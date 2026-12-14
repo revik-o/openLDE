@@ -11,7 +11,7 @@ use window_shadows_support::{
     HALF_TRANSPARENT_FILL, OPAQUE_FILL, SIDES, ShadowDesktop, Side, WINDOW_HEIGHT, WINDOW_WIDTH,
     all_background, darkness, focused_shadow, inside_bottom_corners, is_bare,
     is_shadow_over_background, is_shadowed, near_darkness, outermost_corners, outside, pixel,
-    reach, start_desktop, unfocused_shadow,
+    reach, start_desktop, unfocused_shadow, viewport_shadows,
 };
 
 const TITLE: &str = "Shadowed";
@@ -262,6 +262,15 @@ fn fullscreen_and_maximized_windows_have_no_shadow() {
         seen,
         [Some((true, true)); 2],
         "(shadow while floating, no shadow once covering: the pixels beside a small buffer equal the far corner of the output) for a maximized and a fullscreen window"
+    );
+}
+
+#[test]
+fn viewport_destination_decides_whether_a_window_casts_a_shadow() {
+    assert_eq!(
+        viewport_shadows(),
+        Ok([true; 4]),
+        "(shadow with a filling geometry over a smaller and over a larger buffer; none with shadow margins all around and only right and below)"
     );
 }
 

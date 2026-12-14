@@ -26,6 +26,8 @@ use smithay::wayland::selection::{SelectionSource, SelectionTarget};
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
+use smithay::wayland::single_pixel_buffer::SinglePixelBufferState;
+use smithay::wayland::viewporter::ViewporterState;
 
 use crate::headless_screens::HeadlessScreens;
 use crate::host_following::HostChange;
@@ -142,6 +144,8 @@ impl HeadlessState {
         PresentationState::new::<Self>(display, Monotonic::ID as u32);
         CursorShapeManagerState::new::<Self>(display);
         XdgDecorationState::new::<Self>(display);
+        ViewporterState::new::<Self>(display);
+        SinglePixelBufferState::new::<Self>(display);
         Self::builder()
             .display(display.clone())
             .seat_state(seat_state)

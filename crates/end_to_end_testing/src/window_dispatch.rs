@@ -9,6 +9,7 @@ use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
 use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_manager_v1::WpCursorShapeManagerV1;
 use wayland_protocols::wp::presentation_time::client::wp_presentation::WpPresentation;
+use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 use wayland_protocols::xdg::decoration::zv1::client::zxdg_decoration_manager_v1::ZxdgDecorationManagerV1;
 use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEvent, XdgSurface};
 use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent, XdgToplevel};
@@ -35,6 +36,7 @@ pub(crate) struct WindowDispatch {
     shell: Option<XdgWmBase>,
     shared_memory: Option<WlShm>,
     presentation: Option<WpPresentation>,
+    viewporter: Option<WpViewporter>,
     decoration_manager: Option<ZxdgDecorationManagerV1>,
     cursor_shape_manager: Option<WpCursorShapeManagerV1>,
     #[builder(default)]
@@ -66,6 +68,7 @@ impl WindowDispatch {
         self.subcompositor = registry_watch.bind(handle, 1..=1).ok();
         self.shell = registry_watch.bind(handle, 1..=3).ok();
         self.presentation = registry_watch.bind(handle, 1..=1).ok();
+        self.viewporter = registry_watch.bind(handle, 1..=1).ok();
         self.decoration_manager = registry_watch.bind(handle, 1..=1).ok();
         self.cursor_shape_manager = registry_watch.bind(handle, 1..=1).ok();
         self.cursor_frames = FrameRequests::builder()
@@ -155,6 +158,10 @@ impl WindowDispatch {
 
     pub(crate) fn presentation(&self) -> Option<&WpPresentation> {
         self.presentation.as_ref()
+    }
+
+    pub(crate) fn viewporter(&self) -> Option<&WpViewporter> {
+        self.viewporter.as_ref()
     }
 
     pub(crate) fn decoration_manager(&self) -> Option<&ZxdgDecorationManagerV1> {

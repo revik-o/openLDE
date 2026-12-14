@@ -20,6 +20,8 @@ use crate::compositor_state::HeadlessState;
 use crate::decoration_policy::restore;
 use crate::{CompositorError, DecorationMode, ToplevelSnapshot};
 
+const LARGEST_SIDE: i32 = 16_384;
+
 struct InitialConfigureHook;
 
 impl XdgShellHandler for HeadlessState {
@@ -246,10 +248,16 @@ pub(crate) fn decoration_mode(toplevel: &ToplevelSurface) -> DecorationMode {
     }
 }
 
+pub(crate) fn framed_height(content_height: i32, title_bar_height: i32) -> i32 {
+    content_height
+        .saturating_add(title_bar_height)
+        .min(LARGEST_SIDE)
+}
+
 fn committed_size(surface: &WlSurface) -> Option<Size> {
-    with_renderer_surface_state(surface, |state| state.buffer_size())
+    with_renderer_surface_state(surface, |state| state.surface_size())
         .flatten()
-        .map(|size| Size::new(size.w, size.h))
+        .map(|size| Size::new(size.w.min(LARGEST_SIDE), size.h.min(LARGEST_SIDE)))
 }
 
 pub(crate) fn names(surface: &WlSurface) -> (String, String) {

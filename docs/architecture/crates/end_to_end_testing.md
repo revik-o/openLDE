@@ -114,6 +114,19 @@ a `SurfaceSession` with its own event queue. The session creates `TestSurface` a
 `TestSubsurface` values and commits a `SharedMemoryBuffer` to a surface. A subsurface starts in
 synchronised mode, so its buffer and position take effect when the parent commits. Requests
 reach the compositor for certain only after `SurfaceSession::roundtrip`.
+`commit_buffer` damages the whole surface, so the damage also covers a surface that a viewport
+makes larger than its buffer.
+
+`TestSurface::set_viewport_destination` and `set_viewport_source` (T-1040) set the pending
+destination size and source rectangle of the surface's `wp_viewport`, which takes effect at the
+next commit. The viewport is created on first use and shared by every `TestSurface` of one
+`TestWindow`, because a surface may have only one. Both fail with `InputOutput` (a missing global)
+when the compositor does not advertise `wp_viewporter`. `TestClient::attach_single_pixel_buffer`
+makes a `wp_single_pixel_buffer_manager_v1` buffer of one `Colour`, attaches it and damages the
+surface without committing, so the caller commits it together with the viewport state. It fails
+with the same kind of error when the manager is missing. The buffer destroys itself when the
+compositor releases it, and closing a `TestWindow` destroys its viewport before its surface. `SharedMemoryBuffer::fill` paints a
+rectangle inside the buffer and rejects one that reaches outside it with `InvalidDimensions`.
 
 A client has one `wl_registry`, because a `wl_registry` cannot be destroyed. The first call of
 `global_interfaces`, `surface_session`, `outputs` or `open_window` creates it and all later calls
@@ -465,6 +478,7 @@ rectangle.rs: struct Rectangle.x: u32
 rectangle.rs: struct Rectangle.y: u32
 runtime_directory.rs: fn process_runtime_directory(parent: &Path, name: &str) -> InputOutputResult<PathBuf>
 runtime_directory.rs: fn runtime_directory(prefix: &str) -> InputOutputResult<TempDir>
+shared_memory_buffer.rs: impl SharedMemoryBuffer: fn fill(&self, area: Rectangle, colour: Colour) -> Result<(), TestClientError>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn new(width: u32, height: u32, colour: Colour) -> Result<Self, TestClientError>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn pixel_at(&self, x: u32, y: u32) -> Option<Colour>
 shared_memory_buffer.rs: struct SharedMemoryBuffer
@@ -478,6 +492,7 @@ test_binary_run.rs: impl TestBinaryRun: fn read_announced_line(output: ChildStdo
 test_binary_run.rs: impl TestBinaryRun: fn run(&self) -> InputOutputResult<Output>
 test_binary_run.rs: impl TestBinaryRun: fn start(&self) -> InputOutputResult<CapturedProcess>
 test_binary_run.rs: struct TestBinaryRun
+test_client.rs: impl TestClient: fn attach_single_pixel_buffer(&self, surface: &TestSurface, colour: Colour,) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn commit_window_size(&mut self, window: &TestWindow, size:(u32, u32),) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
 test_client.rs: impl TestClient: fn cursor_badge_outputs(&self) -> Vec<String>
@@ -515,6 +530,8 @@ test_subsurface.rs: impl TestSubsurface: fn set_position(&self, position:(i32, i
 test_subsurface.rs: impl TestSubsurface: fn surface(&self) -> &TestSurface
 test_subsurface.rs: struct TestSubsurface
 test_surface.rs: impl TestSurface: fn commit(&self)
+test_surface.rs: impl TestSurface: fn set_viewport_destination(&self,(width, height):(u32, u32),) -> Result<(), TestClientError>
+test_surface.rs: impl TestSurface: fn set_viewport_source(&self, source: Rectangle) -> Result<(), TestClientError>
 test_surface.rs: struct TestSurface
 test_window.rs: impl TestWindow: fn close_requested(&self) -> bool
 test_window.rs: impl TestWindow: fn configured_decoration_mode(&self) -> Option<DecorationMode>

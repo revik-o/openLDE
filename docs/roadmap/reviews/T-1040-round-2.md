@@ -1,0 +1,2 @@
+changes required:
+1. crates/compositor/src/window_registry.rs:114 breaks the brief's “Review round 1 (lead)” frame limit. When a mapped server-decorated window commits the oversized viewport, adding the 28-pixel title bar to the clamped content produces a frame 16,412 logical pixels tall. crates/compositor/tests/viewporter.rs:218 subtracts the title bar before checking the height, so the test passes with that frame. Cap the full frame at 16,384 logical pixels per side and assert its width and height directly while retaining the second-client check.

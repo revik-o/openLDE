@@ -7,6 +7,7 @@ use wayland_client::protocol::wl_shm::{Format, WlShm};
 use wayland_client::protocol::wl_shm_pool::Request as PoolRequest;
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
 use wayland_client::{Proxy, WEnum};
+use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 
 use crate::client_events::ClientEvents;
 use crate::connection_wait::ClientConnection;
@@ -16,6 +17,7 @@ use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
 use crate::shared_memory_buffer::SharedMemoryBuffer;
 use crate::surface_ancestors::{SurfaceAncestors, ancestors_of};
+use crate::surface_viewport::SurfaceViewport;
 use crate::test_client_error::TestClientError;
 use crate::test_subsurface::TestSubsurface;
 use crate::test_surface::TestSurface;
@@ -27,6 +29,7 @@ pub struct SurfaceSession {
     compositor: WlCompositor,
     subcompositor: WlSubcompositor,
     shared_memory: WlShm,
+    viewporter: Option<WpViewporter>,
     queue_states: QueueStates,
 }
 
@@ -54,6 +57,7 @@ impl SurfaceSession {
             .compositor(compositor)
             .subcompositor(subcompositor)
             .shared_memory(shared_memory)
+            .maybe_viewporter(registry_watch.bind(&handle, 1..=1).ok())
             .queue_states(queue_states.clone())
             .build())
     }
@@ -61,6 +65,7 @@ impl SurfaceSession {
     pub fn create_surface(&self) -> TestSurface {
         TestSurface {
             surface: create_ignoring_events(&self.compositor, CompositorRequest::CreateSurface {}),
+            viewport: SurfaceViewport::offered_by(self.viewporter.clone()),
         }
     }
 
@@ -71,6 +76,7 @@ impl SurfaceSession {
         let request = CompositorRequest::CreateSurface {};
         TestSurface {
             surface: create_keeping(&self.compositor, request, ancestors),
+            viewport: SurfaceViewport::offered_by(self.viewporter.clone()),
         }
     }
 
@@ -106,7 +112,7 @@ impl SurfaceSession {
         let attached = create_ignoring_events(&pool, request);
         pool.destroy();
         surface.surface.attach(Some(&attached), 0, 0);
-        surface.surface.damage(0, 0, width, height);
+        surface.surface.damage(0, 0, i32::MAX, i32::MAX);
         surface.commit();
         self.queue_states.observe(&attached);
         Ok(())
