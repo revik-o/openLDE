@@ -11362,9 +11362,9 @@
     },
     {
       "id": "T-1139",
-      "title": "A monitor that comes back gets its windows back, maximized and fullscreen included",
+      "title": "A monitor that comes back gets its windows back, maximized ones maximized again",
       "milestone": "M1",
-      "crate": "compositor",
+      "crate": "window_management",
       "type": "feature",
       "tier": "small",
       "dependencies": [
@@ -11372,16 +11372,21 @@
         "T-1136"
       ],
       "acceptance_tests": [
+        "crates/window_management/tests/output_return.rs::a_floating_window_returns_to_its_old_offset",
+        "crates/window_management/tests/output_return.rs::a_maximized_window_returns_maximized",
+        "crates/window_management/tests/output_return.rs::a_forgotten_window_stays",
+        "crates/window_management/tests/output_return.rs::another_output_returning_moves_nothing",
         "crates/compositor/tests/output_hotplug.rs::a_returning_output_gets_its_maximized_window_back",
-        "crates/compositor/tests/output_hotplug.rs::a_returning_output_gets_its_floating_window_back_at_its_old_place"
+        "crates/compositor/tests/output_hotplug.rs::a_window_moved_after_the_removal_stays"
       ],
       "files": [
-        "crates/compositor/src/",
         "crates/window_management/src/",
+        "crates/window_management/tests/output_return.rs",
+        "crates/compositor/src/",
         "crates/compositor/tests/output_hotplug.rs",
         "crates/compositor/tests/output_hotplug_support/",
-        "docs/architecture/crates/compositor.md",
-        "docs/architecture/crates/window_management.md"
+        "docs/architecture/crates/window_management.md",
+        "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "Maximize a window on an external monitor, unplug it (the window moves to the laptop), plug it back: the window returns to the external monitor, still maximized.",
       "status": "todo",
