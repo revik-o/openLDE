@@ -1,7 +1,7 @@
-Task: T-1140 The host-loss test stops failing on a seventh Broken pipe line
+Task: none running; paused for the human (laptop). T-1029, T-1031, T-1140 merged today
 Branch: main
-Step: 4 of 4, merged
-Last green commit: c72e83e7
-Next action: pick the next task
+Step: T-1033 (fullscreen) started in target/worktrees/T-1033, brief written; test author paused, its unchecked work on rescue/2026-12-15-T-1033-paused-test_author
+Last green commit: 51b9d8d1
+Next action: resume T-1033 (rerun author; the rescue branch may be adopted if it checks green); then T-1141, T-1142, T-1138. T-1030 waits for Q-0082. Manual checks ready: maximize, resize, monitor hotplug (T-1136, T-1139)
 Blockers: none
-Updated: 2026-12-15 09:56 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-15 10:05 UTC by lead (claude-opus-5-5)
