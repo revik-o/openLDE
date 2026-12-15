@@ -1587,14 +1587,25 @@
       "acceptance_tests": [
         "crates/compositor/tests/fullscreen.rs::fullscreen_window_covers_output_without_title_bar",
         "crates/compositor/tests/fullscreen.rs::leaving_fullscreen_restores_geometry",
-        "crates/compositor/tests/window_shadows.rs::fullscreen_and_maximized_windows_have_no_shadow"
+        "crates/compositor/tests/fullscreen.rs::fullscreen_on_a_named_output_covers_that_output",
+        "crates/compositor/tests/fullscreen.rs::fullscreen_window_ignores_move_and_resize_requests",
+        "crates/compositor/tests/window_shadows.rs::fullscreen_and_maximized_windows_have_no_shadow",
+        "crates/compositor/tests/xdg_toplevels.rs::initial_configure_advertises_no_unimplemented_capabilities"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "crates/window_management/src/",
+        "crates/compositor/tests/fullscreen.rs",
+        "crates/compositor/tests/fullscreen_support/",
+        "crates/compositor/tests/window_shadows.rs",
+        "crates/compositor/tests/xdg_toplevels.rs",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/window_management.md",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "F11 in Firefox and a terminal covers the monitor with no title bar; F11 again restores it, also when maximized first.",
       "status": "todo",
       "routing": {}
     },
