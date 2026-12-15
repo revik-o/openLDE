@@ -130,9 +130,13 @@ pub fn point_beside(frame: Rectangle) -> (i32, i32) {
 }
 
 pub fn shifted(frame: Rectangle) -> Rectangle {
+    moved_by(frame, (DRAG_RIGHT, DRAG_DOWN))
+}
+
+pub fn moved_by(frame: Rectangle, (right, down): (i32, i32)) -> Rectangle {
     Rectangle::builder()
-        .x(frame.x + DRAG_RIGHT)
-        .y(frame.y + DRAG_DOWN)
+        .x(frame.x + right)
+        .y(frame.y + down)
         .width(frame.width)
         .height(frame.height)
         .build()
@@ -169,13 +173,21 @@ fn buttons_where(window: &TestWindow, accept: impl Fn(bool) -> bool) -> usize {
 
 impl TitleBarDesktop {
     pub fn open_window(&mut self, title: &str) -> Result<TestWindow, TestClientError> {
+        self.open_decorated_window(title, DecorationPreference::ServerSide)
+    }
+
+    pub fn open_decorated_window(
+        &mut self,
+        title: &str,
+        decoration: DecorationPreference,
+    ) -> Result<TestWindow, TestClientError> {
         let request = WindowRequest::builder()
             .title(title)
             .application_identifier("org.openlde.TitleBarActions")
             .width(200)
             .height(120)
             .colour(Colour::opaque(32, 96, 160))
-            .decoration(DecorationPreference::ServerSide)
+            .decoration(decoration)
             .build();
         self.client.open_window(&request)
     }
