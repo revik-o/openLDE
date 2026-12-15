@@ -11537,6 +11537,33 @@
       "status": "todo",
       "routing": {},
       "notes": "From T-1029 review round 5: after an 800x600 nested host grows to 1000x700 a maximized window keeps 800x600. A mode change (nested host resize, a monitor's new mode) reconfigures every window maximized on that output to its new usable area, through the same refit T-1139 uses when an output returns."
+    },
+    {
+      "id": "T-1142",
+      "title": "Resize edge cases with several buttons and late commits",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1031"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/resize_buttons.rs::cursor_stays_a_resize_shape_over_the_band_with_a_button_held",
+        "crates/compositor/tests/resize_buttons.rs::a_released_press_serial_cannot_start_a_resize",
+        "crates/compositor/tests/resize_late_commits.rs::a_late_commit_after_a_move_stays_inside_the_output"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/resize_buttons.rs",
+        "crates/compositor/tests/resize_late_commits.rs",
+        "crates/compositor/tests/resize_support/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1031-round-5.md: (1) the starting button released with another held over the band shows the arrow until all buttons are up; it must show the band's resize shape. (2) the click grab keeps the first button's serial after its release, and a client resized with it; a released press's serial is invalid for move and resize. (3) moving a window flush with the output edge drops its pending resize record, so the late commit is not clamped and the frame left the output by 120 px; every commit keeps the bounds clamp."
     }
   ]
 }
