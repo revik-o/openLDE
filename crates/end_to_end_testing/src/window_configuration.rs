@@ -56,8 +56,16 @@ impl WindowConfiguration {
     }
 
     pub(crate) fn is_resizing(&self) -> bool {
-        let resizing = u32::from(State::Resizing).to_ne_bytes();
-        self.latest_states.as_chunks().0.contains(&resizing)
+        self.holds_state(State::Resizing)
+    }
+
+    pub(crate) fn is_fullscreen(&self) -> bool {
+        self.holds_state(State::Fullscreen)
+    }
+
+    fn holds_state(&self, state: State) -> bool {
+        let wire = u32::from(state).to_ne_bytes();
+        self.latest_states.as_chunks().0.contains(&wire)
     }
 
     pub(crate) fn stage_states(&mut self, states: Vec<u8>) {

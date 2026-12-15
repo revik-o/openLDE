@@ -30,14 +30,21 @@ impl CursorMembership {
 
 #[derive(Debug, Default)]
 pub(crate) struct OutputNames {
-    named: Vec<(ObjectId, String)>,
+    named: Vec<(WlOutput, String)>,
 }
 
 impl OutputNames {
+    pub(crate) fn output_named(&self, name: &str) -> Option<&WlOutput> {
+        self.named
+            .iter()
+            .find(|(_, candidate)| candidate == name)
+            .map(|(output, _)| output)
+    }
+
     fn name_of(&self, output: &ObjectId) -> Option<String> {
         self.named
             .iter()
-            .find(|(candidate, _)| candidate == output)
+            .find(|(candidate, _)| candidate.id() == *output)
             .map(|(_, name)| name.clone())
     }
 }
@@ -66,7 +73,7 @@ impl Dispatch<WlOutput, ()> for WindowDispatch {
     ) {
         if let OutputEvent::Name { name } = event {
             let names = &mut state.output_names_mutable().named;
-            names.push((output.id(), name));
+            names.push((output.clone(), name));
         }
     }
 }

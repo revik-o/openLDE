@@ -209,6 +209,20 @@ impl WindowQueue {
         self.objects.roundtrip()
     }
 
+    pub(crate) fn request_fullscreen_on(
+        &mut self,
+        window: &TestWindow,
+        output_name: &str,
+    ) -> Result<(), TestClientError> {
+        let output = self
+            .objects
+            .state()
+            .output_named(output_name)
+            .cloned()
+            .ok_or_else(|| missing_global("wl_output"))?;
+        self.request_state(window, |toplevel| toplevel.set_fullscreen(Some(&output)))
+    }
+
     pub(crate) fn latest_press_serial(&self) -> u32 {
         self.objects.state().pointer().press_serials().get()
     }

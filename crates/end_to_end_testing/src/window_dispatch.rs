@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use bon::Builder;
 use wayland_client::protocol::wl_compositor::WlCompositor;
+use wayland_client::protocol::wl_output::WlOutput;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
@@ -117,6 +118,10 @@ impl WindowDispatch {
 
     pub(crate) fn cursor_badge_slot(&mut self) -> &mut CursorSurface {
         &mut self.cursor_badge
+    }
+
+    pub(crate) fn output_named(&self, name: &str) -> Option<&WlOutput> {
+        self.output_names.output_named(name)
     }
 
     pub(crate) fn output_names_mutable(&mut self) -> &mut OutputNames {

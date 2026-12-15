@@ -182,6 +182,10 @@ impl TestWindow {
         WindowConfiguration::lock(&self.configuration).configured_maximized()
     }
 
+    pub fn configured_fullscreen(&self) -> bool {
+        WindowConfiguration::lock(&self.configuration).is_fullscreen()
+    }
+
     pub fn maximized_configures(&self) -> Vec<bool> {
         WindowConfiguration::lock(&self.configuration).maximized_configures()
     }

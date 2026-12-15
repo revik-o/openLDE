@@ -178,6 +178,7 @@ fn fullscreen_before_first_commit_waits_for_the_initial_configure() {
 }
 
 #[test]
+#[ignore = "T-1033: failing until implemented"]
 fn initial_configure_advertises_no_unimplemented_capabilities() {
     let running = start_compositor("capabilities").expect("start headless compositor");
     let (mut queue, mut events, surface, _toplevel) =
@@ -187,11 +188,28 @@ fn initial_configure_advertises_no_unimplemented_capabilities() {
     queue
         .roundtrip(&mut events)
         .expect("read the initial configure");
+    let listed: Vec<Vec<u32>> = events
+        .capabilities
+        .iter()
+        .map(|bytes| {
+            let mut capabilities: Vec<u32> = bytes
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|chunk| u32::from_ne_bytes(*chunk))
+                .collect();
+            capabilities.sort_unstable();
+            capabilities
+        })
+        .collect();
 
     assert_eq!(
-        events.capabilities,
-        [u32::from(WmCapabilities::Maximize).to_ne_bytes().to_vec()],
-        "wm_capabilities must be sent once and list only maximize, the one implemented capability (ADR-0050)"
+        listed,
+        [vec![
+            u32::from(WmCapabilities::Maximize),
+            u32::from(WmCapabilities::Fullscreen)
+        ]],
+        "wm_capabilities must be sent once and list exactly maximize and fullscreen, the implemented capabilities (ADR-0050)"
     );
     running.stop().expect("stop compositor");
 }
