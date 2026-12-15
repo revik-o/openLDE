@@ -1606,7 +1606,7 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "F11 in Firefox and a terminal covers the monitor with no title bar; F11 again restores it, also when maximized first.",
-      "status": "todo",
+      "status": "in_progress",
       "routing": {}
     },
     {
