@@ -7,12 +7,13 @@ use smithay::utils::Rectangle as SmithayRectangle;
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::SurfaceCachedState;
 
+use crate::corner_mask::Outline;
 use crate::popup_placement::{PlacedSurface, popup_placements};
 use crate::window_registry::WindowRegistry;
 
 pub(crate) enum WindowLayer {
-    Surface(PlacedSurface, Option<Rectangle>),
-    TitleBar(WindowIdentifier, Rectangle),
+    Surface(PlacedSurface, Option<Outline>),
+    TitleBar(WindowIdentifier, Outline),
     Shadow {
         frame: Rectangle,
         focused: bool,
@@ -23,7 +24,7 @@ pub(crate) enum WindowLayer {
 impl WindowLayer {
     pub(crate) fn window(
         (surface, origin): PlacedSurface,
-        content: Option<Rectangle>,
+        content: Option<Outline>,
     ) -> impl Iterator<Item = Self> {
         popup_placements(&surface, origin)
             .into_iter()
@@ -42,11 +43,15 @@ impl WindowLayer {
 impl WindowRegistry {
     pub(crate) fn layers_top_to_bottom(&self) -> impl Iterator<Item = WindowLayer> {
         self.stacking().into_iter().rev().flat_map(|identifier| {
+            let maximized = self.is_maximized(identifier);
             let title_bar = self
                 .title_bar(identifier)
-                .map(|bar| WindowLayer::TitleBar(identifier, bar));
-            let content = title_bar.as_ref().and(self.geometry(identifier));
-            let shadow = self.shadow(identifier);
+                .map(|bar| WindowLayer::TitleBar(identifier, (bar, !maximized)));
+            let content = title_bar
+                .as_ref()
+                .and(self.geometry(identifier))
+                .map(|content| (content, !maximized));
+            let shadow = self.shadow(identifier).filter(|_| !maximized);
             self.placed_window(identifier)
                 .into_iter()
                 .flat_map(move |placed| WindowLayer::window(placed, content))

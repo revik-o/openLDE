@@ -11,6 +11,7 @@ use smithay::desktop::{PopupGrab, PopupManager};
 use smithay::input::keyboard::Keycode;
 use smithay::input::{Seat, SeatState};
 use smithay::reexports::calloop::LoopSignal;
+use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmCapabilities;
 use smithay::reexports::wayland_server::backend::{ClientData, ObjectId};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, DisplayHandle};
@@ -152,7 +153,10 @@ impl HeadlessState {
             .seat(seat)
             .cursor(PointerCursor::load())
             .compositor(CompositorState::new_v6::<Self>(display))
-            .shell(XdgShellState::new_with_capabilities::<Self>(display, []))
+            .shell(XdgShellState::new_with_capabilities::<Self>(
+                display,
+                [WmCapabilities::Maximize],
+            ))
             .shared_memory(ShmState::new::<Self>(display, vec![]))
             .data_device(DataDeviceState::new::<Self>(display))
             .primary_selection(PrimarySelectionState::new::<Self>(display))

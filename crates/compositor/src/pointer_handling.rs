@@ -158,6 +158,7 @@ impl HeadlessState {
     }
 
     pub(crate) fn release_buttons(&mut self) {
+        self.forget_title_bar_press();
         self.pressed_buttons.clone().into_iter().for_each(|button| {
             self.send_button((button, ButtonState::Released), InputTime::now());
         });

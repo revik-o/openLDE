@@ -12,7 +12,9 @@ use wayland_protocols::wp::presentation_time::client::wp_presentation::WpPresent
 use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 use wayland_protocols::xdg::decoration::zv1::client::zxdg_decoration_manager_v1::ZxdgDecorationManagerV1;
 use wayland_protocols::xdg::shell::client::xdg_surface::{Event as ShellSurfaceEvent, XdgSurface};
-use wayland_protocols::xdg::shell::client::xdg_toplevel::{Event as ToplevelEvent, XdgToplevel};
+use wayland_protocols::xdg::shell::client::xdg_toplevel::{
+    Event as ToplevelEvent, State, XdgToplevel,
+};
 use wayland_protocols::xdg::shell::client::xdg_wm_base::{Event as ShellEvent, XdgWmBase};
 
 use crate::connection_wait::ClientConnection;
@@ -245,13 +247,23 @@ impl Dispatch<XdgToplevel, Configuration> for WindowDispatch {
     ) {
         let mut configuration = WindowConfiguration::lock(configuration);
         match event {
-            ToplevelEvent::Configure { width, height, .. } => {
+            ToplevelEvent::Configure {
+                width,
+                height,
+                states,
+            } => {
                 configuration.stage_size((width, height));
+                configuration.record_maximized(holds_maximized(&states));
             }
             ToplevelEvent::Close => configuration.request_close(),
             _ => {}
         }
     }
+}
+
+fn holds_maximized(states: &[u8]) -> bool {
+    let maximized = u32::from(State::Maximized).to_ne_bytes();
+    states.as_chunks::<4>().0.contains(&maximized)
 }
 
 pub(crate) fn missing_global(interface: &str) -> TestClientError {

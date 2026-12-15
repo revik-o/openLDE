@@ -1,0 +1,3 @@
+changes required:
+1. `crates/compositor/src/window_registry.rs:120` breaks the brief's usable-area requirement when a user enlarges the nested host with a window maximized. After an 800×600 host grows to 1000×700, the frame remains 800×600. A repeat `set_maximized` still configures 800×572 content because `crates/compositor/src/maximize.rs:46` skips windows already marked maximized.
+2. `crates/compositor/tests/maximize.rs:54` leaves the round 4 requirement of no maximized configure unverified for two stationary clicks 600 ms apart. The test checks only the final frame and state, so an intermediate maximized configure followed by a floating configure would pass.

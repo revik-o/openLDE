@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::iter::successors;
-use std::mem::replace;
 
 use bon::Builder;
 use openlde_shell_interface::TitleBarPart;
@@ -94,13 +93,6 @@ impl WindowRegistry {
         let decoration_changed = self.follow_decoration(identifier);
         let resized = self.follow_size(identifier, content);
         decoration_changed || resized
-    }
-
-    fn follow_decoration(&mut self, identifier: WindowIdentifier) -> bool {
-        self.toplevels.get_mut(&identifier).is_some_and(|listed| {
-            let height = decorated_bar_height(&listed.toplevel);
-            replace(&mut listed.title_bar_height, height) != height
-        })
     }
 
     fn follow_size(&mut self, identifier: WindowIdentifier, content: Size) -> bool {

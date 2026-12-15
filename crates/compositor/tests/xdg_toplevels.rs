@@ -11,7 +11,7 @@ use std::error::Error;
 
 use openlde_compositor::{CompositorError, RunningCompositor, ToplevelSnapshot};
 use openlde_end_to_end_testing::{Colour, TestClient, TestWindow, WindowRequest};
-use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
+use wayland_protocols::xdg::shell::client::xdg_toplevel::{WmCapabilities, XdgToplevel};
 
 use remap_client_support::RemapClient;
 use shell_events_support::create_uncommitted_toplevel;
@@ -190,8 +190,8 @@ fn initial_configure_advertises_no_unimplemented_capabilities() {
 
     assert_eq!(
         events.capabilities,
-        [Vec::<u8>::new()],
-        "wm_capabilities must be sent once and list nothing, as no capability is implemented"
+        [u32::from(WmCapabilities::Maximize).to_ne_bytes().to_vec()],
+        "wm_capabilities must be sent once and list only maximize, the one implemented capability (ADR-0050)"
     );
     running.stop().expect("stop compositor");
 }

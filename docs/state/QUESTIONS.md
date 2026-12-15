@@ -1925,3 +1925,21 @@ Renumbered from Q-0080, which T-1139 uses.
 
 Done (implementer, 2026-12-14): A, as `tasks.json` allows it: one line in `xdg_shell_handler.rs`
 now reads `surface_size()`. The lead still has to accept the file outside the brief's list.
+
+## Q-0083 (2026-12-15) T-1029: apps are not told that maximize works (implementer)
+
+For the lead. `wm_capabilities` still lists nothing (`compositor_state.rs`), although maximize
+now works. Toolkits that read it, GTK 4 among them, may hide or ignore their own maximize button
+and shortcut, which the brief's manual check uses (GNOME Text Editor). I did not test a real app.
+`compositor_state.rs` is not in the brief's files, and
+`tests/xdg_toplevels.rs::initial_configure_advertises_no_unimplemented_capabilities` asserts the
+empty list.
+
+- A (recommended): a follow-up, or this task through a decision record, lets the test author
+  expect `maximize` in that test, and the implementer adds `WmCapabilities::Maximize` to
+  `XdgShellState::new_with_capabilities`.
+- B: keep the empty list until minimize and fullscreen exist, and drop the app's own maximize
+  from the manual check.
+
+Answer: A (lead, 2026-12-15). ADR-0050: the test author rewrites the capability test to expect
+exactly `maximize`; the implementer advertises it in `compositor_state.rs`.

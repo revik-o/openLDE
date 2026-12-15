@@ -3,6 +3,7 @@ use openlde_compositor::RunningCompositor;
 use openlde_end_to_end_testing::{
     Colour, DecorationPreference, PointerEvent, TestClient, TestWindow, WindowRequest,
 };
+use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::Rectangle;
 use tempfile::TempDir;
 
@@ -12,6 +13,7 @@ const LEFT_BUTTON: u32 = 0x110;
 
 type Events = [Vec<PointerEvent>; 2];
 type Pixel = (i32, i32);
+type MaximizedReception = (Events, Option<(Events, Vec<String>)>);
 
 #[derive(Builder)]
 pub struct CornerOverlap {
@@ -71,7 +73,45 @@ pub fn open_corner_overlap_behind_a_third_window() -> Option<CornerOverlap> {
     Some(overlap)
 }
 
+pub fn maximized_corner_reception() -> Option<(MaximizedReception, MaximizedReception)> {
+    let mut stacked = open_corner_overlap()?;
+    stacked.maximize("Beneath")?;
+    stacked.maximize("Above")?;
+    let mut behind = open_corner_overlap()?;
+    behind.maximize("Beneath")?;
+    let capture = stacked.running.render_frame().ok()?;
+    let right = capture.width().cast_signed() - 1;
+    let bottom = capture.height().cast_signed() - 1;
+    stacked.point_at((0, bottom))?;
+    let seen = (stacked.point_at((right, bottom))?, behind.click_at((0, 0)));
+    Some((seen, maximized_corner_expectation((right, bottom))))
+}
+
+fn maximized_corner_expectation((right, bottom): Pixel) -> MaximizedReception {
+    let bar_height = TitleBarTokens::for_scheme(ColourScheme::DEFAULT).height();
+    let inside = f64::from(bottom - bar_height.cast_signed());
+    let entered = vec![
+        PointerEvent::Enter { x: 0.0, y: inside },
+        PointerEvent::Motion {
+            x: f64::from(right),
+            y: inside,
+        },
+    ];
+    let raised = ["Above", "Beneath"].map(str::to_owned).to_vec();
+    (
+        [Vec::new(), entered],
+        Some(([Vec::new(), Vec::new()], raised)),
+    )
+}
+
 impl CornerOverlap {
+    fn maximize(&mut self, title: &str) -> Option<()> {
+        self.running.maximize_window(title).ok()?;
+        self.client.global_interfaces().ok()?;
+        self.client.dispatch_pending().ok()?;
+        self.client.global_interfaces().ok().map(drop)
+    }
+
     pub fn bottom_corner_pixel(&self, inset: i32) -> Pixel {
         let [_, upper] = self.contents;
         (upper.x + inset, upper.y + upper.height - 1 - inset)

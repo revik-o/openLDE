@@ -14,6 +14,7 @@ use crate::connection_wait::ClientConnection;
 use crate::cursor_image::CursorImage;
 use crate::cursor_shape::CursorShape;
 use crate::deadlines::OPEN_WINDOW_DEADLINE;
+use crate::decoration_mode::DecorationMode;
 use crate::output_events::OutputEvents;
 use crate::presentation_feedback::PresentationFeedback;
 use crate::queue_states::QueueStates;
@@ -123,6 +124,36 @@ impl TestClient {
     pub fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError> {
         self.pointer_queue()?
             .request_state(window, XdgToplevel::set_maximized)
+    }
+
+    pub fn request_unmaximize(&mut self, window: &TestWindow) -> Result<(), TestClientError> {
+        let queue = self.pointer_queue()?;
+        queue.request_state(window, XdgToplevel::unset_maximized)
+    }
+
+    pub fn request_remaximize(&mut self, window: &TestWindow) -> Result<(), TestClientError> {
+        self.pointer_queue()?.request_state(window, |toplevel| {
+            toplevel.unset_maximized();
+            toplevel.set_maximized();
+        })
+    }
+
+    pub fn request_decoration_mode(
+        &mut self,
+        window: &TestWindow,
+        mode: DecorationMode,
+    ) -> Result<(), TestClientError> {
+        let queue = self.pointer_queue()?;
+        queue.request_state(window, |_| window.objects().set_decoration_mode(mode))
+    }
+
+    pub fn commit_window_geometry(
+        &mut self,
+        window: &TestWindow,
+        size: (i32, i32),
+    ) -> Result<(), TestClientError> {
+        let queue = self.pointer_queue()?;
+        queue.request_state(window, |_| window.objects().commit_geometry(size))
     }
 
     pub fn request_fullscreen(&mut self, window: &TestWindow) -> Result<(), TestClientError> {

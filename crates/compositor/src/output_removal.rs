@@ -40,14 +40,7 @@ impl HeadlessState {
             .windows
             .identifier_titled(title)
             .ok_or(CompositorError::Unavailable)?;
-        let usable_area = self
-            .windows
-            .frame(identifier)
-            .and_then(|frame| self.outputs.usable_area_holding(frame))
-            .ok_or(CompositorError::Unavailable)?;
-        self.windows.maximize(identifier, usable_area);
-        self.refresh_title_bars(None);
-        self.announce_changes()
+        self.set_maximized(identifier, true)
     }
 
     pub(crate) fn schedule_timers(&mut self, loop_handle: &LoopHandle<'static, Self>) {

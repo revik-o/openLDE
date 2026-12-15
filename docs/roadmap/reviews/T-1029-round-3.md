@@ -1,0 +1,3 @@
+changes required:
+1. crates/compositor/src/title_bar_actions.rs:113 breaks the brief's two-click requirement. Press near the bottom edge of a maximized title bar, release two logical pixels lower over the window content, then click the original spot within 400 ms. The first release leaves `TitlePress::First` pending, so the single completed title-bar click restores the window.
+2. crates/compositor/tests/maximize.rs:179 leaves the round 2 drag-cancellation clause unverified when the second release is still on the drag area. The helper moves 40 pixels down, so the test passes even if a second press that drags horizontally along the title bar still restores on release. Keep the release on the drag area and continue asserting that no unmaximized configure was sent.

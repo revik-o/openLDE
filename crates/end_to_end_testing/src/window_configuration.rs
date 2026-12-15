@@ -29,6 +29,8 @@ pub(crate) struct WindowConfiguration {
     latest_origin: Option<(i32, i32)>,
     #[builder(default)]
     close_requested: bool,
+    #[builder(default)]
+    maximized_configures: Vec<bool>,
     configured_decoration_mode: Option<DecorationMode>,
 }
 
@@ -56,6 +58,21 @@ impl WindowConfiguration {
 
     pub(crate) fn close_requested(&self) -> bool {
         self.close_requested
+    }
+
+    pub(crate) fn configured_maximized(&self) -> bool {
+        self.maximized_configures
+            .last()
+            .copied()
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn maximized_configures(&self) -> Vec<bool> {
+        self.maximized_configures.clone()
+    }
+
+    pub(crate) fn record_maximized(&mut self, maximized: bool) {
+        self.maximized_configures.push(maximized);
     }
 
     pub(crate) fn configured_decoration_mode(&self) -> Option<DecorationMode> {

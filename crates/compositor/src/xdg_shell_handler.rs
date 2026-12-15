@@ -56,7 +56,11 @@ impl XdgShellHandler for HeadlessState {
     }
 
     fn maximize_request(&mut self, surface: ToplevelSurface) {
-        answer_after_initial_configure(&surface);
+        self.follow_maximize_request(&surface, true);
+    }
+
+    fn unmaximize_request(&mut self, surface: ToplevelSurface) {
+        self.follow_maximize_request(&surface, false);
     }
 
     fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<WlOutput>) {
@@ -64,7 +68,9 @@ impl XdgShellHandler for HeadlessState {
     }
 
     fn move_request(&mut self, surface: ToplevelSurface, _seat: WlSeat, serial: Serial) {
-        self.move_on_request(&surface, serial);
+        if !self.holds_maximized(&surface) {
+            self.move_on_request(&surface, serial);
+        }
     }
 
     fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {

@@ -1,10 +1,13 @@
+use std::mem::replace;
+
 use openlde_window_management::{
     Rectangle, WindowIdentifier, WindowList, WindowRecord, WindowState,
 };
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State;
 
-use super::WindowRegistry;
+use super::{WindowRegistry, decorated_bar_height};
 use crate::frame_bounds::{inside, overlaps_any};
+use crate::maximize::{floating_geometry, remember_floating_geometry};
 
 impl WindowRegistry {
     pub(crate) fn follow(
@@ -57,8 +60,22 @@ impl WindowRegistry {
 
     pub(crate) fn maximize(&mut self, identifier: WindowIdentifier, usable_area: Rectangle) {
         self.forget_return_place(identifier);
+        let floating = self
+            .toplevel(identifier)
+            .filter(|_| self.is_floating(identifier));
+        if let Some(toplevel) = floating {
+            remember_floating_geometry(toplevel.wl_surface());
+        }
         if let Some(frame) = self.windows.maximize(identifier, usable_area) {
             self.apply_frame(identifier, frame);
+        }
+    }
+
+    pub(crate) fn restore(&mut self, identifier: WindowIdentifier) {
+        self.forget_return_place(identifier);
+        if let Some(frame) = self.windows.restore(identifier) {
+            self.set_frame(identifier, frame);
+            self.configure_content_size(identifier);
         }
     }
 
@@ -72,7 +89,19 @@ impl WindowRegistry {
     pub(super) fn resizable_frame(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
         self.windows
             .geometry(identifier)
-            .filter(|_| !self.is_maximized(identifier))
+            .filter(|_| self.is_floating(identifier))
+    }
+
+    fn is_floating(&self, identifier: WindowIdentifier) -> bool {
+        !self.is_maximized(identifier) && !self.shows_maximized(identifier)
+    }
+
+    fn shows_maximized(&self, identifier: WindowIdentifier) -> bool {
+        self.toplevel(identifier).is_some_and(|toplevel| {
+            toplevel.with_committed_state(|state| {
+                state.is_some_and(|state| state.states.contains(State::Maximized))
+            })
+        })
     }
 
     fn apply_frame(&mut self, identifier: WindowIdentifier, frame: Rectangle) {
@@ -82,10 +111,21 @@ impl WindowRegistry {
         }
     }
 
-    fn is_maximized(&self, identifier: WindowIdentifier) -> bool {
+    pub(crate) fn is_maximized(&self, identifier: WindowIdentifier) -> bool {
         self.windows
             .bottom_to_top()
             .any(|record| record.identifier == identifier && record.state == WindowState::Maximized)
+    }
+
+    pub(super) fn follow_decoration(&mut self, identifier: WindowIdentifier) -> bool {
+        let changed = self.toplevels.get_mut(&identifier).is_some_and(|listed| {
+            let height = decorated_bar_height(&listed.toplevel);
+            replace(&mut listed.title_bar_height, height) != height
+        });
+        if changed && self.is_maximized(identifier) {
+            self.configure_content_size(identifier);
+        }
+        changed
     }
 
     fn configure_content_size(&self, identifier: WindowIdentifier) {
@@ -94,9 +134,16 @@ impl WindowRegistry {
         else {
             return;
         };
+        let maximized = self.is_maximized(identifier);
+        let floating = floating_geometry(toplevel.wl_surface()).filter(|_| !maximized);
+        let size = floating.unwrap_or((content.width, content.height));
         toplevel.with_pending_state(|pending| {
-            pending.size = Some((content.width, content.height).into());
-            pending.states.set(State::Maximized);
+            pending.size = Some(size.into());
+            if maximized {
+                pending.states.set(State::Maximized);
+            } else {
+                pending.states.unset(State::Maximized);
+            }
         });
         toplevel.send_pending_configure();
     }

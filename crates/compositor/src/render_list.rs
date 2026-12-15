@@ -1,20 +1,29 @@
-use openlde_window_management::Rectangle;
+use std::sync::Mutex;
+
+use openlde_theme::{ColourScheme, TitleBarTokens};
+use openlde_window_management::{Rectangle, WindowIdentifier};
 use smithay::backend::renderer::element::Kind;
+use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
 use smithay::backend::renderer::element::utils::{
     CropRenderElement, Relocate, RelocateRenderElement,
 };
-use smithay::backend::renderer::{ImportAll, ImportMem, Renderer};
+use smithay::backend::renderer::{Color32F, ImportAll, ImportMem, Renderer};
 use smithay::utils::{Logical, Physical, Point};
+use smithay::wayland::compositor::with_states;
 
-use crate::corner_mask::CornerMask;
+use crate::corner_mask::{CornerMask, Outline};
 use crate::popup_placement::PlacedSurface;
 use crate::scene::Scene;
 use crate::scene_element::SceneElement;
 use crate::shadow_quads::shadow_elements;
 use crate::window_layer::WindowLayer;
+use crate::window_registry::WindowRegistry;
+
+#[derive(Default)]
+struct SquareBarBackdrop(Mutex<SolidColorBuffer>);
 
 pub(crate) fn render_list<Backend>(
     renderer: &mut Backend,
@@ -76,21 +85,23 @@ where
             WindowLayer::Surface(placed, Some(content)) => {
                 clipped_elements(renderer, &placed, (content, scale))
             }
-            WindowLayer::TitleBar(identifier, bar) => scene
+            WindowLayer::TitleBar(identifier, (bar, rounded)) => scene
                 .title_bars
                 .element(renderer, (identifier, bar, scale))
                 .into_iter()
+                .chain(
+                    (!rounded)
+                        .then(|| bar_backdrop(scene.windows, (identifier, bar), scale))
+                        .flatten()
+                        .map(SceneElement::from),
+                )
                 .collect(),
             WindowLayer::Shadow {
                 frame,
                 focused,
                 rounded,
             } => {
-                let window = if rounded {
-                    CornerMask::covering(frame, scale)
-                } else {
-                    CornerMask::square(frame, scale)
-                };
+                let window = CornerMask::covering((frame, rounded), scale);
                 shadow_elements(renderer, scene.shadows, (&window, focused, scale))
             }
         })
@@ -100,7 +111,7 @@ where
 fn clipped_elements<Backend>(
     renderer: &mut Backend,
     placed: &PlacedSurface,
-    (content, scale): (Rectangle, f64),
+    (content, scale): (Outline, f64),
 ) -> Vec<SceneElement<Backend>>
 where
     Backend: Renderer + ImportAll + ImportMem,
@@ -115,6 +126,33 @@ where
                 .map(SceneElement::from)
         })
         .collect()
+}
+
+fn bar_backdrop(
+    windows: &WindowRegistry,
+    (identifier, bar): (WindowIdentifier, Rectangle),
+    scale: f64,
+) -> Option<SolidColorRenderElement> {
+    let surface = windows.toplevel(identifier)?.wl_surface();
+    let colour = TitleBarTokens::for_scheme(ColourScheme::DEFAULT).background();
+    let colour = Color32F::from(
+        [colour.red(), colour.green(), colour.blue(), colour.alpha()]
+            .map(|channel| f32::from(channel) / f32::from(u8::MAX)),
+    );
+    let location = Point::<i32, Logical>::from((bar.x, bar.y))
+        .to_f64()
+        .to_physical(scale)
+        .to_i32_round::<i32>();
+    with_states(surface, |states| {
+        let backdrop = states
+            .data_map
+            .get_or_insert_threadsafe(SquareBarBackdrop::default);
+        let mut buffer = backdrop.0.lock().ok()?;
+        buffer.update((bar.width, bar.height), colour);
+        let element =
+            SolidColorRenderElement::from_buffer(&buffer, location, scale, 1.0, Kind::Unspecified);
+        Some(element)
+    })
 }
 
 fn surface_elements<Backend>(

@@ -1,7 +1,7 @@
-Task: T-1029 round 3 (maximize), T-1031 round 3 (resize)
+Task: T-1029 Maximize from the button, a title bar double click and client requests
 Branch: main
-Step: target/worktrees/T-1029 (cores 10-11), target/worktrees/T-1031 (cores 8-9)
-Last green commit: 6152251b
-Next action: merge approved work; T-1030 waits for Q-0082 (how minimized windows come back before the dock); then T-1033, T-1138. Manual check of T-1136 and T-1139 is ready for the human.
+Step: 4 of 4, merged
+Last green commit: ef5db796
+Next action: pick the next task
 Blockers: none
-Updated: 2026-12-15 04:20 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-15 08:21 UTC by lead (claude-opus-5-5)

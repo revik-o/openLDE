@@ -1,0 +1,2 @@
+changes required:
+1. crates/compositor/src/title_bar_actions.rs:52 breaks the brief's rule that dragging a maximized title bar does nothing and ends a pending double click. Click the maximized title bar once, then press the same spot within 400 ms and drag more than 4 logical pixels. The second press restores the window before motion can cancel the pending double click. Cover this order alongside the existing drag-then-click test.

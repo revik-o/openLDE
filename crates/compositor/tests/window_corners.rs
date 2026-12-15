@@ -12,7 +12,9 @@ mod corner_overlap_support;
 mod title_bar_corner_support;
 
 use background_support::start_on_background;
-use corner_overlap_support::{open_corner_overlap, open_corner_overlap_behind_a_third_window};
+use corner_overlap_support::{
+    maximized_corner_reception, open_corner_overlap, open_corner_overlap_behind_a_third_window,
+};
 use title_bar_corner_support::{Samples, corners, sample_corner, transparency_and_passes};
 
 const BACKGROUND_COLOUR: [u8; 4] = [0, 0, 0, 255];
@@ -134,7 +136,6 @@ fn decorated_window_bottom_corners_are_rounded() {
 }
 
 #[test]
-#[ignore = "T-1029: failing until implemented"]
 fn maximized_window_corners_are_square() {
     let mut desktop =
         open_desktop(DecorationPreference::ServerSide).expect("open a server-side window");
@@ -156,6 +157,16 @@ fn maximized_window_corners_are_square() {
         (floating, maximized),
         (floating_decorated_corners(), (square_corners, true)),
         "(corners while floating, (corners after set_maximized, frame spans the output width)): a floating window must be rounded and the same window, maximized, square at all corners"
+    );
+}
+
+#[test]
+fn maximized_window_corner_pixels_take_the_pointer() {
+    let (seen, expected) = maximized_corner_reception().expect("maximize overlapping windows");
+
+    assert_eq!(
+        seen, expected,
+        "(events of (lower, upper) pointing at both bottom output corners with both windows maximized, (events, titles bottom to top) clicking the top-left output corner of a maximized window under a floating one): each corner pixel must belong to the topmost maximized window there"
     );
 }
 

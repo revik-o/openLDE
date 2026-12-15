@@ -35,6 +35,7 @@ mod host_following;
 mod host_view;
 mod input_action;
 mod linux_dmabuf;
+mod maximize;
 mod memory_image;
 mod move_grab;
 mod nested_backend;

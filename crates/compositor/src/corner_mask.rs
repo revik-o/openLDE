@@ -7,6 +7,7 @@ use smithay::utils::{Logical, Physical, Point, Rectangle as SmithayRectangle, Si
 use crate::physical_area::physical_area;
 
 pub(crate) type MaskPiece = (SmithayRectangle<i32, Physical>, f32);
+pub(crate) type Outline = (Rectangle, bool);
 
 pub(crate) struct CornerMask {
     area: SmithayRectangle<i32, Physical>,
@@ -14,8 +15,8 @@ pub(crate) struct CornerMask {
 }
 
 impl CornerMask {
-    pub(crate) fn covering(content: Rectangle, scale: f64) -> Self {
-        let area = physical_area(content, scale);
+    pub(crate) fn covering((area, rounded): Outline, scale: f64) -> Self {
+        let area = physical_area(area, scale);
         let radius = TitleBarTokens::for_scheme(ColourScheme::DEFAULT)
             .corner_radius()
             .cast_signed();
@@ -26,14 +27,10 @@ impl CornerMask {
         let fitting = scaled.w.min(area.size.w / 2).min(area.size.h);
         Self {
             area,
-            radius: u16::try_from(fitting).unwrap_or_default(),
-        }
-    }
-
-    pub(crate) fn square(frame: Rectangle, scale: f64) -> Self {
-        Self {
-            area: physical_area(frame, scale),
-            radius: 0,
+            radius: u16::try_from(fitting)
+                .ok()
+                .filter(|_| rounded)
+                .unwrap_or_default(),
         }
     }
 

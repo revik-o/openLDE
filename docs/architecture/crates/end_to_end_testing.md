@@ -38,6 +38,17 @@ same way as `request_maximize` (T-1106).
 `TestClient::request_maximize` sends `xdg_toplevel.set_maximized` for a mapped window and performs
 two roundtrips: the first reads the configure and commits a buffer of the configured size, the second
 waits until the compositor has processed that commit (T-1104).
+`TestClient::request_unmaximize` sends `xdg_toplevel.unset_maximized` and waits the same way.
+`TestWindow::configured_maximized` tells whether the last `xdg_toplevel.configure` the window received
+carried the `maximized` state (T-1029).
+`TestWindow::maximized_configures` has one entry for every such configure, oldest first, so a test can
+show that a window was never configured unmaximized.
+`TestClient::request_remaximize` sends `unset_maximized` and `set_maximized` back to back, so the
+compositor handles both before the client can commit the restore.
+`TestClient::request_decoration_mode` sends `set_mode` on the window's decoration object and does
+nothing for a window that never negotiated. `TestClient::commit_window_geometry` sends
+`xdg_surface.set_window_geometry` at the origin with the given size and commits the surface, as a
+toolkit does after it draws a new size. All three wait like `request_maximize`.
 
 The window queue also binds `wl_seat`, at version 5 to 7, when the compositor advertises it, and takes its
 `wl_keyboard` once the seat announces the keyboard capability. `TestClient::keymap_text` returns the XKB keymap
@@ -493,6 +504,7 @@ test_binary_run.rs: impl TestBinaryRun: fn run(&self) -> InputOutputResult<Outpu
 test_binary_run.rs: impl TestBinaryRun: fn start(&self) -> InputOutputResult<CapturedProcess>
 test_binary_run.rs: struct TestBinaryRun
 test_client.rs: impl TestClient: fn attach_single_pixel_buffer(&self, surface: &TestSurface, colour: Colour,) -> Result<(), TestClientError>
+test_client.rs: impl TestClient: fn commit_window_geometry(&mut self, window: &TestWindow, size:(i32, i32),) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn commit_window_size(&mut self, window: &TestWindow, size:(u32, u32),) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
 test_client.rs: impl TestClient: fn cursor_badge_outputs(&self) -> Vec<String>
@@ -510,9 +522,12 @@ test_client.rs: impl TestClient: fn open_window(&mut self, request: &WindowReque
 test_client.rs: impl TestClient: fn outputs(&self) -> Result<Vec<OutputDescription>, TestClientError>
 test_client.rs: impl TestClient: fn registry_states(&self) -> Vec<Weak<dyn Any + Send + Sync>>
 test_client.rs: impl TestClient: fn request_cursor_presentation_feedback(&mut self) -> Result<(), TestClientError>
+test_client.rs: impl TestClient: fn request_decoration_mode(&mut self, window: &TestWindow, mode: DecorationMode,) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_fullscreen(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_move(&mut self, window: &TestWindow, serial: u32,) -> Result<(), TestClientError>
+test_client.rs: impl TestClient: fn request_remaximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
+test_client.rs: impl TestClient: fn request_unmaximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_image(&mut self, image: CursorImage) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_surface(&mut self) -> Result<(), TestClientError>
@@ -535,8 +550,10 @@ test_surface.rs: impl TestSurface: fn set_viewport_source(&self, source: Rectang
 test_surface.rs: struct TestSurface
 test_window.rs: impl TestWindow: fn close_requested(&self) -> bool
 test_window.rs: impl TestWindow: fn configured_decoration_mode(&self) -> Option<DecorationMode>
+test_window.rs: impl TestWindow: fn configured_maximized(&self) -> bool
 test_window.rs: impl TestWindow: fn frame_callback_done(&self) -> bool
 test_window.rs: impl TestWindow: fn latest_configure_size(&self) -> Option<(i32, i32)>
+test_window.rs: impl TestWindow: fn maximized_configures(&self) -> Vec<bool>
 test_window.rs: impl TestWindow: fn offered_mime_types(&self) -> Vec<String>
 test_window.rs: impl TestWindow: fn offered_primary_mime_types(&self) -> Vec<String>
 test_window.rs: impl TestWindow: fn open_popup(&self, request: &PopupRequest) -> Result<TestPopup, TestClientError>

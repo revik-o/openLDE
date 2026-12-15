@@ -160,6 +160,14 @@ impl TestWindow {
         WindowConfiguration::lock(&self.configuration).latest_size()
     }
 
+    pub fn configured_maximized(&self) -> bool {
+        WindowConfiguration::lock(&self.configuration).configured_maximized()
+    }
+
+    pub fn maximized_configures(&self) -> Vec<bool> {
+        WindowConfiguration::lock(&self.configuration).maximized_configures()
+    }
+
     pub fn configured_decoration_mode(&self) -> Option<DecorationMode> {
         WindowConfiguration::lock(&self.configuration).configured_decoration_mode()
     }

@@ -1,9 +1,12 @@
 use bon::Builder;
 use wayland_client::protocol::wl_surface::WlSurface;
-use wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1::ZxdgToplevelDecorationV1;
+use wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1::{
+    Mode, ZxdgToplevelDecorationV1,
+};
 use wayland_protocols::xdg::shell::client::xdg_surface::XdgSurface;
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
+use crate::decoration_mode::DecorationMode;
 use crate::queue_states::QueueStates;
 use crate::surface_viewport::SurfaceViewport;
 
@@ -29,6 +32,21 @@ impl WindowObjects {
         self.shell_surface.destroy();
         self.viewport.destroy();
         self.surface.destroy();
+    }
+
+    pub(crate) fn set_decoration_mode(&self, mode: DecorationMode) {
+        let wire_mode = match mode {
+            DecorationMode::ServerSide => Mode::ServerSide,
+            DecorationMode::ClientSide => Mode::ClientSide,
+        };
+        self.decoration
+            .iter()
+            .for_each(|decoration| decoration.set_mode(wire_mode));
+    }
+
+    pub(crate) fn commit_geometry(&self, (width, height): (i32, i32)) {
+        self.shell_surface.set_window_geometry(0, 0, width, height);
+        self.surface.commit();
     }
 
     pub(crate) fn shell_surface(&self) -> &XdgSurface {

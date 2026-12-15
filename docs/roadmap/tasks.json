@@ -1435,14 +1435,31 @@
         "crates/compositor/tests/maximize.rs",
         "crates/compositor/tests/maximize_support/",
         "crates/compositor/tests/window_corners.rs",
+        "crates/compositor/tests/xdg_toplevels.rs",
         "crates/end_to_end_testing/src/",
         "docs/architecture/crates/compositor.md",
         "docs/architecture/crates/window_management.md",
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "Maximize a terminal with the button, a double click and the app's own shortcut; restore each way; corners are square while maximized.",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 5
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 5
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 6
+        }
+      }
     },
     {
       "id": "T-1030",
@@ -11493,6 +11510,7 @@
       ],
       "manual_check": null,
       "status": "todo",
+      "routing": {},
       "notes": "2026-12-15: failed twice in scripts/check (T-1029 stop hook 01:31, T-1031 review guard 04:15) with 7 lines against ADR-0047's 6. Find which source logs the seventh line (winit's own tracing error repeating, or a second bridge window) and make the count deterministic: rate-limit that source, or a decision record that changes the limit with the reason. Run the test 50 times to show it holds. Third failure 05:20 (T-1031 smoke): the seventh line is 'Error trying to flush the wayland display: Broken pipe', printed without a tracing prefix, besides five wayland_backend lines and one winit line."
     },
     {
@@ -11517,6 +11535,7 @@
       ],
       "manual_check": "Maximize a window in scripts/run_nested, then resize the nested window larger and smaller: the maximized window fills it each time.",
       "status": "todo",
+      "routing": {},
       "notes": "From T-1029 review round 5: after an 800x600 nested host grows to 1000x700 a maximized window keeps 800x600. A mode change (nested host resize, a monitor's new mode) reconfigures every window maximized on that output to its new usable area, through the same refit T-1139 uses when an output returns."
     }
   ]
