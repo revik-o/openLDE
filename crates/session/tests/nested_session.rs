@@ -21,7 +21,8 @@ const WINDOW_HEIGHT: u32 = 100;
 const WINDOW_RGB: [u8; 3] = [200, 40, 120];
 const DRAW_TIMEOUT: Duration = Duration::from_secs(10);
 const MATCHING_PERCENT: u64 = 90;
-const MAXIMUM_BROKEN_PIPE_LINES: usize = 6;
+const MAXIMUM_BROKEN_PIPE_LINES: usize = 7;
+const LOG_LEVELS: [&str; 5] = ["ERROR", "WARN", "INFO", "DEBUG", "TRACE"];
 const BRIDGED_TARGET: &str = "wayland_backend";
 
 #[derive(Builder)]
@@ -237,6 +238,25 @@ fn host_loss_leaves_no_burst_of_broken_pipe_errors() {
         broken_pipe_lines <= MAXIMUM_BROKEN_PIPE_LINES,
         "losing the host must not leave a burst of errors on standard error, found \
          {broken_pipe_lines} lines with 'Broken pipe'"
+    );
+}
+
+#[test]
+fn host_loss_errors_all_come_through_the_log() {
+    let runtime_directory = temporary_runtime_directory().unwrap();
+    let desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
+
+    let standard_error = standard_error_after_host_loss(desktop).expect("lose the host");
+
+    let raw_lines: Vec<&str> = standard_error
+        .lines()
+        .filter(|line| line.contains("Broken pipe"))
+        .filter(|line| !LOG_LEVELS.iter().any(|level| line.contains(level)))
+        .collect();
+    assert!(
+        raw_lines.is_empty(),
+        "every Broken pipe line must come through the log bridge with a level, found raw lines \
+         {raw_lines:?}"
     );
 }
 

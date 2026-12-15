@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 bon.workspace = true
 calloop = { workspace = true, features = ["signals"] }
+calloop-wayland-source = { version = "0.4.1", features = ["log"] }
 log = { version = "0.4", features = ["std"] }
 tokio.workspace = true
 tracing.workspace = true

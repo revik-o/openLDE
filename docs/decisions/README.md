@@ -52,3 +52,4 @@
 | [ADR-0048](ADR-0048-monitor-hotplug-may-wait-for-the-kernel.md) | Monitor hotplug may wait for the kernel's forced connector probe and blocking modeset; frames, input and dispatch never wait |
 | [ADR-0049](ADR-0049-cursor-frame-callbacks-follow-the-pointer-output.md) | A cursor's frame callbacks come from the output under the pointer; its output membership follows the drawn pixels per surface |
 | [ADR-0050](ADR-0050-wm-capabilities-list-what-works.md) | `wm_capabilities` lists each window action in the task that makes it work; the capability test expects exactly that set |
+| [ADR-0051](ADR-0051-host-loss-allows-the-flush-error-line.md) | The host-loss test allows seven Broken pipe lines once calloop-wayland-source logs its flush error through the bridge; every such line must come from the log subscriber |

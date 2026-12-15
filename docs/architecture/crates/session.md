@@ -91,9 +91,12 @@ Dependencies that report through `log`, among them `wayland-backend` since T-108
 same writers through `LogBridge`. `main` installs it right after the tracing subscriber with
 `repeats_per_window(5)` and `window(Duration::from_secs(1))`, because a lost host makes
 `wayland-backend` repeat `Io error: Broken pipe` without end.
-`host_loss_leaves_no_burst_of_broken_pipe_errors` allows six such lines (ADR-0047): five from
-`wayland-backend` and one from `winit_wayland::event_loop`, which logs through `tracing` and so
-passes the bridge by. `install` makes the bridge the `log` crate's logger with the maximum level
+`host_loss_leaves_no_burst_of_broken_pipe_errors` allows seven such lines (ADR-0047, ADR-0051): five
+from `wayland-backend`, one from `winit_wayland::event_loop`, which logs through `tracing` and so
+passes the bridge by, and sometimes one flush error from `calloop-wayland-source`. That crate
+writes it with `eprintln!` unless its `log` feature is on, so `Cargo.toml` names it with that
+feature (T-1140) and the line comes through the bridge with a level;
+`host_loss_errors_all_come_through_the_log` checks that no `Broken pipe` line lacks one. `install` makes the bridge the `log` crate's logger with the maximum level
 `Trace`; a second call in one process returns a `LoggingError`.
 
 A record the subscriber would not take, because of `OPENLDE_LOG`, is ignored before its message

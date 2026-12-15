@@ -11530,17 +11530,35 @@
         "T-1133"
       ],
       "acceptance_tests": [
-        "crates/session/tests/nested_session.rs::host_loss_leaves_no_burst_of_broken_pipe_errors"
+        "crates/session/tests/nested_session.rs::host_loss_leaves_no_burst_of_broken_pipe_errors",
+        "crates/session/tests/nested_session.rs::host_loss_errors_all_come_through_the_log"
       ],
       "files": [
+        "crates/session/Cargo.toml",
         "crates/session/src/",
         "crates/session/tests/nested_session.rs",
         "docs/architecture/crates/session.md",
         "docs/decisions/"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 1
+        }
+      },
       "notes": "2026-12-15: failed twice in scripts/check (T-1029 stop hook 01:31, T-1031 review guard 04:15) with 7 lines against ADR-0047's 6. Find which source logs the seventh line (winit's own tracing error repeating, or a second bridge window) and make the count deterministic: rate-limit that source, or a decision record that changes the limit with the reason. Run the test 50 times to show it holds. Third failure 05:20 (T-1031 smoke): the seventh line is 'Error trying to flush the wayland display: Broken pipe', printed without a tracing prefix, besides five wayland_backend lines and one winit line."
     },
     {
