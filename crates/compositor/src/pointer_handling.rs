@@ -1,4 +1,4 @@
-use openlde_window_management::OutputLayout;
+use openlde_window_management::{OutputLayout, WindowIdentifier};
 use smithay::backend::input::{ButtonState, InputTime};
 use smithay::desktop::WindowSurfaceType;
 use smithay::desktop::utils::under_from_surface_tree;
@@ -6,33 +6,44 @@ use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent, PointerHandle
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ClientId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Point, SERIAL_COUNTER};
+use smithay::utils::{Logical, Physical, Point, SERIAL_COUNTER};
 
 use crate::compositor_state::HeadlessState;
-use crate::corner_mask::CornerMask;
+use crate::corner_mask::{CornerMask, Outline};
+use crate::resize_edges::ResizeEdges;
+use crate::resize_grab::ResizeTarget;
 use crate::title_bar_actions::part_at;
 use crate::window_layer::WindowLayer;
 use crate::window_registry::TitleBarTarget;
 
 pub(crate) type Focus = (WlSurface, Point<f64, Logical>);
+type ScaledPixel = (Point<i32, Physical>, f64);
 
 enum Hit {
     Surface(Focus),
     TitleBar(TitleBarTarget),
+    Edge(ResizeTarget),
 }
 
 impl Hit {
     fn surface(self) -> Option<Focus> {
         match self {
             Self::Surface(focus) => Some(focus),
-            Self::TitleBar(_) => None,
+            Self::TitleBar(_) | Self::Edge(_) => None,
         }
     }
 
     fn title_bar(self) -> Option<TitleBarTarget> {
         match self {
-            Self::Surface(_) => None,
+            Self::Surface(_) | Self::Edge(_) => None,
             Self::TitleBar(target) => Some(target),
+        }
+    }
+
+    fn frame_window(self) -> Option<WindowIdentifier> {
+        match self {
+            Self::Surface(_) => None,
+            Self::TitleBar((window, _)) | Self::Edge((window, _)) => Some(window),
         }
     }
 }
@@ -50,7 +61,7 @@ impl HeadlessState {
             time,
         };
         self.with_pointer(|state, pointer| pointer.motion(state, focus, &event));
-        self.follow_title_bar_hover();
+        self.follow_hover();
     }
 
     pub(crate) fn centre_pointer(&mut self) {
@@ -83,7 +94,7 @@ impl HeadlessState {
             self.leave_pointer_focus();
         } else if state == ButtonState::Pressed && !self.pointer_is_grabbed() {
             self.focus_window_under_pointer();
-            self.press_title_bar((button, serial));
+            self.press_frame((button, serial));
         }
         let starts_click = state == ButtonState::Pressed && !self.pointer_is_grabbed();
         let event = ButtonEvent {
@@ -104,6 +115,8 @@ impl HeadlessState {
             .filter(|_| self.pressed_buttons.is_empty())
         {
             self.move_pointer(location, time);
+        } else {
+            self.follow_hover();
         }
     }
 
@@ -137,16 +150,12 @@ impl HeadlessState {
     }
 
     fn focus_window_under_pointer(&mut self) {
-        let on_title_bar = self
-            .pointer_location
-            .and_then(|location| self.hit_at(location))
-            .and_then(Hit::title_bar)
-            .map(|(identifier, _)| identifier);
+        let on_frame = self.hit_under_pointer().and_then(Hit::frame_window);
         let clicked = self
             .pointer_focus
             .as_ref()
             .and_then(|(surface, _)| self.windows.identifier_of_tree(surface))
-            .or(on_title_bar);
+            .or(on_frame);
         if clicked.is_some_and(|identifier| self.windows.focus(identifier)) {
             self.synchronize_keyboard_focus();
             self.refresh_title_bars(None);
@@ -188,14 +197,35 @@ impl HeadlessState {
         if self.pressed_buttons.is_empty() && self.surface_under(location) != self.pointer_focus {
             self.move_pointer(location, InputTime::now());
         } else {
-            self.follow_title_bar_hover();
+            self.follow_hover();
         }
     }
 
-    pub(crate) fn title_bar_under_pointer(&self) -> Option<TitleBarTarget> {
+    fn follow_hover(&mut self) {
+        self.follow_title_bar_hover();
+        if self.pressed_buttons.is_empty() || !self.pointer_is_grabbed() {
+            let icon = self
+                .edge_under_pointer()
+                .filter(|_| self.pressed_buttons.is_empty() && !self.pointer_is_grabbed())
+                .map(|(_, edges)| edges.cursor());
+            self.cursor.show_resize(icon);
+        }
+    }
+
+    pub(crate) fn edge_under_pointer(&self) -> Option<ResizeTarget> {
+        match self.hit_under_pointer()? {
+            Hit::Edge(target) => Some(target),
+            Hit::Surface(_) | Hit::TitleBar(_) => None,
+        }
+    }
+
+    fn hit_under_pointer(&self) -> Option<Hit> {
         self.pointer_location
             .and_then(|location| self.hit_at(location))
-            .and_then(Hit::title_bar)
+    }
+
+    pub(crate) fn title_bar_under_pointer(&self) -> Option<TitleBarTarget> {
+        self.hit_under_pointer().and_then(Hit::title_bar)
     }
 
     fn surface_under(&self, location: Point<f64, Logical>) -> Option<Focus> {
@@ -217,10 +247,24 @@ impl HeadlessState {
                     })
                     .flatten()
                     .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64()))),
-                WindowLayer::TitleBar(identifier, bar) => part_at(bar, location, (pixel, scale))
-                    .map(|part| Hit::TitleBar((identifier, part))),
+                WindowLayer::TitleBar(identifier, bar) => {
+                    self.frame_hit((identifier, bar), (location, (pixel, scale)))
+                }
                 WindowLayer::Shadow { .. } => None,
             })
+    }
+
+    fn frame_hit(
+        &self,
+        (identifier, bar): (WindowIdentifier, Outline),
+        (location, pixel): (Point<f64, Logical>, ScaledPixel),
+    ) -> Option<Hit> {
+        let part = part_at(bar, location, pixel);
+        self.windows
+            .resizable_frame(identifier)
+            .and_then(|frame| ResizeEdges::around(frame, location, part.is_some()))
+            .map(|edges| Hit::Edge((identifier, edges)))
+            .or_else(|| part.map(|part| Hit::TitleBar((identifier, part))))
     }
 
     fn with_pointer(&mut self, send: impl FnOnce(&mut Self, &PointerHandle<Self>)) {

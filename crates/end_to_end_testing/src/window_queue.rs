@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use wayland_client::QueueHandle;
+use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
 use crate::connection_wait::{ClientConnection, synchronize};
@@ -11,6 +12,7 @@ use crate::object_queue::ObjectQueue;
 use crate::presentation_feedback::PresentationFeedback;
 use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
+use crate::resize_edge::ResizeEdge;
 use crate::test_client_error::TestClientError;
 use crate::test_window::TestWindow;
 use crate::window_dispatch::{WindowDispatch, missing_global};
@@ -92,6 +94,20 @@ impl WindowQueue {
         self.objects.mutable_state().take_error()
     }
 
+    pub(crate) fn answer_held_configure(
+        &mut self,
+        window: &TestWindow,
+        shortfall: (i32, i32),
+    ) -> Result<(i32, i32), TestClientError> {
+        self.objects.roundtrip()?;
+        let handle = self.objects.handle();
+        let globals = (self.objects.state().shared_memory()?, &handle);
+        let answered = window.answer_held_configure(shortfall, globals)?;
+        self.objects.roundtrip()?;
+        self.objects.mutable_state().take_error()?;
+        Ok(answered)
+    }
+
     pub(crate) fn observe(&self, window: &TestWindow, queue_states: &QueueStates) {
         if let Some(shell) = self.objects.state().shell() {
             queue_states.observe(shell);
@@ -161,14 +177,26 @@ impl WindowQueue {
         window: &TestWindow,
         serial: u32,
     ) -> Result<(), TestClientError> {
-        let seat = self
-            .objects
+        window.objects().toplevel()._move(self.seat()?, serial);
+        self.objects.roundtrip()
+    }
+
+    pub(crate) fn request_resize(
+        &mut self,
+        (window, serial): (&TestWindow, u32),
+        edge: ResizeEdge,
+    ) -> Result<(), TestClientError> {
+        let toplevel = window.objects().toplevel();
+        toplevel.resize(self.seat()?, serial, edge.to_wire());
+        self.objects.roundtrip()
+    }
+
+    fn seat(&self) -> Result<&WlSeat, TestClientError> {
+        self.objects
             .state()
             .keyboard()
             .seat()
-            .ok_or_else(|| missing_global("wl_seat"))?;
-        window.objects().toplevel()._move(seat, serial);
-        self.objects.roundtrip()
+            .ok_or_else(|| missing_global("wl_seat"))
     }
 
     pub(crate) fn request_state(

@@ -1,5 +1,7 @@
 use openlde_window_management::Rectangle;
 
+use crate::xdg_shell_handler::LARGEST_SIDE;
+
 pub(crate) fn inside(window: Rectangle, area: Rectangle) -> Rectangle {
     let place = |position: i32, length: i32, start: i32, available: i32| {
         position
@@ -34,4 +36,10 @@ pub(crate) fn union(first: Rectangle, second: Rectangle) -> Rectangle {
         .width(right - left)
         .height(bottom - top)
         .build()
+}
+
+pub(crate) fn framed_height(content_height: i32, title_bar_height: i32) -> i32 {
+    content_height
+        .saturating_add(title_bar_height)
+        .min(LARGEST_SIDE)
 }

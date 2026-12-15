@@ -1,9 +1,11 @@
+use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use bon::Builder;
 use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_shm::{Format, WlShm};
 use wayland_client::protocol::wl_surface::WlSurface;
+use wayland_protocols::xdg::shell::client::xdg_toplevel::State;
 
 use crate::colour::Colour;
 use crate::decoration_mode::DecorationMode;
@@ -14,6 +16,7 @@ use crate::window_dispatch::WindowDispatch;
 type BufferLayout = (i32, i32, i32, i32);
 pub(crate) type BufferGlobals<'globals> = (&'globals WlShm, &'globals QueueHandle<WindowDispatch>);
 pub(crate) type PopupPlacement = ((i32, i32), (i32, i32));
+pub(crate) type HeldConfigure = (u32, Option<(i32, i32)>, Vec<u8>);
 
 #[derive(Debug, Builder)]
 pub(crate) struct WindowConfiguration {
@@ -28,10 +31,15 @@ pub(crate) struct WindowConfiguration {
     pending_origin: Option<(i32, i32)>,
     latest_origin: Option<(i32, i32)>,
     #[builder(default)]
+    pending_states: Vec<u8>,
+    #[builder(default)]
+    latest_states: Vec<u8>,
+    #[builder(default)]
     close_requested: bool,
     #[builder(default)]
     maximized_configures: Vec<bool>,
     configured_decoration_mode: Option<DecorationMode>,
+    held: Option<VecDeque<HeldConfigure>>,
 }
 
 impl WindowConfiguration {
@@ -45,6 +53,15 @@ impl WindowConfiguration {
 
     pub(crate) fn latest_size(&self) -> Option<(i32, i32)> {
         self.latest_size
+    }
+
+    pub(crate) fn is_resizing(&self) -> bool {
+        let resizing = u32::from(State::Resizing).to_ne_bytes();
+        self.latest_states.as_chunks().0.contains(&resizing)
+    }
+
+    pub(crate) fn stage_states(&mut self, states: Vec<u8>) {
+        self.pending_states = states;
     }
 
     pub(crate) fn latest_placement(&self) -> Option<PopupPlacement> {
@@ -91,6 +108,43 @@ impl WindowConfiguration {
         self.pending_size = Some(size);
     }
 
+    pub(crate) fn hold_configures(&mut self) {
+        self.held.get_or_insert_default();
+    }
+
+    pub(crate) fn hold(&mut self, serial: u32) -> bool {
+        let Some(held) = &mut self.held else {
+            return false;
+        };
+        held.push_back((
+            serial,
+            self.pending_size.take(),
+            self.pending_states.clone(),
+        ));
+        true
+    }
+
+    pub(crate) fn next_held(&mut self) -> Option<HeldConfigure> {
+        self.held.as_mut()?.pop_front()
+    }
+
+    pub(crate) fn answer(
+        &mut self,
+        ((_, size, states), shortfall): (HeldConfigure, (i32, i32)),
+        globals: BufferGlobals<'_>,
+    ) -> Result<(i32, i32), TestClientError> {
+        self.latest_size = size.or(self.latest_size);
+        self.latest_states = states;
+        let (width, height) = self.latest_size.unwrap_or_default();
+        let rounded = |length: i32, shortfall: i32| {
+            u32::try_from(length.saturating_sub(shortfall))
+                .map_err(|_| TestClientError::InvalidDimensions)
+        };
+        let chosen = (rounded(width, shortfall.0)?, rounded(height, shortfall.1)?);
+        self.commit_size(chosen, globals)?;
+        Ok((width, height))
+    }
+
     pub(crate) fn apply(
         &mut self,
         shared_memory: &WlShm,
@@ -102,6 +156,7 @@ impl WindowConfiguration {
         if let Some(origin) = self.pending_origin.take() {
             self.latest_origin = Some(origin);
         }
+        self.latest_states.clone_from(&self.pending_states);
         let size = self.effective_size();
         self.attach_buffer(size, (shared_memory, queue))
     }

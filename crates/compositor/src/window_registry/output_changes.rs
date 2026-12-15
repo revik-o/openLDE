@@ -60,6 +60,7 @@ impl WindowRegistry {
 
     pub(crate) fn maximize(&mut self, identifier: WindowIdentifier, usable_area: Rectangle) {
         self.forget_return_place(identifier);
+        self.forget_resize(identifier);
         let floating = self
             .toplevel(identifier)
             .filter(|_| self.is_floating(identifier));
@@ -86,7 +87,7 @@ impl WindowRegistry {
             .map(|record| record.identifier)
     }
 
-    pub(super) fn resizable_frame(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
+    pub(crate) fn resizable_frame(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
         self.windows
             .geometry(identifier)
             .filter(|_| self.is_floating(identifier))
@@ -144,6 +145,7 @@ impl WindowRegistry {
             } else {
                 pending.states.unset(State::Maximized);
             }
+            pending.states.unset(State::Resizing);
         });
         toplevel.send_pending_configure();
     }

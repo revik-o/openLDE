@@ -16,4 +16,8 @@ pub(crate) trait HeldPointer: Send + 'static {
     fn follow(&self, _state: &mut HeadlessState, _travelled: Point<f64, Logical>) {}
 
     fn finish(&self, _state: &mut HeadlessState) {}
+
+    fn ends_with_starting_button(&self) -> bool {
+        true
+    }
 }

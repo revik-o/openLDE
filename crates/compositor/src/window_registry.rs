@@ -8,17 +8,24 @@ use openlde_window_management::{
     Placement, Rectangle, Size, WindowIdentifier, WindowList, WindowRecord,
 };
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::Serial;
 use smithay::wayland::compositor::get_parent;
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
+use pending_resize::PendingResize;
+
 use crate::DecorationMode;
-use crate::frame_bounds::inside;
+use crate::frame_bounds::{framed_height, inside};
 use crate::popup_placement::{PlacedSurface, popup_parent};
 use crate::title_bar_worker::TitleBarKey;
 use crate::window_layer::WindowLayer;
-use crate::xdg_shell_handler::{decoration_mode, framed_height, names};
+use crate::xdg_shell_handler::{decoration_mode, names};
 
+mod following;
 mod output_changes;
+mod pending_resize;
+mod resize_limits;
+mod resizing;
 
 pub(crate) type Arrangement = (Option<WindowIdentifier>, Vec<WindowIdentifier>);
 pub(crate) type TitleBarTarget = (WindowIdentifier, TitleBarPart);
@@ -30,6 +37,8 @@ struct ListedToplevel {
     toplevel: ToplevelSurface,
     origin: Option<(i32, i32)>,
     title_bar_height: i32,
+    resize: Option<PendingResize>,
+    held_with: Option<Serial>,
 }
 
 #[derive(Builder)]
@@ -86,27 +95,6 @@ impl WindowRegistry {
         self.remember_origins();
     }
 
-    pub(crate) fn follow_commit(&mut self, surface: &WlSurface, content: Size) -> bool {
-        let Some(identifier) = self.identifier_of(surface) else {
-            return false;
-        };
-        let decoration_changed = self.follow_decoration(identifier);
-        let resized = self.follow_size(identifier, content);
-        decoration_changed || resized
-    }
-
-    fn follow_size(&mut self, identifier: WindowIdentifier, content: Size) -> bool {
-        let Some(frame) = self.resizable_frame(identifier) else {
-            return false;
-        };
-        let resized = Rectangle {
-            width: content.width,
-            height: framed_height(content.height, self.title_bar_height(identifier)),
-            ..frame
-        };
-        resized != frame && self.windows.set_geometry(identifier, resized)
-    }
-
     pub(crate) fn keep_inside(&mut self, area: Rectangle) {
         let moved: Vec<(WindowIdentifier, Rectangle)> = self
             .windows
@@ -127,7 +115,11 @@ impl WindowRegistry {
         area: Rectangle,
     ) {
         if let Some(frame) = self.windows.geometry(identifier) {
-            self.set_frame(identifier, inside(Rectangle { x, y, ..frame }, area));
+            let moved = inside(Rectangle { x, y, ..frame }, area);
+            if moved != frame {
+                self.forget_resize(identifier);
+            }
+            self.set_frame(identifier, moved);
         }
     }
 

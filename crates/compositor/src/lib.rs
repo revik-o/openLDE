@@ -52,6 +52,8 @@ mod preferred_mode;
 mod pressed_surface;
 mod recent_press;
 mod render_list;
+mod resize_edges;
+mod resize_grab;
 mod retired_outputs;
 mod running_compositor;
 mod scene;

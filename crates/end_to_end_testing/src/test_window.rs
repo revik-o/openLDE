@@ -1,7 +1,9 @@
+use std::io::Error as InputOutputError;
 use std::sync::{Arc, Mutex};
 
 use bon::Builder;
 use wayland_client::{Proxy, QueueHandle};
+use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
 use crate::decoration_mode::DecorationMode;
 use crate::decoration_negotiation::DecorationNegotiation;
@@ -91,6 +93,22 @@ impl TestWindow {
             surface: self.objects.surface().clone(),
             viewport: self.objects.viewport().clone(),
         }
+    }
+
+    pub fn set_minimum_size(&self, size: (i32, i32)) {
+        self.limit_size(XdgToplevel::set_min_size, size);
+    }
+
+    pub fn set_maximum_size(&self, size: (i32, i32)) {
+        self.limit_size(XdgToplevel::set_max_size, size);
+    }
+
+    pub fn is_configured_resizing(&self) -> bool {
+        WindowConfiguration::lock(&self.configuration).is_resizing()
+    }
+
+    pub fn hold_configures(&self) {
+        WindowConfiguration::lock(&self.configuration).hold_configures();
     }
 
     pub fn request_frame_callback(&self) {
@@ -196,8 +214,27 @@ impl TestWindow {
         WindowConfiguration::lock(&self.configuration).commit_size(size, globals)
     }
 
+    pub(crate) fn answer_held_configure(
+        &self,
+        shortfall: (i32, i32),
+        globals: BufferGlobals<'_>,
+    ) -> Result<(i32, i32), TestClientError> {
+        let mut configuration = WindowConfiguration::lock(&self.configuration);
+        let held = configuration.next_held().ok_or_else(|| {
+            TestClientError::InputOutput(InputOutputError::other("no configure is held"))
+        })?;
+        self.objects.shell_surface().ack_configure(held.0);
+        configuration.answer((held, shortfall), globals)
+    }
+
     pub(crate) fn is_mapped(&self) -> bool {
         WindowConfiguration::lock(&self.configuration).is_mapped()
+    }
+
+    fn limit_size(&self, limit: fn(&XdgToplevel, i32, i32), (width, height): (i32, i32)) {
+        limit(self.objects.toplevel(), width, height);
+        self.objects.surface().commit();
+        self.flush();
     }
 
     fn flush(&self) {

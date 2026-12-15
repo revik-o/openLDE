@@ -1,0 +1,2 @@
+changes required:
+1. crates/compositor/src/window_registry/following.rs:49 breaks the round 2 output-bounds clause. When a monitor is unplugged after a drag configures a wider window but before the client commits, the pending resize still applies its anchor and the bounds clamp only moves the origin. A headless check committed a 720-pixel frame on the remaining 640-pixel output, leaving 80 pixels outside.

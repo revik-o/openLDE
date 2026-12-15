@@ -1,12 +1,14 @@
 use bon::Builder;
-use smithay::backend::input::InputTime;
+use openlde_window_management::WindowIdentifier;
+use smithay::backend::input::{ButtonState, InputTime};
 use smithay::input::pointer::{
-    AxisFrame, ButtonEvent, GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent,
-    GesturePinchEndEvent, GesturePinchUpdateEvent, GestureSwipeBeginEvent, GestureSwipeEndEvent,
-    GestureSwipeUpdateEvent, GrabStartData, MotionEvent, PointerGrab, PointerInnerHandle,
-    RelativeMotionEvent,
+    AxisFrame, ButtonEvent, Focus as PointerFocusChange, GestureHoldBeginEvent,
+    GestureHoldEndEvent, GesturePinchBeginEvent, GesturePinchEndEvent, GesturePinchUpdateEvent,
+    GestureSwipeBeginEvent, GestureSwipeEndEvent, GestureSwipeUpdateEvent, GrabStartData,
+    MotionEvent, PointerGrab, PointerInnerHandle, RelativeMotionEvent,
 };
-use smithay::utils::SERIAL_COUNTER;
+use smithay::utils::{SERIAL_COUNTER, Serial};
+use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::compositor_state::HeadlessState;
 use crate::held_pointer::HeldPointer;
@@ -76,7 +78,11 @@ impl<Held: HeldPointer> PointerGrab<HeadlessState> for HeldGrab<Held> {
     fn button(&mut self, state: &mut HeadlessState, handle: &mut Handle<'_>, event: &ButtonEvent) {
         self.report_moved_focus(state, (handle, event.time));
         handle.button(state, event);
-        if handle.current_pressed().is_empty() {
+        let released = event.state == ButtonState::Released;
+        let starter_released = self.held.ends_with_starting_button()
+            && event.button == self.start_data.button
+            && released;
+        if starter_released || (released && handle.current_pressed().is_empty()) {
             handle.unset_grab(self, state, event.serial, event.time, false);
         }
     }
@@ -107,5 +113,36 @@ impl<Held: HeldPointer> PointerGrab<HeadlessState> for HeldGrab<Held> {
 
     fn unset(&mut self, state: &mut HeadlessState) {
         self.held.finish(state);
+    }
+}
+
+impl HeadlessState {
+    pub(crate) fn hold_pointer(
+        &mut self,
+        held: impl HeldPointer,
+        (start_data, serial): (GrabStartData<Self>, Serial),
+    ) {
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let grab = HeldGrab::builder()
+            .start_data(start_data)
+            .held(held)
+            .build();
+        pointer.set_grab(self, grab, serial, PointerFocusChange::Clear);
+    }
+
+    pub(crate) fn press_on_window(
+        &self,
+        toplevel: &ToplevelSurface,
+        serial: Serial,
+    ) -> Option<(WindowIdentifier, GrabStartData<Self>)> {
+        let pointer = self.seat.get_pointer()?;
+        let window = self.windows.identifier_of(toplevel.wl_surface())?;
+        let start_data = pointer
+            .grab_start_data()
+            .filter(|_| pointer.has_grab(serial))?;
+        let (pressed, _) = start_data.focus.as_ref()?;
+        (self.windows.identifier_of_tree(pressed) == Some(window)).then_some((window, start_data))
     }
 }

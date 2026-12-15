@@ -1,3 +1,4 @@
+mod enter_count_support;
 #[expect(
     dead_code,
     unused_imports,
@@ -5,9 +6,10 @@
 )]
 mod title_bar_actions_support;
 
-use openlde_end_to_end_testing::{DecorationPreference, PointerEvent, TestWindow};
+use openlde_end_to_end_testing::DecorationPreference;
 use openlde_window_management::Rectangle;
 
+use enter_count_support::enter_count;
 use title_bar_actions_support::{
     DRAG_DOWN, DRAG_RIGHT, TitleBarDesktop, content_point, dispatch_until, frame_of, holds_pointer,
     moved_by, poll_until, shifted, start_desktop,
@@ -17,14 +19,6 @@ const TITLE: &str = "Dragged";
 const STEPS: i32 = 4;
 const AFTER_RELEASE_RIGHT: i32 = 30;
 const AFTER_RELEASE_DOWN: i32 = 20;
-
-fn enter_count(window: &TestWindow) -> usize {
-    window
-        .pointer_events()
-        .iter()
-        .filter(|event| matches!(event, PointerEvent::Enter { .. }))
-        .count()
-}
 
 fn drag_steps() -> impl Iterator<Item = (i32, i32)> {
     (1..=STEPS).map(|step| (DRAG_RIGHT * step / STEPS, DRAG_DOWN * step / STEPS))

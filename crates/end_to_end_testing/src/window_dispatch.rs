@@ -225,6 +225,9 @@ impl Dispatch<XdgSurface, Configuration> for WindowDispatch {
         queue: &QueueHandle<Self>,
     ) {
         if let ShellSurfaceEvent::Configure { serial } = event {
+            if WindowConfiguration::lock(configuration).hold(serial) {
+                return;
+            }
             surface.ack_configure(serial);
             let result = state.shared_memory().and_then(|shared_memory| {
                 WindowConfiguration::lock(configuration).apply(shared_memory, queue)
@@ -254,6 +257,7 @@ impl Dispatch<XdgToplevel, Configuration> for WindowDispatch {
             } => {
                 configuration.stage_size((width, height));
                 configuration.record_maximized(holds_maximized(&states));
+                configuration.stage_states(states);
             }
             ToplevelEvent::Close => configuration.request_close(),
             _ => {}

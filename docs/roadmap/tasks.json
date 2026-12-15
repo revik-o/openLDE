@@ -1509,14 +1509,33 @@
       "files": [
         "crates/compositor/src/",
         "crates/compositor/tests/resize.rs",
+        "crates/compositor/tests/resize_late_commits.rs",
+        "crates/compositor/tests/resize_buttons.rs",
+        "crates/compositor/tests/cursor_support/",
         "crates/compositor/tests/resize_support/",
         "crates/end_to_end_testing/src/",
         "docs/architecture/crates/compositor.md",
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "Resize a terminal and Firefox from each edge and corner; the cursor changes over edges; a maximized window does not resize.",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 5
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 4
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 8
+        }
+      }
     },
     {
       "id": "T-1032",

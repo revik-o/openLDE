@@ -19,6 +19,7 @@ use crate::output_events::OutputEvents;
 use crate::presentation_feedback::PresentationFeedback;
 use crate::queue_states::QueueStates;
 use crate::registry_watch::RegistryWatch;
+use crate::resize_edge::ResizeEdge;
 use crate::single_pixel_buffer::attach_single_pixel;
 use crate::surface_session::SurfaceSession;
 use crate::test_client_error::TestClientError;
@@ -106,6 +107,15 @@ impl TestClient {
         }
     }
 
+    pub fn answer_held_configure(
+        &mut self,
+        window: &TestWindow,
+        shortfall: (i32, i32),
+    ) -> Result<(i32, i32), TestClientError> {
+        self.pointer_queue()
+            .and_then(|queue| queue.answer_held_configure(window, shortfall))
+    }
+
     pub fn dispatch_pending(&mut self) -> Result<(), TestClientError> {
         if let Some(queue) = &mut self.window_queue {
             queue.dispatch_pending()?;
@@ -119,6 +129,14 @@ impl TestClient {
         serial: u32,
     ) -> Result<(), TestClientError> {
         self.pointer_queue()?.request_move(window, serial)
+    }
+
+    pub fn request_resize(
+        &mut self,
+        (window, serial): (&TestWindow, u32),
+        edge: ResizeEdge,
+    ) -> Result<(), TestClientError> {
+        self.pointer_queue()?.request_resize((window, serial), edge)
     }
 
     pub fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError> {

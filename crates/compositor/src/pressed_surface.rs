@@ -28,6 +28,10 @@ impl HeldPointer for PressedSurface {
             (surface, origin + moved)
         })
     }
+
+    fn ends_with_starting_button(&self) -> bool {
+        false
+    }
 }
 
 impl HeadlessState {

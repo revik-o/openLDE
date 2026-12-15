@@ -15,16 +15,25 @@ pub const OUTPUT_WIDTH: u32 = 640;
 pub const OUTPUT_HEIGHT: u32 = 480;
 pub const BACKGROUND_COLOUR: [u8; 4] = [18, 22, 28, 255];
 pub const ARROW_COLOUR: [u8; 4] = [255, 0, 0, 255];
+pub const BEAM_COLOUR: [u8; 4] = [0, 0, 255, 255];
+pub const HORIZONTAL_RESIZE_COLOUR: [u8; 4] = [0, 255, 0, 255];
+pub const DIAGONAL_RESIZE_COLOUR: [u8; 4] = [255, 255, 0, 255];
 
 const THEMED_PROCESS: &str = "OPENLDE_CURSOR_THEMED_PROCESS";
 const THEME_NAME: &str = "fixture";
 const THEME_REPORT_PROCESS: &str = "OPENLDE_CURSOR_THEME_REPORT_PROCESS";
 const THEME_ANNOUNCEMENT: &str = "theme-directory=";
 const CURSOR_EDGE: u32 = 8;
-const ARROW_PIXEL: u32 = 0xffff_0000;
-const BEAM_PIXEL: u32 = 0xff00_00ff;
+const ARROW_PIXEL: u32 = cursor_pixel(ARROW_COLOUR);
+const BEAM_PIXEL: u32 = cursor_pixel(BEAM_COLOUR);
+const HORIZONTAL_RESIZE_PIXEL: u32 = cursor_pixel(HORIZONTAL_RESIZE_COLOUR);
+const DIAGONAL_RESIZE_PIXEL: u32 = cursor_pixel(DIAGONAL_RESIZE_COLOUR);
 const ARROW_FILES: [&str; 2] = ["default", "left_ptr"];
 const BEAM_FILES: [&str; 2] = ["text", "xterm"];
+const RESIZE_FILES: [(&str, u32); 2] = [
+    ("ew-resize", HORIZONTAL_RESIZE_PIXEL),
+    ("nwse-resize", DIAGONAL_RESIZE_PIXEL),
+];
 const FILE_MAGIC: [u8; 4] = *b"Xcur";
 const FILE_HEADER_LENGTH: u32 = 16;
 const FILE_VERSION: u32 = 0x0001_0000;
@@ -32,6 +41,10 @@ const TABLE_ENTRY_LENGTH: u32 = 12;
 const IMAGE_TYPE: u32 = 0xfffd_0002;
 const IMAGE_HEADER_LENGTH: u32 = 36;
 const IMAGE_VERSION: u32 = 1;
+
+const fn cursor_pixel([red, green, blue, alpha]: [u8; 4]) -> u32 {
+    u32::from_be_bytes([alpha, red, green, blue])
+}
 
 fn encode_cursor(pixel: u32) -> Vec<u8> {
     let image_offset = FILE_HEADER_LENGTH + TABLE_ENTRY_LENGTH;
@@ -78,6 +91,7 @@ fn write_fixture_theme(root: &Path) -> Result<(), InputOutputError> {
         .into_iter()
         .map(|name| (name, ARROW_PIXEL))
         .chain(BEAM_FILES.into_iter().map(|name| (name, BEAM_PIXEL)))
+        .chain(RESIZE_FILES)
         .try_for_each(|(name, pixel)| write(cursors.join(name), encode_cursor(pixel)))
 }
 

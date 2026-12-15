@@ -1,11 +1,11 @@
-use std::mem::replace;
+use std::mem::{replace, take};
 use std::sync::Mutex;
 
 use bon::Builder;
 use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
 use smithay::backend::renderer::{ImportAll, ImportMem, Renderer};
-use smithay::input::pointer::{CursorImageAttributes, CursorImageStatus};
+use smithay::input::pointer::{CursorIcon, CursorImageAttributes, CursorImageStatus};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{IsAlive, Logical, Physical, Point};
 use smithay::wayland::compositor::with_states;
@@ -19,6 +19,8 @@ pub(crate) struct PointerCursor {
     status: CursorImageStatus,
     #[builder(default)]
     surfaces_given_outputs: Vec<WlSurface>,
+    #[builder(default)]
+    shows_resize: bool,
 }
 
 impl PointerCursor {
@@ -38,6 +40,16 @@ impl PointerCursor {
 
     pub(crate) fn show(&mut self, status: CursorImageStatus) {
         self.status = status;
+        self.shows_resize = false;
+    }
+
+    pub(crate) fn show_resize(&mut self, icon: Option<CursorIcon>) {
+        if let Some(icon) = icon {
+            self.status = CursorImageStatus::Named(icon);
+            self.shows_resize = true;
+        } else if take(&mut self.shows_resize) {
+            self.status = CursorImageStatus::default_named();
+        }
     }
 
     #[cfg(test)]

@@ -75,25 +75,29 @@ pub(crate) fn part_at(
 }
 
 impl HeadlessState {
-    pub(crate) fn press_title_bar(&mut self, (button, serial): (u32, Serial)) {
-        self.title_bar_press = self
-            .title_bar_under_pointer()
-            .filter(|_| button == LEFT_BUTTON);
+    pub(crate) fn press_frame(&mut self, (button, serial): (u32, Serial)) {
+        let left = button == LEFT_BUTTON;
+        self.title_bar_press = self.title_bar_under_pointer().filter(|_| left);
         let press = self.drag_area_press();
         self.change_double_click(|state| {
             *state = press.map(|press| DoubleClick::pressed(*state, press));
         });
-        if let Some(Click {
-            window, location, ..
-        }) = press
-            && !self.windows.is_maximized(window)
-        {
-            let start_data = GrabStartData {
-                focus: None,
-                button,
-                location,
-            };
-            self.start_move((window, start_data), serial);
+        let Some(location) = self.pointer_location.filter(|_| left) else {
+            return;
+        };
+        let start_data = GrabStartData {
+            focus: None,
+            button,
+            location,
+        };
+        match (press, self.edge_under_pointer()) {
+            (Some(Click { window, .. }), _) => {
+                if !self.windows.is_maximized(window) {
+                    self.start_move((window, start_data), serial);
+                }
+            }
+            (None, Some(target)) => self.start_resize((target, start_data), serial),
+            (None, None) => {}
         }
     }
 

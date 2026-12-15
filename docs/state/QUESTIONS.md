@@ -1926,6 +1926,19 @@ Renumbered from Q-0080, which T-1139 uses.
 Done (implementer, 2026-12-14): A, as `tasks.json` allows it: one line in `xdg_shell_handler.rs`
 now reads `surface_size()`. The lead still has to accept the file outside the brief's list.
 
+## Q-0084 (2026-12-15) T-1031: the title bar's top resize strip against the corner test (implementer)
+
+The brief puts the resize band on the title bar's top 4 pixels. `tests/window_corners.rs`,
+`title_bar_painter_and_corner_mask_agree_on_transparent_pixels`, presses every pixel of the two
+5 by 5 top corner squares and requires each painted one to drag the window. A strip over the full
+width makes it fail.
+
+- A (recommended, done): the strip runs between the rounded corners only. The corner squares
+  behave as before; the diagonal corners are resized from the 8 pixels outside the frame.
+- B: keep the strip at full width and change that test through a decision record.
+
+Answer: A (lead, 2026-12-15). The rounded corners keep moving the window; their diagonal resize
+is the 8-pixel band outside the frame.
 ## Q-0083 (2026-12-15) T-1029: apps are not told that maximize works (implementer)
 
 For the lead. `wm_capabilities` still lists nothing (`compositor_state.rs`), although maximize

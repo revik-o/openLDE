@@ -32,6 +32,18 @@ processed the commit.
 to that surface as a `TestSurface`, so that `SurfaceSession::create_subsurface` can attach a
 subsurface to a mapped window and the test can commit it (T-1084).
 
+`TestClient::request_resize` sends `xdg_toplevel.resize` for a window with a press serial and a
+`ResizeEdge`, then performs one roundtrip, like `request_move`. `TestWindow::set_minimum_size` and
+`set_maximum_size` send `set_min_size` or `set_max_size`, commit the surface without a new buffer and
+flush, so a test synchronizes before it depends on the limit. `TestWindow::is_configured_resizing`
+says whether the last acknowledged configure carried the `resizing` state (T-1031).
+
+After `TestWindow::hold_configures` the client neither acknowledges nor draws later configures; it
+queues them. `TestClient::answer_held_configure` takes the oldest one, acknowledges it, commits a
+buffer smaller than the configured size by the given shortfall, as a terminal rounding to whole
+cells does, and returns the configured size. It fails when nothing is
+queued (T-1031).
+
 `TestClient::request_fullscreen` sends `xdg_toplevel.set_fullscreen` without an output and waits the
 same way as `request_maximize` (T-1106).
 
@@ -445,6 +457,7 @@ lib.rs: use popup_request::PopupRequest
 lib.rs: use presentation_feedback::PresentationFeedback
 lib.rs: use process_waiting::wait_for_exit
 lib.rs: use rectangle::Rectangle
+lib.rs: use resize_edge::ResizeEdge
 lib.rs: use runtime_directory::process_runtime_directory
 lib.rs: use runtime_directory::runtime_directory
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
@@ -487,6 +500,7 @@ rectangle.rs: struct Rectangle.height: u32
 rectangle.rs: struct Rectangle.width: u32
 rectangle.rs: struct Rectangle.x: u32
 rectangle.rs: struct Rectangle.y: u32
+resize_edge.rs: enum ResizeEdge { Top, Bottom, Left, TopLeft, BottomLeft, Right, TopRight, BottomRight }
 runtime_directory.rs: fn process_runtime_directory(parent: &Path, name: &str) -> InputOutputResult<PathBuf>
 runtime_directory.rs: fn runtime_directory(prefix: &str) -> InputOutputResult<TempDir>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn fill(&self, area: Rectangle, colour: Colour) -> Result<(), TestClientError>
@@ -503,6 +517,7 @@ test_binary_run.rs: impl TestBinaryRun: fn read_announced_line(output: ChildStdo
 test_binary_run.rs: impl TestBinaryRun: fn run(&self) -> InputOutputResult<Output>
 test_binary_run.rs: impl TestBinaryRun: fn start(&self) -> InputOutputResult<CapturedProcess>
 test_binary_run.rs: struct TestBinaryRun
+test_client.rs: impl TestClient: fn answer_held_configure(&mut self, window: &TestWindow, shortfall:(i32, i32),) -> Result<(i32, i32), TestClientError>
 test_client.rs: impl TestClient: fn attach_single_pixel_buffer(&self, surface: &TestSurface, colour: Colour,) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn commit_window_geometry(&mut self, window: &TestWindow, size:(i32, i32),) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn commit_window_size(&mut self, window: &TestWindow, size:(u32, u32),) -> Result<(), TestClientError>
@@ -527,6 +542,7 @@ test_client.rs: impl TestClient: fn request_fullscreen(&mut self, window: &TestW
 test_client.rs: impl TestClient: fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_move(&mut self, window: &TestWindow, serial: u32,) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_remaximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
+test_client.rs: impl TestClient: fn request_resize(&mut self,(window, serial):(&TestWindow, u32), edge: ResizeEdge,) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_unmaximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_image(&mut self, image: CursorImage) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError>
@@ -552,6 +568,8 @@ test_window.rs: impl TestWindow: fn close_requested(&self) -> bool
 test_window.rs: impl TestWindow: fn configured_decoration_mode(&self) -> Option<DecorationMode>
 test_window.rs: impl TestWindow: fn configured_maximized(&self) -> bool
 test_window.rs: impl TestWindow: fn frame_callback_done(&self) -> bool
+test_window.rs: impl TestWindow: fn hold_configures(&self)
+test_window.rs: impl TestWindow: fn is_configured_resizing(&self) -> bool
 test_window.rs: impl TestWindow: fn latest_configure_size(&self) -> Option<(i32, i32)>
 test_window.rs: impl TestWindow: fn maximized_configures(&self) -> Vec<bool>
 test_window.rs: impl TestWindow: fn offered_mime_types(&self) -> Vec<String>
@@ -564,6 +582,8 @@ test_window.rs: impl TestWindow: fn receive_selection(&self, mime_type: &str) ->
 test_window.rs: impl TestWindow: fn received_keys(&self) -> Vec<(u32, bool)>
 test_window.rs: impl TestWindow: fn request_frame_callback(&self)
 test_window.rs: impl TestWindow: fn request_presentation_feedback(&self)
+test_window.rs: impl TestWindow: fn set_maximum_size(&self, size:(i32, i32))
+test_window.rs: impl TestWindow: fn set_minimum_size(&self, size:(i32, i32))
 test_window.rs: impl TestWindow: fn set_primary_selection(&self, mime_type: &str, bytes: &[u8])
 test_window.rs: impl TestWindow: fn set_selection(&self, mime_type: &str, bytes: &[u8])
 test_window.rs: impl TestWindow: fn surface(&self) -> TestSurface

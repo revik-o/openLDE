@@ -7,12 +7,13 @@ use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
+use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::ResizeEdge;
 use smithay::utils::{IsAlive, Serial};
 use smithay::wayland::compositor::{
     BufferAssignment, SurfaceAttributes, add_post_commit_hook, with_states,
 };
 use smithay::wayland::shell::xdg::{
-    PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+    Configure, PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
     XdgToplevelSurfaceData,
 };
 
@@ -20,7 +21,7 @@ use crate::compositor_state::HeadlessState;
 use crate::decoration_policy::restore;
 use crate::{CompositorError, DecorationMode, ToplevelSnapshot};
 
-const LARGEST_SIDE: i32 = 16_384;
+pub(crate) const LARGEST_SIDE: i32 = 16_384;
 
 struct InitialConfigureHook;
 
@@ -70,6 +71,22 @@ impl XdgShellHandler for HeadlessState {
     fn move_request(&mut self, surface: ToplevelSurface, _seat: WlSeat, serial: Serial) {
         if !self.holds_maximized(&surface) {
             self.move_on_request(&surface, serial);
+        }
+    }
+
+    fn resize_request(
+        &mut self,
+        surface: ToplevelSurface,
+        _seat: WlSeat,
+        serial: Serial,
+        edges: ResizeEdge,
+    ) {
+        self.resize_on_request(&surface, (serial, edges));
+    }
+
+    fn ack_configure(&mut self, surface: WlSurface, configure: Configure) {
+        if let Configure::Toplevel(configure) = configure {
+            self.windows.acknowledge_resize(&surface, configure.serial);
         }
     }
 
@@ -144,7 +161,8 @@ impl HeadlessState {
     }
 
     fn follow_commit(&mut self, committed: &WlSurface, size: Size) {
-        if self.windows.follow_commit(committed, size) {
+        let bounds = self.outputs.bounds();
+        if self.windows.follow_commit(committed, (size, bounds)) {
             self.refresh_title_bars(None);
             self.refresh_pointer_focus();
         }
@@ -254,13 +272,7 @@ pub(crate) fn decoration_mode(toplevel: &ToplevelSurface) -> DecorationMode {
     }
 }
 
-pub(crate) fn framed_height(content_height: i32, title_bar_height: i32) -> i32 {
-    content_height
-        .saturating_add(title_bar_height)
-        .min(LARGEST_SIDE)
-}
-
-fn committed_size(surface: &WlSurface) -> Option<Size> {
+pub(crate) fn committed_size(surface: &WlSurface) -> Option<Size> {
     with_renderer_surface_state(surface, |state| state.surface_size())
         .flatten()
         .map(|size| Size::new(size.w.min(LARGEST_SIDE), size.h.min(LARGEST_SIDE)))
