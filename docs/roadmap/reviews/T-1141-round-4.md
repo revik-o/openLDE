@@ -1,0 +1,3 @@
+changes required:
+1. crates/compositor/src/window_registry.rs:224 breaks the brief’s nested resize survival requirement. Shrinking a nested Wayland host window with a server-decorated maximized window to 800×24 sends a valid 800×1 configure, then the next redraw passes an 800×−4 content rectangle to Smithay and panics. Keep the render geometry valid when the output is shorter than the title bar.
+2. crates/compositor/tests/maximize_output_changes.rs:212 misses the redraw in acceptance test 5. After shrinking the headless output to 800×24, the test checks the configure and queries the frame registry. It passes even though the nested compositor panics on the next redraw. Render a frame at the new size before asserting survival.

@@ -83,12 +83,20 @@ impl OutputRegistry {
             .collect()
     }
 
-    pub(crate) fn usable_area_holding(&self, frame: Rectangle) -> Option<Rectangle> {
+    pub(crate) fn output_holding(&self, frame: Rectangle) -> Option<OutputIdentifier> {
         let middle = |start: i32, length: i32| f64::from(start) + f64::from(length) / 2.0;
         self.layout
             .output_at(middle(frame.x, frame.width), middle(frame.y, frame.height))
             .or_else(|| self.primary_identifier())
-            .and_then(|identifier| self.layout.usable_area(identifier))
+    }
+
+    pub(crate) fn usable_area_of(&self, identifier: OutputIdentifier) -> Option<Rectangle> {
+        self.layout.usable_area(identifier)
+    }
+
+    pub(crate) fn usable_area_holding(&self, frame: Rectangle) -> Option<Rectangle> {
+        self.output_holding(frame)
+            .and_then(|identifier| self.usable_area_of(identifier))
     }
 
     pub(crate) fn reconfigure(&mut self, record: OutputRecord) -> Result<(), CompositorError> {

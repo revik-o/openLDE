@@ -95,20 +95,6 @@ impl WindowRegistry {
         self.remember_origins();
     }
 
-    pub(crate) fn keep_inside(&mut self, area: Rectangle) {
-        let moved: Vec<(WindowIdentifier, Rectangle)> = self
-            .windows
-            .bottom_to_top()
-            .filter_map(|record| {
-                let geometry = self.windows.geometry(record.identifier)?;
-                Some((record.identifier, inside(geometry, area)))
-            })
-            .collect();
-        moved
-            .into_iter()
-            .for_each(|(identifier, geometry)| self.set_frame(identifier, geometry));
-    }
-
     pub(crate) fn move_frame(
         &mut self,
         (identifier, x, y): (WindowIdentifier, i32, i32),
@@ -235,7 +221,7 @@ impl WindowRegistry {
         let height = self.title_bar_height(identifier);
         Some(Rectangle {
             y: frame.y.saturating_add(height),
-            height: frame.height.saturating_sub(height),
+            height: frame.height.saturating_sub(height).max(1),
             ..frame
         })
     }

@@ -1,7 +1,7 @@
 use std::mem::replace;
 
 use openlde_window_management::{
-    Rectangle, WindowIdentifier, WindowList, WindowRecord, WindowState,
+    OutputIdentifier, Rectangle, WindowIdentifier, WindowList, WindowRecord, WindowState,
 };
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State;
 
@@ -48,11 +48,51 @@ impl WindowRegistry {
         if let Some(floating) = self.windows.restore(identifier) {
             self.windows.set_geometry(identifier, returned(floating));
             let kept = Some(shown).filter(|&shown| overlaps_any(shown, outputs));
-            self.windows
-                .maximize(identifier, kept.unwrap_or(destination));
-            self.windows.set_state(identifier, record.state);
+            let usable_area = kept.unwrap_or(destination);
+            self.refit((identifier, shown), (usable_area, record.state));
+            return;
         }
         let target = self.windows.geometry(identifier).map(returned);
+        if let Some(target) = target.filter(|target| *target != shown) {
+            self.apply_frame(identifier, target);
+        }
+    }
+
+    pub(crate) fn windows_held_by(
+        &self,
+        output: OutputIdentifier,
+        holding: impl Fn(Rectangle) -> Option<OutputIdentifier>,
+    ) -> Vec<WindowIdentifier> {
+        self.windows
+            .bottom_to_top()
+            .filter_map(|record| {
+                let frame = self.windows.geometry(record.identifier)?;
+                (holding(frame) == Some(output)).then_some(record.identifier)
+            })
+            .collect()
+    }
+
+    pub(crate) fn refit_held(&mut self, held: Vec<WindowIdentifier>, usable_area: Rectangle) {
+        held.into_iter().for_each(|identifier| {
+            let Some(shown) = self.windows.geometry(identifier) else {
+                return;
+            };
+            if self.is_maximized(identifier) {
+                self.refit((identifier, shown), (usable_area, WindowState::Maximized));
+            } else {
+                self.set_frame(identifier, inside(shown, usable_area));
+            }
+        });
+    }
+
+    fn refit(
+        &mut self,
+        (identifier, shown): (WindowIdentifier, Rectangle),
+        (usable_area, state): (Rectangle, WindowState),
+    ) {
+        self.windows.maximize(identifier, usable_area);
+        self.windows.set_state(identifier, state);
+        let target = self.windows.geometry(identifier);
         if let Some(target) = target.filter(|target| *target != shown) {
             self.apply_frame(identifier, target);
         }
@@ -137,9 +177,9 @@ impl WindowRegistry {
         };
         let maximized = self.is_maximized(identifier);
         let floating = floating_geometry(toplevel.wl_surface()).filter(|_| !maximized);
-        let size = floating.unwrap_or((content.width, content.height));
+        let (width, height) = floating.unwrap_or((content.width, content.height));
         toplevel.with_pending_state(|pending| {
-            pending.size = Some(size.into());
+            pending.size = Some((width.max(1), height.max(1)).into());
             if maximized {
                 pending.states.set(State::Maximized);
             } else {

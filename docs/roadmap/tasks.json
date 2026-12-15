@@ -11574,7 +11574,10 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/maximize_output_changes.rs::a_grown_output_refits_its_maximized_window",
-        "crates/compositor/tests/maximize_output_changes.rs::a_shrunk_output_refits_its_maximized_window"
+        "crates/compositor/tests/maximize_output_changes.rs::a_shrunk_output_refits_its_maximized_window",
+        "crates/compositor/tests/maximize_output_changes.rs::a_maximized_window_refits_to_its_own_output",
+        "crates/compositor/tests/maximize_output_changes.rs::a_maximized_window_on_an_unchanged_output_stays",
+        "crates/compositor/tests/maximize_output_changes.rs::a_maximized_window_survives_an_output_lower_than_its_title_bar"
       ],
       "files": [
         "crates/compositor/src/",
@@ -11583,8 +11586,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "Maximize a window in scripts/run_nested, then resize the nested window larger and smaller: the maximized window fills it each time.",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 5
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 4
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 6
+        }
+      },
       "notes": "From T-1029 review round 5: after an 800x600 nested host grows to 1000x700 a maximized window keeps 800x600. A mode change (nested host resize, a monitor's new mode) reconfigures every window maximized on that output to its new usable area, through the same refit T-1139 uses when an output returns."
     },
     {
@@ -11614,6 +11633,35 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1031-round-5.md: (1) the starting button released with another held over the band shows the arrow until all buttons are up; it must show the band's resize shape. (2) the click grab keeps the first button's serial after its release, and a client resized with it; a released press's serial is invalid for move and resize. (3) moving a window flush with the output edge drops its pending resize record, so the late commit is not clamped and the frame left the output by 120 px; every commit keeps the bounds clamp. (4) from T-1031 round 6: an output unplugged between a resize configure and its commit leaves a 720 px frame on a 640 px output; a committed frame that does not fit the bounds is reconfigured to fit."
+    },
+    {
+      "id": "T-1143",
+      "title": "Outputs moved by a neighbour's mode change announce their new position and keep their windows",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1141"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/output_hotplug.rs::a_neighbour_moved_by_a_mode_change_announces_its_new_position",
+        "crates/compositor/tests/output_hotplug.rs::windows_on_a_neighbour_moved_by_a_mode_change_move_with_it"
+      ],
+      "files": [
+        "crates/compositor/src/output_registry.rs",
+        "crates/compositor/tests/output_hotplug.rs",
+        "crates/compositor/tests/output_hotplug_support/",
+        "docs/architecture/crates/compositor.md",
+        "crates/compositor/src/compositor_state.rs",
+        "crates/compositor/src/window_registry/",
+        "crates/window_management/src/",
+        "docs/architecture/crates/window_management.md"
+      ],
+      "manual_check": "none",
+      "status": "todo",
+      "routing": {},
+      "notes": "From T-1141 review round 2 follow-up: when the primary output changes width, OutputLayout moves the output beside it, but OutputRegistry::reconfigure announces only the changed output's geometry, so clients (xdg-output, wl_output) keep the neighbour's old position. Announce every moved output, as disconnect does through reposition. T-1141 review round 3 item 2: changing the primary from 1280x720 to 1920x1080 and then 1600x900 moved a maximized window of the secondary onto the primary, because the secondary output moved right and its windows stayed. Windows on a shifted output move by the same offset, as OutputRemoval's shifted list does on removal."
     }
   ]
 }
