@@ -11579,6 +11579,7 @@
       "files": [
         "crates/compositor/src/",
         "crates/compositor/tests/maximize_output_changes.rs",
+        "crates/compositor/tests/maximize_support/",
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "Maximize a window in scripts/run_nested, then resize the nested window larger and smaller: the maximized window fills it each time.",
