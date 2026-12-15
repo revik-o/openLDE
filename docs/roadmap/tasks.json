@@ -11551,7 +11551,8 @@
       "acceptance_tests": [
         "crates/compositor/tests/resize_buttons.rs::cursor_stays_a_resize_shape_over_the_band_with_a_button_held",
         "crates/compositor/tests/resize_buttons.rs::a_released_press_serial_cannot_start_a_resize",
-        "crates/compositor/tests/resize_late_commits.rs::a_late_commit_after_a_move_stays_inside_the_output"
+        "crates/compositor/tests/resize_late_commits.rs::a_late_commit_after_a_move_stays_inside_the_output",
+        "crates/compositor/tests/resize_late_commits.rs::a_late_commit_after_an_output_is_removed_fits_the_remaining_output"
       ],
       "files": [
         "crates/compositor/src/",
@@ -11563,7 +11564,7 @@
       "manual_check": null,
       "status": "todo",
       "routing": {},
-      "notes": "From docs/roadmap/reviews/T-1031-round-5.md: (1) the starting button released with another held over the band shows the arrow until all buttons are up; it must show the band's resize shape. (2) the click grab keeps the first button's serial after its release, and a client resized with it; a released press's serial is invalid for move and resize. (3) moving a window flush with the output edge drops its pending resize record, so the late commit is not clamped and the frame left the output by 120 px; every commit keeps the bounds clamp."
+      "notes": "From docs/roadmap/reviews/T-1031-round-5.md: (1) the starting button released with another held over the band shows the arrow until all buttons are up; it must show the band's resize shape. (2) the click grab keeps the first button's serial after its release, and a client resized with it; a released press's serial is invalid for move and resize. (3) moving a window flush with the output edge drops its pending resize record, so the late commit is not clamped and the frame left the output by 120 px; every commit keeps the bounds clamp. (4) from T-1031 round 6: an output unplugged between a resize configure and its commit leaves a 720 px frame on a 640 px output; a committed frame that does not fit the bounds is reconfigured to fit."
     }
   ]
 }
