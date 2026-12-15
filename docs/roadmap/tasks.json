@@ -11471,6 +11471,29 @@
         }
       },
       "notes": "From docs/roadmap/reviews/T-1136-round-1.md item 1. Match the returning output by connector name (the OutputRecord name); remember each displaced window's output name, geometry and state until that output returns or the user moves the window."
+    },
+    {
+      "id": "T-1140",
+      "title": "The host-loss test stops failing on a seventh Broken pipe line",
+      "milestone": "M1",
+      "crate": "session",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1133"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/nested_session.rs::host_loss_leaves_no_burst_of_broken_pipe_errors"
+      ],
+      "files": [
+        "crates/session/src/",
+        "crates/session/tests/nested_session.rs",
+        "docs/architecture/crates/session.md",
+        "docs/decisions/"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "notes": "2026-12-15: failed twice in scripts/check (T-1029 stop hook 01:31, T-1031 review guard 04:15) with 7 lines against ADR-0047's 6. Find which source logs the seventh line (winit's own tracing error repeating, or a second bridge window) and make the count deterministic: rate-limit that source, or a decision record that changes the limit with the reason. Run the test 50 times to show it holds."
     }
   ]
 }
