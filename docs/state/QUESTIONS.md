@@ -6,6 +6,19 @@ Number a question asked on a task branch by its task, `Q-T1075-1`, `Q-T1075-2`: 
 parallel and plain numbers collided three times on 2026-12-05. The lead and the human use
 plain numbers on main.
 
+## Q-0082 (2026-12-15) T-1030: how a minimized window comes back before the dock exists (lead)
+
+T-1030 makes the title bar's minimize button hide a window and keep it in the window list. The
+dock (M2) and Alt+Tab (M3) are the usual ways back, and neither exists yet, so in the M1
+session a minimized window could not be brought back.
+
+- A (recommended): a temporary shortcut, `Super+Shift+M`, restores the most recently minimized
+  window (pressed again, the one before it), and an app asking for activation restores its own
+  window. The shortcut goes away when the dock lands.
+- B: the minimize button stays inactive until the dock exists; T-1030 waits for M2.
+
+Answer:
+
 ## Q-0078 (2026-12-14) T-2057: where the daily wallpaper comes from, and whether it is on by default (lead)
 
 You asked for a wallpaper that the DE fetches from the internet and changes every day. The

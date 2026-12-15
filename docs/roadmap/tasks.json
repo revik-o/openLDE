@@ -1484,14 +1484,20 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/resize.rs::dragging_right_edge_widens_window",
-        "crates/compositor/tests/resize.rs::resize_respects_minimum_size"
+        "crates/compositor/tests/resize.rs::resize_respects_minimum_size",
+        "crates/compositor/tests/resize.rs::dragging_top_left_corner_keeps_bottom_right_in_place",
+        "crates/compositor/tests/resize.rs::client_resize_request_needs_a_current_press_serial",
+        "crates/compositor/tests/resize.rs::resize_cursor_shows_over_an_edge"
       ],
       "files": [
         "crates/compositor/src/",
-        "crates/compositor/Cargo.toml",
-        "docs/architecture/crates/compositor.md"
+        "crates/compositor/tests/resize.rs",
+        "crates/compositor/tests/resize_support/",
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "Resize a terminal and Firefox from each edge and corner; the cursor changes over edges; a maximized window does not resize.",
       "status": "todo",
       "routing": {}
     },
