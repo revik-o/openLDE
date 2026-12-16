@@ -106,6 +106,10 @@ by the caller for each identifier. A record whose size is unavailable waits for 
 - May depend on: `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
 - Built in: M1 (floating windows), M3 (workspaces, overview).
 
+## Show desktop layout
+
+`show_desktop_layout(output, windows, progress)` is the pure geometry of the show-desktop gesture (ADR-0036). Every window moves along the ray from the output centre through its own centre (a window centred exactly moves right) until the narrower side of its overlap with the output is a 40 px strip. The shift is linear in `progress`, sizes never change and the order of the input is kept.
+
 ## Swipe transition
 
 `SwipeTransition` is the one pure model behind every touchpad gesture and its keyboard twin (ADR-0033, ADR-0036, T-3033). It knows no Smithay type and reads no clock: every call takes the time as a `Duration` from any fixed origin. Progress is measured in steps: 0 is the start of a step and 1 its end, and `travel_share(travel_millimetres, touchpad_millimetres)` turns finger travel into the share of the touchpad that `travel` adds, so half the touchpad is half a step whatever the pointer speed or screen.
@@ -140,6 +144,7 @@ lib.rs: use output_return::OutputReturn
 lib.rs: use placement::Placement
 lib.rs: use rectangle::Rectangle
 lib.rs: use reserved_edges::ReservedEdges
+lib.rs: use show_desktop_layout::show_desktop_layout
 lib.rs: use size::Size
 lib.rs: use swipe_transition::SwipeTransition
 lib.rs: use travel_share::travel_share
@@ -189,6 +194,7 @@ reserved_edges.rs: struct ReservedEdges.bottom: u32
 reserved_edges.rs: struct ReservedEdges.left: u32
 reserved_edges.rs: struct ReservedEdges.right: u32
 reserved_edges.rs: struct ReservedEdges.top: u32
+show_desktop_layout.rs: fn show_desktop_layout(output: Rectangle, windows: &[Rectangle], progress: f64,) -> Vec<Rectangle>
 size.rs: impl Size: fn new(width: i32, height: i32) -> Self
 size.rs: struct Size
 size.rs: struct Size.height: i32
