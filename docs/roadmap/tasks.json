@@ -11748,7 +11748,8 @@
       "type": "bug",
       "tier": "small",
       "dependencies": [
-        "T-1033"
+        "T-1033",
+        "T-1144"
       ],
       "acceptance_tests": [
         "crates/compositor/tests/fullscreen_scaled.rs::a_fullscreen_window_at_fractional_scale_covers_every_physical_column",
