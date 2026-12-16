@@ -65,6 +65,10 @@ impl PendingResize {
         self.answered = self.answered.map(shifted);
     }
 
+    pub(super) fn keep_inside_desktop(&mut self) {
+        self.kept_inside = KeptInside::Desktop;
+    }
+
     pub(super) fn aim(&mut self, (edges, asked): (ResizeEdges, Size), bounds: Rectangle) {
         self.edges = edges;
         self.asked = asked;
@@ -99,6 +103,38 @@ impl PendingResize {
             }
         }
         self.resizing = false;
+    }
+
+    pub(super) fn fit(
+        &mut self,
+        toplevel: &ToplevelSurface,
+        (frame, bounds): (Rectangle, Rectangle),
+    ) {
+        let excess = Size::new(
+            frame.width.saturating_sub(bounds.width).max(0),
+            frame.height.saturating_sub(bounds.height).max(0),
+        );
+        if excess == Size::default() {
+            return;
+        }
+        let fitted = Size::new(
+            self.sent.width.saturating_sub(excess.width),
+            self.sent.height.saturating_sub(excess.height),
+        );
+        let size = limited(
+            toplevel.wl_surface(),
+            (ResizeEdges::BOTH, fitted),
+            (self.sent, fitted),
+        );
+        if size != self.sent {
+            self.room = Size::new(
+                capped(self.room.width, (excess.width, size.width)),
+                capped(self.room.height, (excess.height, size.height)),
+            );
+            set_size(toplevel, size, self.resizing);
+            let serial = toplevel.send_pending_configure();
+            self.record_sent(size, serial);
+        }
     }
 
     pub(super) fn has_unanswered(&self) -> bool {
@@ -175,6 +211,10 @@ impl PendingResize {
         self.unanswered
             .extend(serial.map(|serial| (serial, anchor)));
     }
+}
+
+fn capped(room: i32, (excess, fitted): (i32, i32)) -> i32 {
+    if excess > 0 { room.min(fitted) } else { room }
 }
 
 pub(super) fn anchored_frame(anchor: Rectangle, size: Size, edges: ResizeEdges) -> Rectangle {

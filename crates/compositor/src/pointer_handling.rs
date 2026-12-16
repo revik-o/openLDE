@@ -90,7 +90,7 @@ impl HeadlessState {
     pub(crate) fn send_button(&mut self, (button, state): (u32, ButtonState), time: InputTime) {
         let serial = SERIAL_COUNTER.next_serial();
         match state {
-            ButtonState::Pressed => self.pressed_buttons.insert(button),
+            ButtonState::Pressed => self.pressed_buttons.insert(button, serial),
             ButtonState::Released => self.pressed_buttons.remove(&button),
         };
         if state == ButtonState::Pressed && self.focus_is_outside_popup_grab() {
@@ -171,7 +171,7 @@ impl HeadlessState {
 
     pub(crate) fn release_buttons(&mut self) {
         self.forget_title_bar_press();
-        self.pressed_buttons.clone().into_iter().for_each(|button| {
+        self.pressed_buttons.clone().into_keys().for_each(|button| {
             self.send_button((button, ButtonState::Released), InputTime::now());
         });
     }
@@ -206,10 +206,11 @@ impl HeadlessState {
 
     fn follow_hover(&mut self) {
         self.follow_title_bar_hover();
-        if self.pressed_buttons.is_empty() || !self.pointer_is_grabbed() {
+        let grabbed = self.pointer_is_grabbed();
+        if self.pressed_buttons.is_empty() || !grabbed {
             let icon = self
                 .edge_under_pointer()
-                .filter(|_| self.pressed_buttons.is_empty() && !self.pointer_is_grabbed())
+                .filter(|_| !grabbed)
                 .map(|(_, edges)| edges.cursor());
             self.cursor.show_resize(icon);
         }

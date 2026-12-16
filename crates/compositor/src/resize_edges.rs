@@ -17,6 +17,11 @@ pub(crate) struct ResizeEdges {
 }
 
 impl ResizeEdges {
+    pub(crate) const BOTH: Self = Self {
+        horizontal: 1,
+        vertical: 1,
+    };
+
     pub(crate) fn from_bits(bits: u32) -> Option<Self> {
         let direction =
             |before: u32, after: u32| i32::from(bits & after != 0) - i32::from(bits & before != 0);

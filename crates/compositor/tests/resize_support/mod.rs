@@ -157,7 +157,7 @@ pub fn limit_size(
     settle(desktop)
 }
 
-fn pixel_at_pointer(running: &RunningCompositor, (x, y): (i32, i32)) -> Option<[u8; 4]> {
+pub fn pixel_at_pointer(running: &RunningCompositor, (x, y): (i32, i32)) -> Option<[u8; 4]> {
     running
         .render_frame()
         .ok()?

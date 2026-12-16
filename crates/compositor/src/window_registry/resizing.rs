@@ -88,13 +88,26 @@ impl WindowRegistry {
         identifier: WindowIdentifier,
         shift: (Rectangle, Rectangle),
     ) {
-        let resize = self
-            .toplevels
-            .get_mut(&identifier)
-            .and_then(|listed| listed.resize.as_mut());
-        if let Some(resize) = resize {
+        if let Some(resize) = self.resize_of(identifier) {
             resize.shift(shift);
         }
+    }
+
+    pub(super) fn move_resize(
+        &mut self,
+        identifier: WindowIdentifier,
+        travel: (Rectangle, Rectangle),
+    ) {
+        self.shift_resize(identifier, travel);
+        if let Some(resize) = self.resize_of(identifier) {
+            resize.keep_inside_desktop();
+        }
+    }
+
+    fn resize_of(&mut self, identifier: WindowIdentifier) -> Option<&mut PendingResize> {
+        self.toplevels
+            .get_mut(&identifier)
+            .and_then(|listed| listed.resize.as_mut())
     }
 
     pub(super) fn forget_resize(&mut self, identifier: WindowIdentifier) {
@@ -103,10 +116,18 @@ impl WindowRegistry {
         }
     }
 
-    pub(super) fn advance_resize(&mut self, identifier: WindowIdentifier) {
+    pub(super) fn advance_resize(
+        &mut self,
+        identifier: WindowIdentifier,
+        bounds: Option<Rectangle>,
+    ) {
+        let frame = self.frame(identifier);
         let Some(listed) = self.toplevels.get_mut(&identifier) else {
             return;
         };
+        if let (Some(resize), Some(frame), Some(bounds)) = (listed.resize.as_mut(), frame, bounds) {
+            resize.fit(&listed.toplevel, (frame, bounds));
+        }
         listed.resize.take_if(|resize| resize.is_over());
         if let Some(resize) = listed.resize.as_mut() {
             resize.follow_answer(&listed.toplevel);

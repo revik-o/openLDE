@@ -11,81 +11,44 @@ mod resize_support;
 )]
 mod title_bar_actions_support;
 
+#[expect(
+    dead_code,
+    reason = "this test binary uses only the output record builder of the hotplug helpers"
+)]
+#[path = "output_hotplug_support/records.rs"]
+mod records;
+#[path = "resize_support/unanswered.rs"]
+mod unanswered;
+#[path = "resize_support/unplugged.rs"]
+mod unplugged;
+
 use std::iter::repeat_with;
 
-use openlde_end_to_end_testing::TestWindow;
 use openlde_window_management::Rectangle;
 
 use resize_support::{
     CONTENT, bottom_right_of, configures, drag_and_release, frame_after_commit, grown_up_left,
-    release_without_motion, right_of, settle, top_left_of, widened,
+    right_of, settle, widened,
 };
-use title_bar_actions_support::{
-    DRAG_DOWN, DRAG_RIGHT, RIGHT_BUTTON, TitleBarDesktop, dispatch_until, drag_area_point,
-    frame_of, start_desktop,
+use title_bar_actions_support::{DRAG_DOWN, DRAG_RIGHT, RIGHT_BUTTON, frame_of, start_desktop};
+use unanswered::{
+    NEAR_LEFT, SHORTFALL, TITLE, answer_every_configure, answer_every_configure_with,
+    drag_right_edge_unanswered, drag_title_bar_by, drag_top_left_unanswered, left_of, move_to_left,
+    release_ends_resize, rounded_down, settle_press_and_drag,
+};
+use unplugged::{
+    OUTPUT_LEFT, PADDING, REMAINING_WIDTH, SHRINK, connect_removable_output,
+    disconnect_removable_output, drag_padded_right_edge, shrink_on_removable_output,
 };
 
-const TITLE: &str = "Resized";
 const SECOND_RIGHT: i32 = 60;
 const SECOND_DOWN: i32 = 40;
-const SHORTFALL: (i32, i32) = (5, 3);
 const LOWERED_HEIGHT: i32 = 110;
-const OUTPUT_LEFT: i32 = 0;
-const NEAR_LEFT: i32 = 15;
 const FIRST_TRAVEL: i32 = 10;
 const FURTHER_TRAVEL: i32 = 50;
 const RAISED_WIDTH: i32 = 230;
-const OUTSIDE_EDGE: i32 = 4;
-
-fn settle_press_and_drag(
-    desktop: &mut TitleBarDesktop,
-    press: (i32, i32),
-    travel: i32,
-) -> Option<()> {
-    settle(desktop)?;
-    desktop.press_at(press).ok()?;
-    desktop.move_pointer((press.0 + travel, press.1)).ok()
-}
-
-fn release_ends_resize(desktop: &mut TitleBarDesktop, window: &TestWindow) -> bool {
-    release_without_motion(desktop).is_some()
-        && dispatch_until(&mut desktop.client, || !window.is_configured_resizing())
-}
-
-fn drag_top_left_unanswered(desktop: &mut TitleBarDesktop) -> Option<(TestWindow, Rectangle)> {
-    let window = desktop.open_window(TITLE).ok()?;
-    let before = frame_of(&desktop.running, TITLE)?;
-    settle(desktop)?;
-    window.hold_configures();
-    let top_left = top_left_of(before);
-    let outwards = (top_left.0 - DRAG_RIGHT, top_left.1 - DRAG_DOWN);
-    drag_and_release(desktop, (top_left, outwards))?;
-    Some((window, before))
-}
-
-fn rounded_down(asked: Rectangle) -> Rectangle {
-    Rectangle {
-        x: asked.x + SHORTFALL.0,
-        y: asked.y + SHORTFALL.1,
-        width: asked.width - SHORTFALL.0,
-        height: asked.height - SHORTFALL.1,
-    }
-}
-
-fn left_of(frame: Rectangle) -> (i32, i32) {
-    (frame.x - OUTSIDE_EDGE, frame.y + frame.height / 2)
-}
-
-fn move_to_left(desktop: &mut TitleBarDesktop) -> Option<Rectangle> {
-    let frame = frame_of(&desktop.running, TITLE)?;
-    let press = drag_area_point(frame);
-    desktop.press_at(press).ok()?;
-    desktop
-        .release_at((press.0 + NEAR_LEFT - frame.x, press.1))
-        .ok()?;
-    settle(desktop)?;
-    frame_of(&desktop.running, TITLE)
-}
+const DEFAULT_WIDTH: i32 = 1920;
+const BEYOND_REMAINING: i32 = 520;
 
 #[test]
 fn drags_on_two_edges_before_a_commit_keep_both_anchors() {
@@ -222,5 +185,115 @@ fn releasing_the_starting_button_ends_the_resize_while_another_is_held() {
         (began, ended),
         (true, true),
         "releasing the left button that started a resize at {press:?} must drop the resizing state although the right button is still held"
+    );
+}
+
+#[test]
+fn a_late_commit_after_a_move_stays_inside_the_output() {
+    let mut desktop = start_desktop("resize-late-move").expect("start the compositor");
+    let window = drag_right_edge_unanswered(&mut desktop, DRAG_RIGHT).expect("drag the right edge");
+    let shown = frame_of(&desktop.running, TITLE).expect("read the window frame");
+    let travel = DEFAULT_WIDTH - (shown.x + shown.width);
+    let moved = drag_title_bar_by(&mut desktop, travel).expect("move flush with the right edge");
+    let answered = answer_every_configure(&mut desktop, &window);
+    let frame = frame_of(&desktop.running, TITLE);
+
+    let wider = CONTENT.0 + DRAG_RIGHT;
+    let inside = Rectangle {
+        x: DEFAULT_WIDTH - wider,
+        width: wider,
+        ..moved
+    };
+    assert_eq!(
+        (moved.x + moved.width, answered.last(), frame),
+        (DEFAULT_WIDTH, Some(&(wider, CONTENT.1)), Some(inside)),
+        "a window moved flush with the right output edge to {moved:?} before the client committed the width {wider} must still be kept inside the {DEFAULT_WIDTH} pixel output"
+    );
+}
+
+#[test]
+fn a_late_commit_after_an_output_is_removed_fits_the_remaining_output() {
+    let mut desktop = start_desktop("resize-late-unplug").expect("start the compositor");
+    connect_removable_output(&desktop).expect("connect the narrow and the second output");
+    let window = drag_right_edge_unanswered(&mut desktop, BEYOND_REMAINING)
+        .expect("drag the right edge onto the second output");
+    disconnect_removable_output(&desktop).expect("unplug the second output");
+    settle(&mut desktop).expect("follow the removal");
+    let answered = answer_every_configure(&mut desktop, &window);
+    let frame = frame_of(&desktop.running, TITLE);
+    let configured = window.latest_configure_size();
+
+    let asked_wider = answered
+        .first()
+        .is_some_and(|&(width, _)| width > REMAINING_WIDTH);
+    let fitted = frame.map(|frame| {
+        (
+            frame.x >= OUTPUT_LEFT,
+            frame.x + frame.width <= REMAINING_WIDTH,
+            configured.map(|(width, _)| width) == Some(frame.width),
+        )
+    });
+    assert_eq!(
+        (asked_wider, fitted),
+        (true, Some((true, true, true))),
+        "after the second output was removed, the client committed the configures {answered:?}; the frame {frame:?} must fit the remaining {REMAINING_WIDTH} pixel output and match the latest configure {configured:?}"
+    );
+}
+
+#[test]
+fn a_late_padded_commit_after_an_output_is_removed_fits_the_remaining_output() {
+    let mut desktop = start_desktop("resize-late-padded").expect("start the compositor");
+    connect_removable_output(&desktop).expect("connect the narrow and the second output");
+    let window = drag_padded_right_edge(&mut desktop, BEYOND_REMAINING)
+        .expect("drag the right edge onto the second output");
+    disconnect_removable_output(&desktop).expect("unplug the second output");
+    settle(&mut desktop).expect("follow the removal");
+    let answered = answer_every_configure_with(&mut desktop, &window, (-PADDING, 0));
+    let frame = frame_of(&desktop.running, TITLE);
+    let configured = window.latest_configure_size();
+
+    let asked_wider = answered
+        .first()
+        .is_some_and(|&(width, _)| width + PADDING > REMAINING_WIDTH);
+    let fitted = frame.map(|frame| {
+        (
+            frame.x >= OUTPUT_LEFT,
+            frame.x + frame.width <= REMAINING_WIDTH,
+            configured.map(|(width, _)| width + PADDING) == Some(frame.width),
+        )
+    });
+    assert_eq!(
+        (asked_wider, fitted),
+        (true, Some((true, true, true))),
+        "after the second output was removed, the client committed buffers {PADDING} pixels wider than the configures {answered:?}; the frame {frame:?} measured from the buffer must fit the remaining {REMAINING_WIDTH} pixel output and exceed the latest configure {configured:?} by the padding"
+    );
+}
+
+#[test]
+fn a_late_commit_after_a_relocation_keeps_the_relocated_place() {
+    let mut desktop = start_desktop("resize-late-relocated").expect("start the compositor");
+    connect_removable_output(&desktop).expect("connect the narrow and the second output");
+    let window = shrink_on_removable_output(&mut desktop, -SHRINK)
+        .expect("drag the right edge on the second output");
+    let before = frame_of(&desktop.running, TITLE).expect("read the frame before the removal");
+    disconnect_removable_output(&desktop).expect("unplug the second output");
+    settle(&mut desktop).expect("follow the removal");
+    let relocated = frame_of(&desktop.running, TITLE).expect("read the relocated frame");
+    let answered = answer_every_configure(&mut desktop, &window);
+    let frame = frame_of(&desktop.running, TITLE);
+
+    let narrower = Rectangle {
+        width: before.width - SHRINK,
+        ..relocated
+    };
+    assert_eq!(
+        (
+            relocated.x + relocated.width <= REMAINING_WIDTH,
+            answered.last(),
+            frame
+        ),
+        (true, Some(&(narrower.width, CONTENT.1)), Some(narrower)),
+        "after the second output was removed the window {before:?} was relocated to {relocated:?}; the late commit of the narrower width {} must keep the relocated place",
+        narrower.width
     );
 }

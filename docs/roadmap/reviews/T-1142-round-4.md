@@ -1,0 +1,11 @@
+approve
+
+Checked this round:
+- The diff since round 3 (1d5b7eef..ccdb8edc) touches only tests and state files. In crates/ it changes only `open_padded_window` in `crates/compositor/tests/resize_support/unplugged.rs`, which no longer calls `.window_geometry(...)`, and drops the `Rectangle` import that call used. No assertion changed. Since no source changed, the round 3 `scripts/check` run (all stages green) still stands.
+- Round 3 item 1 is addressed. Acceptance test 5 now starts with an unpadded client-side decorated window, and the late commits add the 30 px. In a scratch copy under target/ with round 1's `pending_resize.rs` and `resizing.rs` (1e402288) restored, test 5 fails with round 1's symptom: configures [(720, 120), (720, 120), (640, 120)] and a frame of `x: 0, width: 670` on the 640 px output. The other 8 tests pass there. On HEAD all 9 pass. The window sets no explicit geometry, so the extra width counts against the configured size rather than against a declared geometry. That is the measured-versus-requested difference that round 1 item 1 and the brief's clause 5 are about.
+- Test 6 (round 3: it fails when round 1's `output_changes.rs` is restored) and the helper move (round 3: no assertion changed) are unchanged.
+- `cargo test -p openlde_compositor --test resize_late_commits --test resize_buttons -- --include-ignored` on HEAD: resize_late_commits 9 passed, resize_buttons 4 passed.
+
+follow-up:
+1. crates/compositor/src/window_registry/pending_resize.rs:121: `fit` subtracts the excess from `self.sent`, the newest configured size, even when the commit answers an older configure. A client that commits each queued configure in order after an output is unplugged mid-drag is shrunk more than once and ends narrower than the output allows. The window still fits, so this does not block.
+2. crates/compositor/src/window_registry/resizing.rs:129: `fit` runs on every commit during a resize, on both axes, also when no output changed. When a client-side decorated window whose padded surface is wider than the desktop is dragged by its bottom edge only, it is also made narrower. The brief's note "Every commit keeps the bounds clamp" asks for this, so it is a design question for the lead.

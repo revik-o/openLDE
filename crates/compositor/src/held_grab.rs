@@ -139,9 +139,10 @@ impl HeadlessState {
     ) -> Option<(WindowIdentifier, GrabStartData<Self>)> {
         let pointer = self.seat.get_pointer()?;
         let window = self.windows.identifier_of(toplevel.wl_surface())?;
-        let start_data = pointer
-            .grab_start_data()
-            .filter(|_| pointer.has_grab(serial))?;
+        let start_data = pointer.grab_start_data().filter(|start_data| {
+            pointer.has_grab(serial)
+                && self.pressed_buttons.get(&start_data.button) == Some(&serial)
+        })?;
         let (pressed, _) = start_data.focus.as_ref()?;
         (self.windows.identifier_of_tree(pressed) == Some(window)).then_some((window, start_data))
     }

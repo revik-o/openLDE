@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::mem::take;
 use std::sync::mpsc::Sender;
 
@@ -16,7 +16,7 @@ use smithay::reexports::wayland_server::backend::{ClientData, ObjectId};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, DisplayHandle};
 use smithay::utils::{Clock, ClockSource, Monotonic};
-use smithay::utils::{Logical, Point};
+use smithay::utils::{Logical, Point, Serial};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::cursor_shape::CursorShapeManagerState;
 use smithay::wayland::output::OutputManagerState;
@@ -100,7 +100,7 @@ pub(crate) struct HeadlessState {
     #[builder(default)]
     pub(crate) due_initial_configures: Vec<WlSurface>,
     #[builder(default)]
-    pub(crate) pressed_buttons: BTreeSet<u32>,
+    pub(crate) pressed_buttons: BTreeMap<u32, Serial>,
     #[builder(default)]
     pub(crate) recent_press: RecentPress,
     pub(crate) title_bar_hover: Option<TitleBarTarget>,

@@ -107,7 +107,7 @@ impl WindowRegistry {
         if let Some(frame) = self.windows.geometry(identifier) {
             let moved = inside(Rectangle { x, y, ..frame }, area);
             if moved != frame {
-                self.forget_resize(identifier);
+                self.move_resize(identifier, (frame, moved));
             }
             self.set_frame(identifier, moved);
         }

@@ -15,9 +15,25 @@ impl WindowRegistry {
         &mut self,
         change: impl FnOnce(&mut WindowList) -> Vec<(WindowIdentifier, Rectangle)>,
     ) {
+        let before: Vec<_> = self
+            .snapshot()
+            .into_iter()
+            .filter_map(|record| {
+                self.windows
+                    .geometry(record.identifier)
+                    .map(|frame| (record.identifier, frame))
+            })
+            .collect();
         change(&mut self.windows)
             .into_iter()
-            .for_each(|(identifier, frame)| self.apply_frame(identifier, frame));
+            .for_each(|(identifier, frame)| {
+                if let Some((_, shown)) =
+                    before.iter().find(|(previous, _)| *previous == identifier)
+                {
+                    self.move_resize(identifier, (*shown, frame));
+                }
+                self.apply_frame(identifier, frame);
+            });
     }
 
     pub(crate) fn forget_return_place(&mut self, identifier: WindowIdentifier) {
@@ -59,6 +75,7 @@ impl WindowRegistry {
         }
         let target = self.windows.geometry(identifier).map(returned);
         if let Some(target) = target.filter(|target| *target != shown) {
+            self.move_resize(identifier, (shown, target));
             self.apply_frame(identifier, target);
         }
     }
@@ -105,7 +122,10 @@ impl WindowRegistry {
     fn shift_held(&mut self, held: &[WindowIdentifier], shift: (Rectangle, Rectangle)) {
         held.iter()
             .for_each(|&identifier| self.shift_resize(identifier, shift));
-        self.follow(|windows| windows.follow_output_move(held, shift));
+        self.windows
+            .follow_output_move(held, shift)
+            .into_iter()
+            .for_each(|(identifier, frame)| self.apply_frame(identifier, frame));
     }
 
     fn refit_held(&mut self, held: Vec<WindowIdentifier>, usable_area: Rectangle) {
@@ -119,7 +139,9 @@ impl WindowRegistry {
             if self.is_maximized(identifier) {
                 self.refit((identifier, shown), (usable_area, WindowState::Maximized));
             } else {
-                self.set_frame(identifier, inside(shown, usable_area));
+                let target = inside(shown, usable_area);
+                self.move_resize(identifier, (shown, target));
+                self.set_frame(identifier, target);
             }
         });
     }

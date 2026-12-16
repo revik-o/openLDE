@@ -14,7 +14,7 @@ impl WindowRegistry {
         };
         let decoration_changed = self.follow_decoration(identifier);
         let resized = self.follow_size(identifier, committed);
-        self.advance_resize(identifier);
+        self.advance_resize(identifier, committed.1);
         decoration_changed || resized
     }
 
