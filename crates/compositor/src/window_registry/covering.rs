@@ -1,4 +1,4 @@
-use openlde_window_management::{Rectangle, WindowIdentifier, WindowState};
+use openlde_window_management::{Rectangle, WindowIdentifier, WindowList, WindowState};
 use smithay::backend::renderer::utils::with_renderer_surface_state;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
@@ -10,8 +10,22 @@ use crate::corner_mask::{CornerMask, Outline};
 use crate::maximize::{floating_geometry, remember_floating_geometry};
 
 impl WindowRegistry {
+    pub(crate) fn update_fullscreen_place(&mut self, update: impl FnOnce(&mut WindowList)) {
+        update(&mut self.windows);
+    }
+
+    pub(crate) fn fullscreen_outputs(
+        &self,
+        identifier: WindowIdentifier,
+    ) -> Option<(String, String)> {
+        let (output, returned) = self.windows.fullscreen_outputs(identifier)?;
+        Some((output.to_owned(), returned.to_owned()))
+    }
+
     pub(crate) fn fullscreen(&mut self, identifier: WindowIdentifier, area: Rectangle) {
-        self.forget_return_place(identifier);
+        if !self.is_fullscreen(identifier) {
+            self.forget_return_place(identifier);
+        }
         self.forget_resize(identifier);
         self.remember_floating(identifier);
         self.cover(identifier, area);

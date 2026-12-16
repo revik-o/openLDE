@@ -232,6 +232,7 @@ impl HeadlessState {
             .filter(|toplevel| !toplevel.is_initial_configure_sent())
             .for_each(|toplevel| {
                 restore(toplevel);
+                self.refresh_early_fullscreen(toplevel);
                 toplevel.send_configure();
             });
     }

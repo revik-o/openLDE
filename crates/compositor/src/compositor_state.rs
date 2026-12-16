@@ -179,6 +179,7 @@ impl HeadlessState {
         self.follow_primary_capture();
         self.bring_back_windows();
         self.return_windows(identifier, name);
+        self.cover_fullscreen_windows();
         self.place_waiting_windows();
         self.announce_changes()
     }

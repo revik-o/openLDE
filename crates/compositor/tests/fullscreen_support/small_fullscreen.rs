@@ -25,11 +25,7 @@ pub struct SmallFullscreen {
     pub beneath_window: TestWindow,
     pub window: TestWindow,
     pub beneath: Rectangle,
-    #[expect(
-        dead_code,
-        reason = "keeps the runtime directory alive as long as the compositor"
-    )]
-    pub directory: TempDir,
+    pub _directory: TempDir,
 }
 
 fn request(title: &str, colour: [u8; 4], (width, height): (u32, u32)) -> WindowRequest {

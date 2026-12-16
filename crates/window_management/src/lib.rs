@@ -1,5 +1,6 @@
 mod automatic_scale;
 mod dialog_placement;
+mod fullscreen_place;
 mod output_identifier;
 mod output_layout;
 mod output_record;

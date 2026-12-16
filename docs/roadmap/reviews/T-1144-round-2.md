@@ -1,0 +1,6 @@
+approve
+
+follow-up:
+1. crates/compositor/src/fullscreen.rs:33 and crates/compositor/src/fullscreen.rs:141 break KISS: `remember_fullscreen_outputs` is called in `fullscreen_on_request` for the already-covered branch and again inside `enter_fullscreen` for the other branch; one call on `target` before the `changed` chain gives the same result with one path.
+2. crates/window_management/src/fullscreen_place.rs:67 (with crates/compositor/src/fullscreen.rs:121) leaves the brief's Note 2 ("come back when it returns") unmet for the return output when it is still unplugged at the moment of leaving: maximized on A, fullscreen on B, A unplugged, the user leaves fullscreen, A reconnects; the window is maximized on the primary output and `return_place` is cleared, so it stays there instead of returning to A as a T-1139 return place would. Main behaves the same, and the acceptance tests reconnect before leaving, so this does not block; record a `ReturnPlace` for the saved return output when it is absent on exit.
+3. crates/compositor/src/fullscreen.rs:31 clears the hotplug return place before `target_area` is known, so a fullscreen request that arrives while no output is connected changes nothing but still forgets where the window should return; reached only in the short window when every monitor is gone.

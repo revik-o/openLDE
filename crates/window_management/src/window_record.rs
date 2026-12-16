@@ -1,5 +1,6 @@
 use bon::Builder;
 
+use crate::fullscreen_place::FullscreenPlace;
 use crate::output_return::ReturnPlace;
 use crate::{Rectangle, WindowIdentifier, WindowState};
 
@@ -22,6 +23,8 @@ pub struct WindowRecord {
     pub(crate) parent: Option<WindowIdentifier>,
     #[builder(skip)]
     pub(crate) return_place: Option<ReturnPlace>,
+    #[builder(skip)]
+    pub(crate) fullscreen_place: Option<FullscreenPlace>,
 }
 
 impl WindowRecord {
@@ -48,6 +51,7 @@ impl WindowRecord {
         }
         if !matches!(state, WindowState::Fullscreen | WindowState::Minimized) {
             self.fullscreen_geometry = None;
+            self.fullscreen_place = None;
         }
     }
 

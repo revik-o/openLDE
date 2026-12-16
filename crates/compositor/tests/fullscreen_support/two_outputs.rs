@@ -2,7 +2,7 @@ use bon::Builder;
 use openlde_end_to_end_testing::{
     Colour, DecorationPreference, TestClient, TestWindow, WindowRequest,
 };
-use openlde_window_management::Rectangle;
+use openlde_window_management::{OutputRecord, Rectangle};
 
 use super::seen::Seen;
 use super::{Covering, await_seen, covering_of, covers};
@@ -64,6 +64,10 @@ pub fn open_screens(screens: [Screen; 2]) -> Option<TwoOutputs> {
         })
         .collect();
     let sizes = screens.map(|(_, _, logical)| logical);
+    open_records(records, sizes)
+}
+
+pub fn open_records(records: Vec<OutputRecord>, sizes: [(u32, u32); 2]) -> Option<TwoOutputs> {
     let running = start_with_outputs("fullscreen-outputs", records).ok()?;
     let mut client = TestClient::connect(running.socket_path()).ok()?;
     let request = WindowRequest::builder()
