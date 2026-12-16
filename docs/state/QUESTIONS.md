@@ -1956,3 +1956,68 @@ empty list.
 
 Answer: A (lead, 2026-12-15). ADR-0050: the test author rewrites the capability test to expect
 exactly `maximize`; the implementer advertises it in `compositor_state.rs`.
+
+## Q-0085 (2026-12-15) T-1033: `fullscreen_and_maximized_windows_have_no_shadow` cannot pass as written (implementer)
+
+`window_shadows.rs::fullscreen_and_maximized_windows_have_no_shadow` (acceptance test 5) asks the
+window to cover the output, commits a 200x120 buffer and then reads the pixels 2 px below and
+right of `desktop.frame(TITLE)`, expecting them to equal the output's far corner. A covering
+window's frame is the whole 1920x1080 output, so both points lie outside the capture, `pixel_at`
+returns `None` and the comparison with `Some(background)` fails for the maximized and the
+fullscreen case alike (left `[Some((true, false)), Some((true, false))]`). The implementation does
+remove the shadow: with a temporary probe beside the 200x120 buffer instead of the frame, the
+fullscreen case read `(true, true)`. The maximized case needs a probe below its title bar.
+
+- A (recommended): the test author probes the pixels beside the committed buffer (frame origin
+  plus the title bar height, `WINDOW_WIDTH` by `WINDOW_HEIGHT`) instead of the frame, through a
+  decision record, since acceptance tests change only that way.
+- B: replace the check with one that the whole frame shows no shadow colour.
+
+Everything else in T-1033 passes; this test stays red until the test changes.
+
+Answer: (lead, 2026-12-15) A, through ADR-0052: the test probes beside the committed buffer,
+inside the output. The test author changes it in round 2.
+
+## 2026-12-15: T-1033 test 12 reads the pixel under the drawn pointer (implementer)
+
+`a_click_on_the_fullscreen_fill_reaches_no_window_beneath` moves the pointer to a point on the
+black fill, clicks and expects the captured pixel there to be opaque black. The capture includes
+the pointer image, so the result depends on the cursor theme of the machine. On this machine
+(system `default` theme) it fails with `[true, false, true], []`: the hidden window gets no
+event, only the pixel differs. It passes unchanged with `env XCURSOR_PATH=/nonexistent` (built-in
+arrow, black at its hotspot), and with cursor drawing switched off in `render_list.rs` for one
+experiment. It will fail in `scripts/check` here once its ignore attribute is removed.
+
+- A (recommended): the test author moves the pointer away from the clicked point (for example
+  onto the fullscreen buffer) before the second capture. The check keeps its meaning: a raised
+  window beneath would still show at that point.
+- B: the test runs the compositor with a fixture cursor theme that is black or transparent at
+  the hotspot, as the cursor tests do.
+
+The implementer cannot edit tests. No production change is proposed: a visible pointer over the
+fill is correct.
+
+
+## 2026-12-15: T-1033 test 13 cannot see drawing on the neighbouring output (test_author)
+
+Acceptance test 13 asks that an oversized fullscreen buffer is drawn and takes input only inside
+its output. A headless capture holds only the output at (0, 0), and the old buffer spills only
+right and down from its output, so no capture can show the neighbour. The test checks the input
+half (clicks on the neighbour) and that the buffer is still drawn on its own output.
+
+- A (recommended): the reviewer checks by reading the code that rendering is clipped to the
+  output, and the test stays as it is.
+- B: a new task adds a capture of a chosen output to `openlde_compositor`, and test 13 then
+  reads the neighbour. This changes the public interface, which the brief rules out for T-1033.
+
+## 2026-12-16: T-1033 test 13 sees the neighbour only on the left (test_author)
+
+A headless capture holds only the output at (0, 0). Test 13 now captures a 125% neighbour on the
+left and checks a subsurface reaching across the boundary. An oversized buffer itself spills
+only right and down, so drawing into a right-hand neighbour is still not captured; there the test
+checks input only. This updates the 2026-12-15 test 13 question.
+
+- A (recommended): accept the left-hand capture, which fails when the fullscreen clip is
+  removed, and let the reviewer check that the same clip covers the other edges.
+- B: a new task adds a capture of a chosen output to `openlde_compositor` (public interface
+  change, ruled out for T-1033).

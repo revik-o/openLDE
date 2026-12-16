@@ -1,6 +1,6 @@
 use bon::Builder;
 
-use crate::output_removal::{OutputRemoval, fitted, overlaps};
+use crate::output_removal::{OutputRemoval, fitted, holds_centre, overlaps};
 use crate::{Rectangle, WindowIdentifier, WindowList, WindowRecord, WindowState};
 
 #[derive(Builder, Clone, Debug, PartialEq, Eq)]
@@ -15,6 +15,7 @@ pub(crate) struct ReturnPlace {
     output: String,
     offset: Option<(i32, i32)>,
     maximized: bool,
+    fullscreen: bool,
 }
 
 impl ReturnPlace {
@@ -35,21 +36,38 @@ impl ReturnPlace {
     }
 }
 
+fn on_removed_output(covering: Option<Rectangle>, removal: &OutputRemoval) -> bool {
+    covering.is_some_and(|covering| holds_centre(removal.removed, covering))
+}
+
 impl WindowRecord {
+    pub(crate) fn loses_place(&self, removal: &OutputRemoval) -> bool {
+        let displaced =
+            |frame: Option<Rectangle>| frame.is_some_and(|frame| removal.displaces(frame));
+        displaced(self.geometry())
+            || self.fullscreen_geometry.is_some()
+                && (on_removed_output(self.maximized_geometry, removal)
+                    || displaced(self.floating_geometry))
+    }
+
     pub(crate) fn remember_return_place(&mut self, removal: &OutputRemoval) {
         if self.return_place.is_some() {
             return;
         }
-        let offset = self.floating_geometry.map(|floating| {
-            (
-                floating.x.saturating_sub(removal.removed.x),
-                floating.y.saturating_sub(removal.removed.y),
-            )
-        });
+        let offset = self
+            .floating_geometry
+            .filter(|&floating| removal.displaces(floating))
+            .map(|floating| {
+                (
+                    floating.x.saturating_sub(removal.removed.x),
+                    floating.y.saturating_sub(removal.removed.y),
+                )
+            });
         let place = ReturnPlace::builder()
             .output(removal.removed_output.clone())
             .maybe_offset(offset)
-            .maximized(self.maximized_geometry.is_some())
+            .maximized(on_removed_output(self.maximized_geometry, removal))
+            .fullscreen(on_removed_output(self.fullscreen_geometry, removal))
             .build();
         self.return_place = Some(place);
     }
@@ -67,6 +85,9 @@ impl WindowRecord {
             if self.state == WindowState::Normal {
                 self.state = WindowState::Maximized;
             }
+        }
+        if place.fullscreen {
+            self.fullscreen_geometry = Some(change.area);
         }
         let after = self.geometry()?;
         (before != Some(after)).then_some((self.identifier, after))

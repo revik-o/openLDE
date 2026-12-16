@@ -10,8 +10,10 @@ use smithay::wayland::shell::xdg::{SurfaceCachedState, ToplevelSurface};
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
 
-#[derive(Default)]
-struct FloatingGeometry(Mutex<Option<(i32, i32)>>);
+#[derive(Clone, Copy)]
+struct FloatingSize((i32, i32));
+
+struct Remembered<Value>(Mutex<Option<Value>>);
 
 impl HeadlessState {
     pub(crate) fn set_maximized(
@@ -19,6 +21,9 @@ impl HeadlessState {
         window: WindowIdentifier,
         wanted: bool,
     ) -> Result<(), CompositorError> {
+        if self.windows.is_fullscreen(window) {
+            return Err(CompositorError::Unavailable);
+        }
         if wanted {
             let usable_area = self
                 .windows
@@ -50,13 +55,13 @@ impl HeadlessState {
         }
     }
 
-    pub(crate) fn holds_maximized(&self, toplevel: &ToplevelSurface) -> bool {
+    pub(crate) fn holds_covering(&self, toplevel: &ToplevelSurface) -> bool {
         self.windows
             .identifier_of(toplevel.wl_surface())
-            .is_some_and(|window| self.windows.is_maximized(window))
+            .is_some_and(|window| self.windows.is_covering(window))
     }
 
-    fn end_move_of(&mut self, window: WindowIdentifier) {
+    pub(crate) fn end_move_of(&mut self, window: WindowIdentifier) {
         if self.dragged_window == Some(window)
             && let Some(pointer) = self.seat.get_pointer()
         {
@@ -66,25 +71,35 @@ impl HeadlessState {
 }
 
 pub(crate) fn remember_floating_geometry(surface: &WlSurface) {
-    with_states(surface, |states| {
-        let size = states
+    let size = with_states(surface, |states| {
+        states
             .cached_state
             .get::<SurfaceCachedState>()
             .current()
             .geometry
-            .map(|geometry| (geometry.size.w, geometry.size.h));
-        let floating = states
+            .map(|geometry| FloatingSize((geometry.size.w, geometry.size.h)))
+    });
+    remember(surface, size);
+}
+
+pub(crate) fn floating_geometry(surface: &WlSurface) -> Option<(i32, i32)> {
+    recall::<FloatingSize>(surface).map(|FloatingSize(size)| size)
+}
+
+pub(crate) fn remember<Value: Send + 'static>(surface: &WlSurface, value: Option<Value>) {
+    with_states(surface, |states| {
+        let slot = states
             .data_map
-            .get_or_insert_threadsafe(FloatingGeometry::default);
-        if let Ok(mut remembered) = floating.0.lock() {
-            *remembered = size;
+            .get_or_insert_threadsafe(|| Remembered::<Value>(Mutex::new(None)));
+        if let Ok(mut remembered) = slot.0.lock() {
+            *remembered = value;
         }
     });
 }
 
-pub(crate) fn floating_geometry(surface: &WlSurface) -> Option<(i32, i32)> {
+pub(crate) fn recall<Value: Clone + Send + 'static>(surface: &WlSurface) -> Option<Value> {
     with_states(surface, |states| {
-        let floating = states.data_map.get::<FloatingGeometry>()?;
-        floating.0.lock().ok().and_then(|remembered| *remembered)
+        let slot = states.data_map.get::<Remembered<Value>>()?;
+        slot.0.lock().ok().and_then(|remembered| remembered.clone())
     })
 }

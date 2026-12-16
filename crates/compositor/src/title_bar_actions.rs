@@ -92,7 +92,7 @@ impl HeadlessState {
         };
         match (press, self.edge_under_pointer()) {
             (Some(Click { window, .. }), _) => {
-                if !self.windows.is_maximized(window) {
+                if !self.windows.is_covering(window) {
                     self.start_move((window, start_data), serial);
                 }
             }

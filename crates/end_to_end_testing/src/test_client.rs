@@ -179,6 +179,21 @@ impl TestClient {
             .request_state(window, |toplevel| toplevel.set_fullscreen(None))
     }
 
+    pub fn request_unfullscreen(&mut self, window: &TestWindow) -> Result<(), TestClientError> {
+        self.pointer_queue()
+            .and_then(|queue| queue.request_state(window, XdgToplevel::unset_fullscreen))
+    }
+
+    pub fn request_fullscreen_on(
+        &mut self,
+        window: &TestWindow,
+        output_name: &str,
+    ) -> Result<(), TestClientError> {
+        let queue = self.pointer_queue()?;
+        let output = queue.output_named(output_name)?;
+        queue.request_state(window, |toplevel| toplevel.set_fullscreen(Some(&output)))
+    }
+
     pub fn latest_press_serial(&self) -> u32 {
         self.read_queue(WindowQueue::latest_press_serial)
     }

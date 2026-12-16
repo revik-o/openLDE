@@ -153,8 +153,21 @@ impl WindowList {
         Some(usable_area)
     }
 
+    pub fn fullscreen(
+        &mut self,
+        identifier: WindowIdentifier,
+        output_area: Rectangle,
+    ) -> Option<Rectangle> {
+        self.mutable_record(identifier)?
+            .enter_fullscreen(output_area);
+        Some(output_area)
+    }
+
     pub fn restore(&mut self, identifier: WindowIdentifier) -> Option<Rectangle> {
         let record = self.mutable_record(identifier)?;
+        if record.state == WindowState::Fullscreen {
+            return record.leave_fullscreen();
+        }
         if record.state != WindowState::Maximized && record.maximized_geometry.is_none() {
             return None;
         }

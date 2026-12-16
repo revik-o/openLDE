@@ -1,3 +1,4 @@
+use std::marker::PhantomData;
 use std::sync::Mutex;
 
 use openlde_theme::{ColourScheme, TitleBarTokens};
@@ -11,6 +12,7 @@ use smithay::backend::renderer::element::utils::{
     CropRenderElement, Relocate, RelocateRenderElement,
 };
 use smithay::backend::renderer::{Color32F, ImportAll, ImportMem, Renderer};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Physical, Point};
 use smithay::wayland::compositor::with_states;
 
@@ -23,7 +25,16 @@ use crate::window_layer::WindowLayer;
 use crate::window_registry::WindowRegistry;
 
 #[derive(Default)]
-struct SquareBarBackdrop(Mutex<SolidColorBuffer>);
+struct SquareBar;
+
+#[derive(Default)]
+struct FullscreenFill;
+
+#[derive(Default)]
+struct Backing<Purpose> {
+    buffer: Mutex<SolidColorBuffer>,
+    purpose: PhantomData<Purpose>,
+}
 
 pub(crate) fn render_list<Backend>(
     renderer: &mut Backend,
@@ -96,6 +107,12 @@ where
                         .map(SceneElement::from),
                 )
                 .collect(),
+            WindowLayer::Backdrop(identifier, frame) => {
+                fullscreen_backdrop(scene.windows, (identifier, frame), scale)
+                    .map(SceneElement::from)
+                    .into_iter()
+                    .collect()
+            }
             WindowLayer::Shadow {
                 frame,
                 focused,
@@ -139,16 +156,33 @@ fn bar_backdrop(
         [colour.red(), colour.green(), colour.blue(), colour.alpha()]
             .map(|channel| f32::from(channel) / f32::from(u8::MAX)),
     );
-    let location = Point::<i32, Logical>::from((bar.x, bar.y))
+    solid_backing::<SquareBar>(surface, (bar, colour), scale)
+}
+
+fn fullscreen_backdrop(
+    windows: &WindowRegistry,
+    (identifier, frame): (WindowIdentifier, Rectangle),
+    scale: f64,
+) -> Option<SolidColorRenderElement> {
+    let surface = windows.toplevel(identifier)?.wl_surface();
+    solid_backing::<FullscreenFill>(surface, (frame, Color32F::new(0.0, 0.0, 0.0, 1.0)), scale)
+}
+
+fn solid_backing<Purpose: Default + Send + Sync + 'static>(
+    surface: &WlSurface,
+    (area, colour): (Rectangle, Color32F),
+    scale: f64,
+) -> Option<SolidColorRenderElement> {
+    let location = Point::<i32, Logical>::from((area.x, area.y))
         .to_f64()
         .to_physical(scale)
         .to_i32_round::<i32>();
     with_states(surface, |states| {
-        let backdrop = states
+        let backing = states
             .data_map
-            .get_or_insert_threadsafe(SquareBarBackdrop::default);
-        let mut buffer = backdrop.0.lock().ok()?;
-        buffer.update((bar.width, bar.height), colour);
+            .get_or_insert_threadsafe(Backing::<Purpose>::default);
+        let mut buffer = backing.buffer.lock().ok()?;
+        buffer.update((area.width, area.height), colour);
         let element =
             SolidColorRenderElement::from_buffer(&buffer, location, scale, 1.0, Kind::Unspecified);
         Some(element)

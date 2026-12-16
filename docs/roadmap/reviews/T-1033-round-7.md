@@ -1,0 +1,9 @@
+changes required:
+1. crates/compositor/src/window_registry/covering.rs:14 breaks the brief's requirement to preserve the saved maximized output through a single disconnect and reconnect. Maximize on monitor 1, go fullscreen on monitor 2, unplug monitor 1, then request fullscreen on monitor 3 before reconnecting monitor 1. The new fullscreen request clears the saved return place for monitor 1. In a headless check, leaving fullscreen after reconnecting monitor 1 restored the window on the 1024×768 monitor 2 instead of the original 1280×800 monitor.
+2. crates/compositor/src/window_layer.rs:32 breaks the output boundary in acceptance test 13. Move a fullscreen window with an open menu from a larger monitor to a smaller one while the old buffer remains committed. The popup bypasses the fullscreen clip and hit boundary. In a headless check, the popup was visible at x=1260 and received a click there after its window moved to the monitor starting at x=1280. Keep the popup within the fullscreen output during the transition.
+
+follow-up:
+1. crates/compositor/src/xdg_shell_handler.rs:235 — T-1144. When the requested output is unplugged before the client's first commit, the initial configure still uses that output's size.
+2. crates/compositor/src/fullscreen.rs:85 — T-1144. Growing the left monitor can move a fullscreen window from the right monitor to the left when the old frame's centre falls within the new bounds.
+3. crates/window_management/src/output_return.rs:54 — T-1144. Unplugging both the fullscreen monitor and the saved maximized monitor before either returns can lose the maximized return place.
+4. crates/compositor/src/render_list.rs:137 — T-1145. At 225% scale, clipping and backing can disagree with the physical output boundary by one column. Test 13 checks logical bounds.

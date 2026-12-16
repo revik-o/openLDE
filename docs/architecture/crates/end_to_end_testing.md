@@ -47,6 +47,14 @@ queued (T-1031).
 `TestClient::request_fullscreen` sends `xdg_toplevel.set_fullscreen` without an output and waits the
 same way as `request_maximize` (T-1106).
 
+`TestClient::request_fullscreen_on` sends it with the `wl_output` whose name event matched the given
+name and fails when no such output exists. `TestClient::request_unfullscreen` sends
+`xdg_toplevel.unset_fullscreen`. `TestWindow::configured_fullscreen` tells whether the last configure
+held the `fullscreen` state (T-1033).
+A `WindowRequest` built with `fullscreen(true)` sends `set_fullscreen` without an output before the
+first commit; `TestWindow::initial_fullscreen_size` is the size of the initial configure if it held
+the `fullscreen` state, otherwise `None`.
+
 `TestClient::request_maximize` sends `xdg_toplevel.set_maximized` for a mapped window and performs
 two roundtrips: the first reads the configure and commits a buffer of the configured size, the second
 waits until the compositor has processed that commit (T-1104).
@@ -539,10 +547,12 @@ test_client.rs: impl TestClient: fn registry_states(&self) -> Vec<Weak<dyn Any +
 test_client.rs: impl TestClient: fn request_cursor_presentation_feedback(&mut self) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_decoration_mode(&mut self, window: &TestWindow, mode: DecorationMode,) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_fullscreen(&mut self, window: &TestWindow) -> Result<(), TestClientError>
+test_client.rs: impl TestClient: fn request_fullscreen_on(&mut self, window: &TestWindow, output_name: &str,) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_maximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_move(&mut self, window: &TestWindow, serial: u32,) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_remaximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_resize(&mut self,(window, serial):(&TestWindow, u32), edge: ResizeEdge,) -> Result<(), TestClientError>
+test_client.rs: impl TestClient: fn request_unfullscreen(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn request_unmaximize(&mut self, window: &TestWindow) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_image(&mut self, image: CursorImage) -> Result<(), TestClientError>
 test_client.rs: impl TestClient: fn set_cursor_shape(&mut self, shape: CursorShape) -> Result<(), TestClientError>
@@ -566,9 +576,11 @@ test_surface.rs: impl TestSurface: fn set_viewport_source(&self, source: Rectang
 test_surface.rs: struct TestSurface
 test_window.rs: impl TestWindow: fn close_requested(&self) -> bool
 test_window.rs: impl TestWindow: fn configured_decoration_mode(&self) -> Option<DecorationMode>
+test_window.rs: impl TestWindow: fn configured_fullscreen(&self) -> bool
 test_window.rs: impl TestWindow: fn configured_maximized(&self) -> bool
 test_window.rs: impl TestWindow: fn frame_callback_done(&self) -> bool
 test_window.rs: impl TestWindow: fn hold_configures(&self)
+test_window.rs: impl TestWindow: fn initial_fullscreen_size(&self) -> Option<(i32, i32)>
 test_window.rs: impl TestWindow: fn is_configured_resizing(&self) -> bool
 test_window.rs: impl TestWindow: fn latest_configure_size(&self) -> Option<(i32, i32)>
 test_window.rs: impl TestWindow: fn maximized_configures(&self) -> Vec<bool>

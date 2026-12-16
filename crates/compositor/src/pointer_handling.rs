@@ -9,12 +9,12 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Physical, Point, SERIAL_COUNTER};
 
 use crate::compositor_state::HeadlessState;
-use crate::corner_mask::{CornerMask, Outline};
+use crate::corner_mask::Outline;
 use crate::resize_edges::ResizeEdges;
 use crate::resize_grab::ResizeTarget;
 use crate::title_bar_actions::part_at;
 use crate::window_layer::WindowLayer;
-use crate::window_registry::TitleBarTarget;
+use crate::window_registry::{TitleBarTarget, covers_point};
 
 pub(crate) type Focus = (WlSurface, Point<f64, Logical>);
 type ScaledPixel = (Point<i32, Physical>, f64);
@@ -23,19 +23,20 @@ enum Hit {
     Surface(Focus),
     TitleBar(TitleBarTarget),
     Edge(ResizeTarget),
+    Fill(WindowIdentifier),
 }
 
 impl Hit {
     fn surface(self) -> Option<Focus> {
         match self {
             Self::Surface(focus) => Some(focus),
-            Self::TitleBar(_) | Self::Edge(_) => None,
+            Self::TitleBar(_) | Self::Edge(_) | Self::Fill(_) => None,
         }
     }
 
     fn title_bar(self) -> Option<TitleBarTarget> {
         match self {
-            Self::Surface(_) | Self::Edge(_) => None,
+            Self::Surface(_) | Self::Edge(_) | Self::Fill(_) => None,
             Self::TitleBar(target) => Some(target),
         }
     }
@@ -43,7 +44,9 @@ impl Hit {
     fn frame_window(self) -> Option<WindowIdentifier> {
         match self {
             Self::Surface(_) => None,
-            Self::TitleBar((window, _)) | Self::Edge((window, _)) => Some(window),
+            Self::TitleBar((window, _)) | Self::Edge((window, _)) | Self::Fill(window) => {
+                Some(window)
+            }
         }
     }
 }
@@ -215,7 +218,7 @@ impl HeadlessState {
     pub(crate) fn edge_under_pointer(&self) -> Option<ResizeTarget> {
         match self.hit_under_pointer()? {
             Hit::Edge(target) => Some(target),
-            Hit::Surface(_) | Hit::TitleBar(_) => None,
+            Hit::Surface(_) | Hit::TitleBar(_) | Hit::Fill(_) => None,
         }
     }
 
@@ -240,7 +243,8 @@ impl HeadlessState {
             .find_map(|layer| match layer {
                 WindowLayer::Surface((surface, origin), content) => content
                     .is_none_or(|content| {
-                        CornerMask::covering(content, scale).covers_above_bottom_corners(pixel)
+                        self.windows
+                            .content_takes_pointer((&surface, content), (location, scale))
                     })
                     .then(|| {
                         under_from_surface_tree(&surface, location, origin, WindowSurfaceType::ALL)
@@ -249,6 +253,9 @@ impl HeadlessState {
                     .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64()))),
                 WindowLayer::TitleBar(identifier, bar) => {
                     self.frame_hit((identifier, bar), (location, (pixel, scale)))
+                }
+                WindowLayer::Backdrop(identifier, frame) => {
+                    covers_point(frame, location).then_some(Hit::Fill(identifier))
                 }
                 WindowLayer::Shadow { .. } => None,
             })

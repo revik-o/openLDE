@@ -22,11 +22,14 @@ use crate::title_bar_worker::TitleBarKey;
 use crate::window_layer::WindowLayer;
 use crate::xdg_shell_handler::{decoration_mode, names};
 
+mod covering;
 mod following;
 mod output_changes;
 mod pending_resize;
 mod resize_limits;
 mod resizing;
+
+pub(crate) use covering::{covers_point, set_flag};
 
 pub(crate) type Arrangement = (Option<WindowIdentifier>, Vec<WindowIdentifier>);
 pub(crate) type TitleBarTarget = (WindowIdentifier, TitleBarPart);
@@ -167,6 +170,7 @@ impl WindowRegistry {
     fn title_bar_height(&self, identifier: WindowIdentifier) -> i32 {
         self.toplevels
             .get(&identifier)
+            .filter(|_| !self.is_fullscreen(identifier))
             .map_or(0, |listed| listed.title_bar_height)
     }
 
@@ -179,7 +183,12 @@ impl WindowRegistry {
     pub(crate) fn placed_window(&self, identifier: WindowIdentifier) -> Option<PlacedSurface> {
         let listed = self.toplevels.get(&identifier)?;
         let (horizontal, vertical) = listed.origin?;
-        let content_origin = (horizontal, vertical.saturating_add(listed.title_bar_height));
+        let height = self.title_bar_height(identifier);
+        let (shift_x, shift_y) = self.centring_offset(identifier);
+        let content_origin = (
+            horizontal.saturating_add(shift_x),
+            vertical.saturating_add(height).saturating_add(shift_y),
+        );
         Some((listed.toplevel.wl_surface().clone(), content_origin))
     }
 

@@ -34,6 +34,7 @@ pub(crate) struct WindowConfiguration {
     pending_states: Vec<u8>,
     #[builder(default)]
     latest_states: Vec<u8>,
+    initial_fullscreen_size: Option<(i32, i32)>,
     #[builder(default)]
     close_requested: bool,
     #[builder(default)]
@@ -55,9 +56,21 @@ impl WindowConfiguration {
         self.latest_size
     }
 
+    pub(crate) fn initial_fullscreen_size(&self) -> Option<(i32, i32)> {
+        self.initial_fullscreen_size
+    }
+
     pub(crate) fn is_resizing(&self) -> bool {
-        let resizing = u32::from(State::Resizing).to_ne_bytes();
-        self.latest_states.as_chunks().0.contains(&resizing)
+        self.holds_state(State::Resizing)
+    }
+
+    pub(crate) fn is_fullscreen(&self) -> bool {
+        self.holds_state(State::Fullscreen)
+    }
+
+    fn holds_state(&self, state: State) -> bool {
+        let wire = u32::from(state).to_ne_bytes();
+        self.latest_states.as_chunks().0.contains(&wire)
     }
 
     pub(crate) fn stage_states(&mut self, states: Vec<u8>) {
@@ -157,6 +170,9 @@ impl WindowConfiguration {
             self.latest_origin = Some(origin);
         }
         self.latest_states.clone_from(&self.pending_states);
+        if self.buffer_size.is_none() {
+            self.initial_fullscreen_size = self.latest_size.filter(|_| self.is_fullscreen());
+        }
         let size = self.effective_size();
         self.attach_buffer(size, (shared_memory, queue))
     }

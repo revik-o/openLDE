@@ -11,10 +11,12 @@ use tempfile::TempDir;
 use crate::background_support::start_on_background;
 
 mod corner;
+mod covering;
 mod side;
 mod viewport;
 
 pub use corner::{inside_bottom_corners, is_shadow_over_background, outermost_corners};
+pub use covering::{CoveringState, shadow_before_and_after};
 pub use side::{SIDES, Side, outside};
 pub use viewport::viewport_shadows;
 

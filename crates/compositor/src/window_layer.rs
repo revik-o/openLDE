@@ -14,6 +14,7 @@ use crate::window_registry::WindowRegistry;
 pub(crate) enum WindowLayer {
     Surface(PlacedSurface, Option<Outline>),
     TitleBar(WindowIdentifier, Outline),
+    Backdrop(WindowIdentifier, Rectangle),
     Shadow {
         frame: Rectangle,
         focused: bool,
@@ -35,7 +36,7 @@ impl WindowLayer {
     pub(crate) fn surface(self) -> Option<PlacedSurface> {
         match self {
             Self::Surface(placed, _) => Some(placed),
-            Self::TitleBar(..) | Self::Shadow { .. } => None,
+            Self::TitleBar(..) | Self::Backdrop(..) | Self::Shadow { .. } => None,
         }
     }
 }
@@ -43,19 +44,25 @@ impl WindowLayer {
 impl WindowRegistry {
     pub(crate) fn layers_top_to_bottom(&self) -> impl Iterator<Item = WindowLayer> {
         self.stacking().into_iter().rev().flat_map(|identifier| {
-            let maximized = self.is_maximized(identifier);
+            let covering = self.is_covering(identifier);
             let title_bar = self
                 .title_bar(identifier)
-                .map(|bar| WindowLayer::TitleBar(identifier, (bar, !maximized)));
-            let content = title_bar
-                .as_ref()
-                .and(self.geometry(identifier))
-                .map(|content| (content, !maximized));
-            let shadow = self.shadow(identifier).filter(|_| !maximized);
+                .map(|bar| WindowLayer::TitleBar(identifier, (bar, !covering)));
+            let fullscreen = self.is_fullscreen(identifier);
+            let content = (title_bar.is_some() || fullscreen)
+                .then(|| self.geometry(identifier))
+                .flatten()
+                .map(|content| (content, !covering));
+            let backdrop = fullscreen
+                .then(|| self.frame(identifier))
+                .flatten()
+                .map(|frame| WindowLayer::Backdrop(identifier, frame));
+            let shadow = self.shadow(identifier).filter(|_| !covering);
             self.placed_window(identifier)
                 .into_iter()
                 .flat_map(move |placed| WindowLayer::window(placed, content))
                 .chain(title_bar)
+                .chain(backdrop)
                 .chain(shadow)
         })
     }

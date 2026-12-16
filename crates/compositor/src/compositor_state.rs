@@ -155,7 +155,7 @@ impl HeadlessState {
             .compositor(CompositorState::new_v6::<Self>(display))
             .shell(XdgShellState::new_with_capabilities::<Self>(
                 display,
-                [WmCapabilities::Maximize],
+                [WmCapabilities::Maximize, WmCapabilities::Fullscreen],
             ))
             .shared_memory(ShmState::new::<Self>(display, vec![]))
             .data_device(DataDeviceState::new::<Self>(display))
@@ -196,6 +196,7 @@ impl HeadlessState {
         let held = self.outputs.windows_by_output(&self.windows);
         self.outputs.reconfigure(record)?;
         self.windows.follow_layout(held, (changed, &self.outputs));
+        self.cover_fullscreen_windows();
         self.place_waiting_windows();
         self.announce_changes()
     }

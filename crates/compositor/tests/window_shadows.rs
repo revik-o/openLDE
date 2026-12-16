@@ -8,10 +8,10 @@ mod background_support;
 mod window_shadows_support;
 
 use window_shadows_support::{
-    HALF_TRANSPARENT_FILL, OPAQUE_FILL, SIDES, ShadowDesktop, Side, WINDOW_HEIGHT, WINDOW_WIDTH,
-    all_background, darkness, focused_shadow, inside_bottom_corners, is_bare,
+    CoveringState, HALF_TRANSPARENT_FILL, OPAQUE_FILL, SIDES, ShadowDesktop, Side, WINDOW_HEIGHT,
+    WINDOW_WIDTH, all_background, darkness, focused_shadow, inside_bottom_corners, is_bare,
     is_shadow_over_background, is_shadowed, near_darkness, outermost_corners, outside, pixel,
-    reach, start_desktop, unfocused_shadow, viewport_shadows,
+    reach, shadow_before_and_after, start_desktop, unfocused_shadow, viewport_shadows,
 };
 
 const TITLE: &str = "Shadowed";
@@ -220,48 +220,14 @@ fn shadow_fills_the_outside_of_the_rounded_corner() {
     );
 }
 
-#[derive(Clone, Copy)]
-enum CoveringState {
-    Maximized,
-    Fullscreen,
-}
-
-fn shadow_before_and_after(state: CoveringState) -> Option<(bool, bool)> {
-    let mut desktop = start_desktop()?;
-    let window = desktop.open_decorated(TITLE)?;
-    let floating = desktop.frame(TITLE)?;
-    let before = is_shadowed(&desktop.capture()?, floating);
-    match state {
-        CoveringState::Maximized => desktop.client.request_maximize(&window),
-        CoveringState::Fullscreen => desktop.client.request_fullscreen(&window),
-    }
-    .ok()?;
-    desktop
-        .client
-        .commit_window_size(&window, (WINDOW_WIDTH, WINDOW_HEIGHT))
-        .ok()?;
-    let area = desktop.frame(TITLE)?;
-    let capture = desktop.capture()?;
-    let far_corner = (
-        capture.width().cast_signed() - 1,
-        capture.height().cast_signed() - 1,
-    );
-    let surroundings = pixel(&capture, far_corner);
-    let uniform = [Side::Below, Side::Right]
-        .into_iter()
-        .all(|side| pixel(&capture, outside(area, side, 2)) == surroundings);
-    Some((before, uniform))
-}
-
 #[test]
-#[ignore = "T-1033: failing until implemented"]
 fn fullscreen_and_maximized_windows_have_no_shadow() {
     let seen = [CoveringState::Maximized, CoveringState::Fullscreen].map(shadow_before_and_after);
 
     assert_eq!(
         seen,
         [Some((true, true)); 2],
-        "(shadow while floating, no shadow once covering: the pixels beside a small buffer equal the far corner of the output) for a maximized and a fullscreen window"
+        "(shadow while floating, no shadow once covering: the pixels 2 px below and right of the committed buffer show the background for a maximized window and the black fullscreen backing for a fullscreen one) for a maximized and a fullscreen window"
     );
 }
 

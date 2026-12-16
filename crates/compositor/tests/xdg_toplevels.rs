@@ -1,4 +1,5 @@
 mod buffer_support;
+mod capabilities_support;
 mod registry_support;
 mod remap_client_support;
 mod shell_events_support;
@@ -13,6 +14,7 @@ use openlde_compositor::{CompositorError, RunningCompositor, ToplevelSnapshot};
 use openlde_end_to_end_testing::{Colour, TestClient, TestWindow, WindowRequest};
 use wayland_protocols::xdg::shell::client::xdg_toplevel::{WmCapabilities, XdgToplevel};
 
+use capabilities_support::listed_capabilities;
 use remap_client_support::RemapClient;
 use shell_events_support::create_uncommitted_toplevel;
 use support::start_compositor;
@@ -187,11 +189,15 @@ fn initial_configure_advertises_no_unimplemented_capabilities() {
     queue
         .roundtrip(&mut events)
         .expect("read the initial configure");
+    let listed = listed_capabilities(&events.capabilities);
 
     assert_eq!(
-        events.capabilities,
-        [u32::from(WmCapabilities::Maximize).to_ne_bytes().to_vec()],
-        "wm_capabilities must be sent once and list only maximize, the one implemented capability (ADR-0050)"
+        listed,
+        [vec![
+            u32::from(WmCapabilities::Maximize),
+            u32::from(WmCapabilities::Fullscreen)
+        ]],
+        "wm_capabilities must be sent once and list exactly maximize and fullscreen, the implemented capabilities (ADR-0050)"
     );
     running.stop().expect("stop compositor");
 }

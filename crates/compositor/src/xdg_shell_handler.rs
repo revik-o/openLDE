@@ -19,6 +19,7 @@ use smithay::wayland::shell::xdg::{
 
 use crate::compositor_state::HeadlessState;
 use crate::decoration_policy::restore;
+use crate::fullscreen::forget_early_request;
 use crate::{CompositorError, DecorationMode, ToplevelSnapshot};
 
 pub(crate) const LARGEST_SIDE: i32 = 16_384;
@@ -45,6 +46,7 @@ impl XdgShellHandler for HeadlessState {
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         discard_buffer(surface.wl_surface());
+        forget_early_request(surface.wl_surface());
         self.unmap(surface.wl_surface());
     }
 
@@ -64,12 +66,16 @@ impl XdgShellHandler for HeadlessState {
         self.follow_maximize_request(&surface, false);
     }
 
-    fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<WlOutput>) {
-        answer_after_initial_configure(&surface);
+    fn fullscreen_request(&mut self, surface: ToplevelSurface, output: Option<WlOutput>) {
+        self.fullscreen_on_request(&surface, output.as_ref());
+    }
+
+    fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
+        self.unfullscreen_on_request(&surface);
     }
 
     fn move_request(&mut self, surface: ToplevelSurface, _seat: WlSeat, serial: Serial) {
-        if !self.holds_maximized(&surface) {
+        if !self.holds_covering(&surface) {
             self.move_on_request(&surface, serial);
         }
     }
@@ -202,6 +208,7 @@ impl HeadlessState {
         self.open_timings.mark_mapped(committed);
         self.place_waiting_windows();
         self.windows.focus_surface(committed);
+        self.cover_as_asked_early(committed);
         self.synchronize_keyboard_focus();
     }
 
@@ -242,12 +249,6 @@ fn discard_buffer(surface: &WlSurface) {
             .buffer = Some(BufferAssignment::Removed);
     });
     on_commit_buffer_handler::<HeadlessState>(surface);
-}
-
-fn answer_after_initial_configure(toplevel: &ToplevelSurface) {
-    if toplevel.is_initial_configure_sent() {
-        toplevel.send_configure();
-    }
 }
 
 fn describe(toplevel: &ToplevelSurface) -> ToplevelSnapshot {

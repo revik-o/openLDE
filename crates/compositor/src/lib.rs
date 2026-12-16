@@ -27,6 +27,7 @@ mod frame_bounds;
 mod frame_failures;
 mod frame_feedback;
 mod frame_retry;
+mod fullscreen;
 mod headless_output;
 mod headless_screens;
 mod held_grab;

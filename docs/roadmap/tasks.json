@@ -1590,7 +1590,16 @@
         "crates/compositor/tests/fullscreen.rs::fullscreen_on_a_named_output_covers_that_output",
         "crates/compositor/tests/fullscreen.rs::fullscreen_window_ignores_move_and_resize_requests",
         "crates/compositor/tests/window_shadows.rs::fullscreen_and_maximized_windows_have_no_shadow",
-        "crates/compositor/tests/xdg_toplevels.rs::initial_configure_advertises_no_unimplemented_capabilities"
+        "crates/compositor/tests/xdg_toplevels.rs::initial_configure_advertises_no_unimplemented_capabilities",
+        "crates/compositor/tests/fullscreen.rs::a_smaller_fullscreen_buffer_is_centred_on_black",
+        "crates/compositor/tests/fullscreen.rs::a_repeated_fullscreen_request_is_answered",
+        "crates/compositor/tests/fullscreen.rs::leaving_fullscreen_after_its_output_returns_restores_the_maximized_place",
+        "crates/compositor/tests/fullscreen.rs::fullscreen_moved_to_another_output_is_configured",
+        "crates/compositor/tests/fullscreen.rs::leaving_fullscreen_after_its_output_returns_restores_the_floating_frame",
+        "crates/compositor/tests/fullscreen.rs::a_click_on_the_fullscreen_fill_reaches_no_window_beneath",
+        "crates/compositor/tests/fullscreen.rs::a_fullscreen_buffer_larger_than_its_output_stays_on_it",
+        "crates/compositor/tests/fullscreen.rs::leaving_fullscreen_after_the_earlier_output_returns_restores_it",
+        "crates/compositor/tests/fullscreen.rs::fullscreen_asked_before_the_first_commit_is_answered_in_the_initial_configure"
       ],
       "files": [
         "crates/compositor/src/",
@@ -1603,11 +1612,30 @@
         "crates/end_to_end_testing/src/",
         "docs/architecture/crates/compositor.md",
         "docs/architecture/crates/window_management.md",
-        "docs/architecture/crates/end_to_end_testing.md"
+        "docs/architecture/crates/end_to_end_testing.md",
+        "crates/compositor/tests/capabilities_support/",
+        "docs/decisions/ADR-0052-covering-shadow-test-probes-inside-the-output.md",
+        "crates/compositor/tests/window_shadows_support/"
       ],
       "manual_check": "F11 in Firefox and a terminal covers the monitor with no title bar; F11 again restores it, also when maximized first.",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 7
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 6
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 9
+        }
+      }
     },
     {
       "id": "T-1034",
@@ -11678,6 +11706,61 @@
         }
       },
       "notes": "From T-1141 review round 2 follow-up: when the primary output changes width, OutputLayout moves the output beside it, but OutputRegistry::reconfigure announces only the changed output's geometry, so clients (xdg-output, wl_output) keep the neighbour's old position. Announce every moved output, as disconnect does through reposition. T-1141 review round 3 item 2: changing the primary from 1280x720 to 1920x1080 and then 1600x900 moved a maximized window of the secondary onto the primary, because the secondary output moved right and its windows stayed. Windows on a shifted output move by the same offset, as OutputRemoval's shifted list does on removal."
+    },
+    {
+      "id": "T-1144",
+      "title": "Fullscreen keeps its selected output through hotplug and mode changes",
+      "milestone": "M1",
+      "crate": "window_management",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1033",
+        "T-1143"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/fullscreen.rs::leaving_fullscreen_after_two_outputs_return_restores_the_maximized_place",
+        "crates/compositor/tests/fullscreen.rs::a_fullscreen_request_for_an_unplugged_output_is_answered_on_a_remaining_one",
+        "crates/compositor/tests/fullscreen.rs::a_fullscreen_window_stays_on_its_output_when_a_neighbour_changes_mode"
+      ],
+      "files": [
+        "crates/window_management/src/",
+        "crates/compositor/src/",
+        "crates/compositor/tests/fullscreen.rs",
+        "crates/compositor/tests/fullscreen_support/",
+        "docs/architecture/crates/window_management.md",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "none",
+      "status": "todo",
+      "routing": {},
+      "notes": "From T-1033 review round 4 item 2: maximize on the first monitor, fullscreen on the second, disconnect both while a third stays, reconnect both; leaving fullscreen restores the window maximized on the third monitor. Track the saved maximized place and the fullscreen output independently (window_management output_return.rs). T-1033 review round 6: (1) set_fullscreen on the 1024x768 output, that output unplugged before the first commit: the initial configure still advertises 1024x768; resolve the saved request against current outputs. (2) fullscreen on the right output, the left grows from 1280x800 to 1920x1080: the window moves to the left output because the old frame's centre falls there; keep the selected output's identity. T-1033 review round 7 item 1: maximize on monitor 1, fullscreen on 2, unplug 1, fullscreen on 3, reconnect 1: the return place for monitor 1 is cleared. T-1033 review round 9 follow-ups: (1) a fullscreen window's own output shrinking to under half its width with an output on its right makes it cover that neighbour (output_changes.rs with fullscreen.rs); (2) a window maximized on A and fullscreen on B: when A's mode change moves B, its maximized and floating places on A shift too, and leaving fullscreen maximizes to the wrong rectangle (window_management output_removal.rs)."
+    },
+    {
+      "id": "T-1145",
+      "title": "Fullscreen clipping covers native pixels and popups",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1033"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/fullscreen_scaled.rs::a_fullscreen_window_at_fractional_scale_covers_every_physical_column",
+        "crates/compositor/tests/fullscreen_scaled.rs::an_old_buffer_never_draws_on_a_fractionally_scaled_neighbour",
+        "crates/compositor/tests/fullscreen_scaled.rs::a_fullscreen_windows_popup_stays_on_its_output_while_moving"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/fullscreen_scaled.rs",
+        "crates/compositor/tests/fullscreen_support/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "On a monitor at 125% or 225% scale, F11 in a terminal leaves no uncovered column at the right or bottom edge.",
+      "status": "todo",
+      "routing": {},
+      "notes": "From T-1033 review round 5 items 1 and 2: on a 1920x1080 monitor at 225% fullscreen leaves its last physical column uncovered, and a window moved to a smaller monitor on the right draws its old buffer into that column. Clip and fill with the selected output's native pixel bounds; tests capture the neighbour at its native scale and probe the boundary column before the client replaces the old buffer. T-1033 review round 7 item 2: a fullscreen window with an open menu moved from a larger monitor to a smaller one while the old buffer is committed: the popup is drawn at x=1260 and takes a click there, past the fullscreen clip."
     }
   ]
 }

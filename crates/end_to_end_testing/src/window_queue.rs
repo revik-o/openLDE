@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use wayland_client::QueueHandle;
+use wayland_client::protocol::wl_output::WlOutput;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
 
@@ -207,6 +208,14 @@ impl WindowQueue {
         ask(window.objects().toplevel());
         self.objects.roundtrip()?;
         self.objects.roundtrip()
+    }
+
+    pub(crate) fn output_named(&self, name: &str) -> Result<WlOutput, TestClientError> {
+        self.objects
+            .state()
+            .output_named(name)
+            .cloned()
+            .ok_or_else(|| missing_global("wl_output"))
     }
 
     pub(crate) fn latest_press_serial(&self) -> u32 {

@@ -28,6 +28,8 @@ updates while maximized preserve the floating rectangle. Restoring or
 setting the state to Normal clears the maximized rectangle. Maximizing
 an unplaced window succeeds and restoring it leaves the geometry unset.
 
+`WindowList::fullscreen(identifier, output_area)` (T-1033) sets `WindowState::Fullscreen` and stores `output_area` as a third rectangle that wins over the maximized and floating ones, so the earlier state is never copied: a window that was maximized still holds its maximized rectangle, one that was floating still holds its floating frame. `restore` on a fullscreen window drops the fullscreen rectangle and returns the window to `Maximized` when it holds a maximized rectangle, otherwise to `Normal`, and returns the geometry of that state. `set_geometry` while fullscreen changes only the fullscreen rectangle. Setting any state other than `Fullscreen` or `Minimized` clears it. The output area is the whole output, not its usable area; callers pick it.
+
 `WindowList::focus` selects a visible window for keyboard input and raises it.
 The list keeps focus on the same identifier when a visible record is replaced.
 Removing or minimizing the focused window selects the topmost visible window,
@@ -78,17 +80,18 @@ by the caller for each identifier. A record whose size is unavailable waits for 
 - A window whose centre was in `removed` moves to the destination, keeping its offset from the removed area's top left corner, and is then pushed wholly inside. Along an axis where it is larger than the destination it starts at the destination's edge. Its size never changes.
 - A window whose centre was in a shifted output's old area moves by that output's offset.
 - A maximized window on the removed output takes the destination as its maximized geometry. Its floating geometry, which it restores to, follows the two rules above on its own.
+- A fullscreen window takes the destination as its fullscreen rectangle in the same way; the caller then replaces it with the full area of the output that holds the window (T-1033). The floating and maximized rectangles of a fullscreen window follow their own rules.
 - Only windows whose current geometry changed are returned. Stacking order, focus and window state stay; a window without geometry is skipped.
 
 ## Output return
 
-`WindowList::follow_output_move` (T-1143) is for an output that only changed place, after a neighbour changed its mode. It takes the windows the caller found on that output and its area before and after, and applies the same shift as a removal does to the windows of a shifted output, to a maximized window's filled area and to its floating frame alike. It records no return place and returns the windows whose geometry changed. `Rectangle::translated` is that shift by itself, the offset between the origins of two areas; it is public so that the compositor can move the frames of a pending resize the same way.
+`WindowList::follow_output_move` (T-1143) is for an output that only changed place, after a neighbour changed its mode. It takes the windows the caller found on that output and its area before and after, and applies the same shift as a removal does to the windows of a shifted output, to a maximized or fullscreen window's filled area and to its floating frame alike. It records no return place and returns the windows whose geometry changed. `Rectangle::translated` is that shift by itself, the offset between the origins of two areas; it is public so that the compositor can move the frames of a pending resize the same way.
 
 `WindowList::follow_output_return` (T-1139) brings windows back to an output that is connected again. Outputs are matched by name, so `OutputRemoval::removed_output` and `OutputReturn::output` hold the same connector name.
 
-- `follow_output_removal` gives a return place to every window it moves off `removed`, even when its geometry stays: a window whose centre was in `removed`, and a window whose frame overlapped `removed` and overlaps no remaining output (the after areas in `shifted`), which the caller brings back. The place is recorded before any move and holds the output name, the offset of its floating frame from that area's top left corner and whether it was maximized. A window holds at most one place. It keeps the first one, so a window displaced twice still returns to where the user last put it.
+- `follow_output_removal` gives a return place to every window it moves off `removed`, even when its geometry stays: a window whose centre was in `removed`, and a window whose frame overlapped `removed` and overlaps no remaining output (the after areas in `shifted`), which the caller brings back. A fullscreen window also gets one when a rectangle hidden behind the fullscreen one is lost: its maximized rectangle was centred in `removed`, or its floating frame is displaced, even though the fullscreen frame is on a remaining output. The place is recorded before any move and holds the output name, the offset of its floating frame from that area's top left corner and whether it was maximized. The offset is recorded only when the removal displaces the floating frame itself: a window that floats on a remaining output and is fullscreen on the removed one keeps its floating frame when that output returns. A window holds at most one place. It keeps the first one, so a window displaced twice still returns to where the user last put it.
 - A returning window takes its floating frame at the remembered offset from the new area's origin. That place is kept exactly while the frame overlaps the area, also when it hangs over an edge or the area's size changed (Q-0081, option B). A frame that would miss the area altogether is fitted inside it. Both use the current size, because a client may have resized itself since the removal.
-- A window remembered as maximized is maximized to `usable_area`. A minimized one stays minimized.
+- A window remembered as maximized is maximized to `usable_area`, and one remembered as fullscreen covers `area`. Each flag is recorded only when that rectangle lay on the removed output, so a window maximized on one monitor and fullscreen on another returns to fullscreen on the reconnected one and keeps its maximized place on the first. A minimized one stays minimized.
 - The places of that output are forgotten, places of other outputs stay, and only windows whose current geometry changed are returned. Stacking order and focus stay.
 - `forget_return_place` drops the place of one window; callers use it for every change the user makes. `set_geometry`, `maximize` and `restore` keep the place, because following outputs uses them too. Replacing a record with `add` keeps it, and `remove` drops it with the record.
 
@@ -176,6 +179,7 @@ window_list.rs: impl WindowList: fn add(&mut self, record: WindowRecord)
 window_list.rs: impl WindowList: fn bottom_to_top(&self) -> impl Iterator<Item = &WindowRecord>
 window_list.rs: impl WindowList: fn focus(&mut self, identifier: WindowIdentifier) -> bool
 window_list.rs: impl WindowList: fn focused(&self) -> Option<WindowIdentifier>
+window_list.rs: impl WindowList: fn fullscreen(&mut self, identifier: WindowIdentifier, output_area: Rectangle,) -> Option<Rectangle>
 window_list.rs: impl WindowList: fn geometry(&self, identifier: WindowIdentifier) -> Option<Rectangle>
 window_list.rs: impl WindowList: fn maximize(&mut self, identifier: WindowIdentifier, usable_area: Rectangle,) -> Option<Rectangle>
 window_list.rs: impl WindowList: fn parent_of(&self, identifier: WindowIdentifier) -> Option<WindowIdentifier>

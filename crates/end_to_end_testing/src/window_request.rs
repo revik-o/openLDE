@@ -27,6 +27,8 @@ pub struct WindowRequest {
     #[builder(default)]
     decoration: DecorationPreference,
     window_geometry: Option<Rectangle>,
+    #[builder(default)]
+    fullscreen: bool,
 }
 
 impl WindowRequest {
@@ -65,6 +67,9 @@ impl WindowRequest {
     pub(crate) fn describe(&self, (shell_surface, toplevel): (&XdgSurface, &XdgToplevel)) {
         toplevel.set_title(self.title.clone());
         toplevel.set_app_id(self.application_identifier.clone());
+        if self.fullscreen {
+            toplevel.set_fullscreen(None);
+        }
         self.window_geometry.into_iter().for_each(|geometry| {
             let (x, y, width, height) = geometry.to_wire();
             shell_surface.set_window_geometry(x, y, width, height);

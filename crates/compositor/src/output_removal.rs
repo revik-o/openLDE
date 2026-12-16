@@ -130,6 +130,7 @@ impl HeadlessState {
         if let Some(destination) = self.outputs.primary_area(OutputLayout::usable_area) {
             self.windows.bring_back(&areas, destination);
         }
+        self.cover_fullscreen_windows();
     }
 
     fn output_areas(&self) -> Vec<Rectangle> {

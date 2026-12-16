@@ -13,7 +13,7 @@ pub struct OutputRemoval {
 }
 
 impl OutputRemoval {
-    fn displaces(&self, frame: Rectangle) -> bool {
+    pub(crate) fn displaces(&self, frame: Rectangle) -> bool {
         holds_centre(self.removed, frame) || overlaps(frame, self.removed) && self.strands(frame)
     }
 
@@ -79,45 +79,36 @@ impl WindowList {
         record: &WindowRecord,
         change: &OutputRemoval,
     ) -> Option<(WindowIdentifier, Rectangle)> {
-        let before = record.geometry()?;
-        if change.displaces(before)
+        if record.loses_place(change)
             && let Some(remembered) = self.mutable_record(record.identifier)
         {
             remembered.remember_return_place(change);
         }
         let floating = |frame| change.relocated(frame);
-        let maximized = |area| change.refilled(area);
-        self.move_record(record, (floating, maximized))
+        let covering = |area| change.refilled(area);
+        self.move_record(record, (floating, covering))
     }
 
     fn move_record(
         &mut self,
         record: &WindowRecord,
-        (floating, maximized): (
+        (floating, covering): (
             impl Fn(Rectangle) -> Rectangle,
             impl Fn(Rectangle) -> Rectangle,
         ),
     ) -> Option<(WindowIdentifier, Rectangle)> {
         let identifier = record.identifier;
         let before = record.geometry()?;
-        match record.maximized_geometry {
-            Some(area) => {
-                if let Some(frame) = self.restore(identifier) {
-                    self.set_geometry(identifier, floating(frame));
-                }
-                self.maximize(identifier, maximized(area));
-                self.set_state(identifier, record.state);
-            }
-            None => {
-                self.set_geometry(identifier, floating(before));
-            }
-        }
+        let current = self.mutable_record(identifier)?;
+        current.floating_geometry = record.floating_geometry.map(floating);
+        current.maximized_geometry = record.maximized_geometry.map(&covering);
+        current.fullscreen_geometry = record.fullscreen_geometry.map(&covering);
         let after = self.geometry(identifier)?;
         (after != before).then_some((identifier, after))
     }
 }
 
-fn holds_centre(area: Rectangle, frame: Rectangle) -> bool {
+pub(crate) fn holds_centre(area: Rectangle, frame: Rectangle) -> bool {
     let middle = |start: i32, length: i32| f64::from(start) + f64::from(length) / 2.0;
     area.contains(middle(frame.x, frame.width), middle(frame.y, frame.height))
 }
