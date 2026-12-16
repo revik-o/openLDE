@@ -45,6 +45,7 @@ pub(crate) struct BackendLoop<Handler: MessageHandler> {
     state: HeadlessState,
     handler: Handler,
     messages: Receiver<Handler::Message>,
+    wake: Sender<Handler::Message>,
 }
 
 impl<Handler: MessageHandler> BackendLoop<Handler> {
@@ -62,6 +63,7 @@ impl<Handler: MessageHandler> BackendLoop<Handler> {
     {
         let (sender, messages) = channel();
         let dispatched = sender.clone();
+        let wake = sender.clone();
         let (event_loop, mut state, _display) = serve_clients(socket, offscreen, move || {
             let _ = dispatched.send(Handler::CONTENT_CHANGED);
         })?;
@@ -73,6 +75,7 @@ impl<Handler: MessageHandler> BackendLoop<Handler> {
             .state(state)
             .handler(handler)
             .messages(messages)
+            .wake(wake)
             .build())
     }
 
@@ -93,7 +96,9 @@ impl<Handler: MessageHandler> BackendLoop<Handler> {
             mut state,
             mut handler,
             messages,
+            wake,
         } = self;
+        let loop_handle = event_loop.handle();
         let signal = event_loop.get_signal();
         let stop = signal.clone();
         event_loop
@@ -103,10 +108,15 @@ impl<Handler: MessageHandler> BackendLoop<Handler> {
         let mut outcome = Ok(());
         event_loop
             .run(None, &mut state, |state| {
+                state.advance_cursor_clock();
                 state.answer_dmabuf_imports(|dmabuf| handler.import_dmabuf(dmabuf));
                 let handled = messages
                     .try_iter()
                     .try_for_each(|message| handler.handle(message, state));
+                let wake = wake.clone();
+                state.schedule_cursor_frame(&loop_handle, move || {
+                    let _ = wake.send(Handler::CONTENT_CHANGED);
+                });
                 if handled.is_err() {
                     outcome = handled;
                     signal.stop();

@@ -10,6 +10,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{IsAlive, Logical, Physical, Point};
 use smithay::wayland::compositor::with_states;
 
+use crate::cursor_enlargement::CursorEnlargement;
 use crate::cursor_images::CursorImages;
 use crate::scene_element::SceneElement;
 
@@ -21,6 +22,8 @@ pub(crate) struct PointerCursor {
     surfaces_given_outputs: Vec<WlSurface>,
     #[builder(default)]
     shows_resize: bool,
+    #[builder(default)]
+    pub(crate) enlargement: CursorEnlargement,
 }
 
 impl PointerCursor {
@@ -82,6 +85,14 @@ impl PointerCursor {
         Backend: Renderer + ImportAll + ImportMem,
         Backend::TextureId: Send + Clone + 'static,
     {
+        let enlarged = self.images.enlarged_arrow((self.enlargement.size(), scale));
+        if let Some((sprite, edge)) = enlarged {
+            return sprite
+                .scaled_element(renderer, (location, scale, edge))
+                .map(SceneElement::from)
+                .into_iter()
+                .collect();
+        }
         match self.drawn_status() {
             CursorImageStatus::Hidden => Vec::new(),
             CursorImageStatus::Named(icon) => self

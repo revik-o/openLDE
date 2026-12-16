@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use openlde_input::SessionShortcut;
 use smithay::backend::input::{
     AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, InputBackend, InputEvent,
@@ -12,6 +14,7 @@ use tracing::warn;
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
 use crate::host_view::HostView;
+use crate::rounded_length::rounded;
 use crate::shortcut_actions::chord;
 
 const EVDEV_OFFSET: u32 = 8;
@@ -36,6 +39,11 @@ impl InputAction {
 
     pub(crate) fn motion_to(x: f64, y: f64) -> Self {
         Self::PointerMotion(Point::from((x, y)), InputTime::now())
+    }
+
+    pub(crate) fn motion_to_at(location: (f64, f64), time: Duration) -> Self {
+        let microseconds = u64::try_from(time.as_micros()).unwrap_or(u64::MAX);
+        Self::PointerMotion(Point::from(location), InputTime::from_micros(microseconds))
     }
 
     pub(crate) fn button(button: u32, state: ButtonState) -> Self {
@@ -103,12 +111,6 @@ fn axis_frame<Backend: InputBackend>(
     )
 }
 
-fn rounded(amount: f64) -> i32 {
-    Point::<f64, Logical>::from((amount, 0.0))
-        .to_i32_round::<i32>()
-        .x
-}
-
 impl HeadlessState {
     pub(crate) fn apply_input(
         &mut self,
@@ -123,11 +125,11 @@ impl HeadlessState {
                 self.send_key(&keyboard, (keycode, state, time))
             }
             InputAction::PointerMotion(location, time) => {
-                self.move_pointer(location, time);
+                self.follow_pointer_motion(time, |state| state.move_pointer(location, time));
                 None
             }
             InputAction::PointerMotionBy(delta, time) => {
-                self.move_pointer_by(delta, time);
+                self.follow_pointer_motion(time, |state| state.move_pointer_by(delta, time));
                 None
             }
             InputAction::PointerButton(button, state, time) => {

@@ -91,6 +91,8 @@ pub(crate) struct HeadlessState {
     pub(crate) seat: Seat<Self>,
     pub(crate) pointer_location: Option<Point<f64, Logical>>,
     pub(crate) cursor: PointerCursor,
+    #[builder(default)]
+    pub(crate) cursor_frame_pending: bool,
     pub(crate) pointer_focus: Option<Focus>,
     pub(crate) selection_focus: Option<Client>,
     #[builder(default)]

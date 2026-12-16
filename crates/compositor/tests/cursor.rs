@@ -1,3 +1,7 @@
+#[expect(
+    dead_code,
+    reason = "this test binary uses only a part of the shared cursor helpers"
+)]
 mod cursor_support;
 mod temporary_compositor;
 

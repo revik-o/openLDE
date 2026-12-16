@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender as ReplySender, channel};
+use std::time::Duration;
 
 use bon::Builder;
 use openlde_window_management::{
@@ -62,6 +63,14 @@ impl RunningCompositor {
         self.send_input(InputAction::motion_to(x, y))
     }
 
+    pub fn move_pointer_to_at(
+        &self,
+        location: (f64, f64),
+        time: Duration,
+    ) -> Result<(), CompositorError> {
+        self.send_input(InputAction::motion_to_at(location, time))
+    }
+
     pub fn press_pointer_button(&self, button: u32) -> Result<(), CompositorError> {
         self.send_input(InputAction::button(button, ButtonState::Pressed))
     }
@@ -95,6 +104,23 @@ impl RunningCompositor {
 
     pub fn render_frame(&self) -> Result<CapturedFrame, CompositorError> {
         self.request(CompositorRequest::RenderFrame)?
+    }
+
+    pub fn render_frame_at(&self, time: Duration) -> Result<CapturedFrame, CompositorError> {
+        self.perform(move |state| {
+            state.advance_cursor_to(time);
+            Ok(())
+        })?;
+        self.render_frame()
+    }
+
+    pub fn frame_wanted_at(&self, time: Duration) -> Result<bool, CompositorError> {
+        let (sender, receiver) = channel();
+        self.perform(move |state| {
+            let _ = sender.send(state.advance_cursor_to(time));
+            Ok(())
+        })?;
+        receiver.recv().map_err(|_| CompositorError::Unavailable)
     }
 
     pub fn present_output(&self, identifier: OutputIdentifier) -> Result<(), CompositorError> {
