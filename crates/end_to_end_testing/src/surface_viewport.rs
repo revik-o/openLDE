@@ -8,18 +8,33 @@ use wayland_protocols::wp::viewporter::client::wp_viewporter::{
 
 use crate::ignored_events::create_ignoring_events;
 use crate::test_client_error::TestClientError;
+use crate::viewporter_binding::ViewporterBinding;
 use crate::window_dispatch::missing_global;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SurfaceViewport {
-    viewporter: Option<WpViewporter>,
+    viewporter: Option<Arc<ViewporterBinding>>,
     viewport: Arc<OnceLock<WpViewport>>,
 }
 
 impl SurfaceViewport {
     pub(crate) fn offered_by(viewporter: Option<WpViewporter>) -> Self {
         Self {
-            viewporter,
+            viewporter: viewporter.map(|shared| {
+                Arc::new(
+                    ViewporterBinding::builder()
+                        .viewporter(shared)
+                        .destroyed_on_drop(false)
+                        .build(),
+                )
+            }),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn sharing(binding: Option<&Arc<ViewporterBinding>>) -> Self {
+        Self {
+            viewporter: binding.cloned(),
             ..Self::default()
         }
     }
@@ -28,7 +43,8 @@ impl SurfaceViewport {
         let viewporter = self
             .viewporter
             .as_ref()
-            .ok_or_else(|| missing_global("wp_viewporter"))?;
+            .ok_or_else(|| missing_global("wp_viewporter"))?
+            .viewporter();
         Ok(self.viewport.get_or_init(|| {
             let request = ViewporterRequest::GetViewport {
                 surface: surface.clone(),

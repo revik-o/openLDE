@@ -110,6 +110,7 @@ pub use test_client_error::TestClientError;
 pub use test_popup::TestPopup;
 
 mod test_window;
+mod viewporter_binding;
 mod window_configuration;
 mod window_dispatch;
 mod window_objects;

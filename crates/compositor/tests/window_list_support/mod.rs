@@ -1,10 +1,10 @@
 use std::error::Error;
-use std::fs::File;
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 
 use bon::Builder;
+use tempfile::tempfile_in as anonymous_file_in;
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_shm::{Format, WlShm};
@@ -122,12 +122,7 @@ fn blank_buffer(
     handle: &QueueHandle<RenamableEvents>,
     directory: &Path,
 ) -> ClientResult<WlBuffer> {
-    let backing = File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(directory.join("renamable-buffer"))?;
+    let backing = anonymous_file_in(directory)?;
     backing.set_len(u64::try_from(BUFFER_BYTES)?)?;
     let pool = shared_memory.create_pool(backing.as_fd(), BUFFER_BYTES, handle, ());
     Ok(pool.create_buffer(0, WIDTH, HEIGHT, STRIDE, Format::Argb8888, handle, ()))

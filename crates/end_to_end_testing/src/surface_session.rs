@@ -1,5 +1,6 @@
 use std::iter::once;
 use std::os::fd::AsFd;
+use std::sync::Arc;
 
 use bon::Builder;
 use wayland_client::protocol::wl_compositor::{Request as CompositorRequest, WlCompositor};
@@ -7,7 +8,6 @@ use wayland_client::protocol::wl_shm::{Format, WlShm};
 use wayland_client::protocol::wl_shm_pool::Request as PoolRequest;
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
 use wayland_client::{Proxy, WEnum};
-use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 
 use crate::client_events::ClientEvents;
 use crate::connection_wait::ClientConnection;
@@ -21,6 +21,7 @@ use crate::surface_viewport::SurfaceViewport;
 use crate::test_client_error::TestClientError;
 use crate::test_subsurface::TestSubsurface;
 use crate::test_surface::TestSurface;
+use crate::viewporter_binding::ViewporterBinding;
 
 #[derive(Builder)]
 #[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
@@ -29,7 +30,7 @@ pub struct SurfaceSession {
     compositor: WlCompositor,
     subcompositor: WlSubcompositor,
     shared_memory: WlShm,
-    viewporter: Option<WpViewporter>,
+    viewporter: Option<Arc<ViewporterBinding>>,
     queue_states: QueueStates,
 }
 
@@ -57,7 +58,14 @@ impl SurfaceSession {
             .compositor(compositor)
             .subcompositor(subcompositor)
             .shared_memory(shared_memory)
-            .maybe_viewporter(registry_watch.bind(&handle, 1..=1).ok())
+            .maybe_viewporter(registry_watch.bind(&handle, 1..=1).ok().map(|viewporter| {
+                Arc::new(
+                    ViewporterBinding::builder()
+                        .viewporter(viewporter)
+                        .destroyed_on_drop(true)
+                        .build(),
+                )
+            }))
             .queue_states(queue_states.clone())
             .build())
     }
@@ -65,7 +73,7 @@ impl SurfaceSession {
     pub fn create_surface(&self) -> TestSurface {
         TestSurface {
             surface: create_ignoring_events(&self.compositor, CompositorRequest::CreateSurface {}),
-            viewport: SurfaceViewport::offered_by(self.viewporter.clone()),
+            viewport: SurfaceViewport::sharing(self.viewporter.as_ref()),
         }
     }
 
@@ -76,7 +84,7 @@ impl SurfaceSession {
         let request = CompositorRequest::CreateSurface {};
         TestSurface {
             surface: create_keeping(&self.compositor, request, ancestors),
-            viewport: SurfaceViewport::offered_by(self.viewporter.clone()),
+            viewport: SurfaceViewport::sharing(self.viewporter.as_ref()),
         }
     }
 

@@ -312,10 +312,12 @@ are plain reads, without ptrace or root. A file that cannot be read, for example
 ended, is named as unreadable and the rest of the report is still printed.
 
 `process_runtime_directory(parent, name)` creates `parent/name-<process id>` and returns its path
-(T-1115). Tests that keep their sockets under `CARGO_TARGET_TMPDIR` use it, so two copies of one
-test binary started from the same target directory do not share a compositor's socket. The
-directories are not removed; `cargo clean` removes them with the target directory. The suffix
-takes at most 8 bytes, and a socket path may have at most 107, so keep the names short.
+(T-1115). Only its own test, `two_processes_of_one_test_binary_get_different_runtime_directories` in
+`tests/runtime_directory.rs`, uses it now: every other test takes its runtime directory from
+`runtime_directory`, whose `TempDir` removes it. It stays because that test shares its file with
+`a_window_that_cannot_map_reports_the_real_error`, and a test file is not changed to remove it. The
+directories are not removed; `cargo clean` removes them with the target directory. The suffix takes at
+most 8 bytes, and a socket path may have at most 107, so keep the names short.
 The compositor tests do not use it (T-1134): their `temporary_compositor` module holds a
 `runtime_directory` for as long as the compositor runs, so the directory is removed with the
 fixture. The cursor tests write their fixture cursor theme into a `runtime_directory` too, one per
