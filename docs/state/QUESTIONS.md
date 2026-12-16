@@ -17,7 +17,7 @@ session a minimized window could not be brought back.
   window. The shortcut goes away when the dock lands.
 - B: the minimize button stays inactive until the dock exists; T-1030 waits for M2.
 
-Answer:
+Answer: (human answer) B
 
 ## Q-0078 (2026-12-14) T-2057: where the daily wallpaper comes from, and whether it is on by default (lead)
 
@@ -1829,6 +1829,7 @@ Two more things for the lead and reviewer:
 - The brief says "the visible state reports" the pointer inside the first output, but
   `VisibleState` is private. `the_pointer_leaves_a_removed_output` instead compares rendered
   frames of the first output: after removal, the frame must show the cursor.
+
 ## Q-0077 (2026-12-14) T-1133: the broken-pipe test cannot pass once `wayland-backend` errors are logged (implementer)
 
 For the lead. T-1133 is blocked on this. `nested_session.rs::host_loss_leaves_no_burst_of_broken_pipe_errors`
@@ -1850,7 +1851,7 @@ back, revert the revert and set the repeat count chosen here in `main.rs`.
   `winit_wayland::event_loop`. `logging.rs` joins the brief's files, and every other dispatch error
   from `winit` is lost too.
 
-Answer:
+Answer: (Human answer) A.
 
 Answer: (lead, 2026-12-14) A: five repeats per window; ADR-0047 raises the test's limit to 6
 (five from `wayland-backend`, one from `winit`). The implementation from e541e2c2 is restored.
@@ -1904,7 +1905,7 @@ does not make the test pass.
 
 The test is written for the lead's expectation, which A and B both meet.
 
-Answer:
+Answer: (Human answer) A.
 
 ## Q-0081 (2026-12-14) T-1040: the brief's file list omits `xdg_shell_handler.rs` (test author)
 
@@ -2037,7 +2038,7 @@ ext-image-copy-capture hands the compositor a client shm buffer to fill. The pin
 - C: capture only into dmabuf buffers rendered by the GPU, no shm; many capture clients
   (screenshots, OBS on some setups) then fail.
 
-Answer:
+Answer: (Human answer) A.
 
 ## Q-0087 (2026-12-17) T-1145: exact-colour edge test against pixman's edge blending (lead)
 
@@ -2057,4 +2058,4 @@ nested mode, samples edges with clamp-to-edge and does not blend. Before the fix
   integer-scale clients.
 - C: keep the test as written and leave T-1145 unmerged until the renderer is changed.
 
-Answer:
+Answer: (Human answer) A.
