@@ -9,6 +9,7 @@ use smithay::utils::{Logical, Point, Transform};
 use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
 use crate::frame_bounds::union;
+use crate::window_registry::{HeldWindows, WindowRegistry};
 
 const MAXIMUM_STRING_BYTES: usize = 4083;
 
@@ -69,9 +70,21 @@ impl OutputRegistry {
     }
 
     fn reposition(&self) {
-        self.placed().for_each(|(output, area)| {
-            output.change_current_state(None, None, None, Some((area.x, area.y).into()));
-        });
+        self.placed()
+            .filter(|(output, area)| output.current_location() != (area.x, area.y).into())
+            .for_each(|(output, area)| {
+                output.change_current_state(None, None, None, Some((area.x, area.y).into()));
+            });
+    }
+
+    pub(crate) fn windows_by_output(&self, windows: &WindowRegistry) -> Vec<HeldWindows> {
+        self.areas()
+            .into_iter()
+            .map(|(identifier, area)| {
+                let held = windows.windows_held_by(identifier, |frame| self.output_holding(frame));
+                (identifier, area, held)
+            })
+            .collect()
     }
 
     pub(crate) fn areas(&self) -> Vec<(OutputIdentifier, Rectangle)> {
@@ -114,6 +127,7 @@ impl OutputRegistry {
             .ok_or(CompositorError::Unavailable)?;
         let previous = output.current_mode();
         announce(&output, (mode, scale), geometry);
+        self.reposition();
         previous
             .filter(|previous| *previous != mode)
             .into_iter()
@@ -157,6 +171,10 @@ impl OutputRegistry {
 
     pub(crate) fn primary_output(&self) -> Option<&Output> {
         self.output_of(self.primary_identifier()?)
+    }
+
+    pub(crate) fn logical_area(&self, identifier: OutputIdentifier) -> Option<Rectangle> {
+        self.layout.logical_geometry(identifier)
     }
 
     pub(crate) fn logical_origin(&self, identifier: OutputIdentifier) -> Option<(i32, i32)> {

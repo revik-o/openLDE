@@ -83,6 +83,20 @@ impl WindowRegistry {
         }
     }
 
+    pub(super) fn shift_resize(
+        &mut self,
+        identifier: WindowIdentifier,
+        shift: (Rectangle, Rectangle),
+    ) {
+        let resize = self
+            .toplevels
+            .get_mut(&identifier)
+            .and_then(|listed| listed.resize.as_mut());
+        if let Some(resize) = resize {
+            resize.shift(shift);
+        }
+    }
+
     pub(super) fn forget_resize(&mut self, identifier: WindowIdentifier) {
         if let Some(listed) = self.toplevels.get_mut(&identifier) {
             listed.resize = None;

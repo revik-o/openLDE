@@ -2,7 +2,7 @@ use openlde_window_management::{Rectangle, Size, WindowIdentifier};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 
 use super::WindowRegistry;
-use super::pending_resize::{PendingResize, anchored_frame};
+use super::pending_resize::anchored_frame;
 use crate::frame_bounds::{framed_height, inside};
 
 type Committed = (Size, Option<Rectangle>);
@@ -28,15 +28,15 @@ impl WindowRegistry {
             .toplevels
             .get_mut(&identifier)
             .and_then(|listed| listed.resize.as_mut())
-            .and_then(PendingResize::answer);
+            .and_then(|resize| resize.answer_within(bounds));
         let unanchored = Rectangle {
             width: size.width,
             height: size.height,
             ..frame
         };
-        let resized = anchor.map_or(unanchored, |(asked, edges)| {
+        let resized = anchor.map_or(unanchored, |((asked, edges), allowed)| {
             let anchored = anchored_frame(asked, size, edges);
-            bounds.map_or(anchored, |bounds| inside(anchored, bounds))
+            allowed.map_or(anchored, |allowed| inside(anchored, allowed))
         });
         if resized == frame {
             return false;

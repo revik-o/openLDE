@@ -1,0 +1,2 @@
+changes required:
+1. crates/compositor/src/window_registry/output_changes.rs:105 breaks the existing interactive resize behavior when a primary mode change moves the secondary while the user is dragging a floating window’s edge. `forget_resize` discards the state that sends the final configure, so releasing the button without more pointer motion leaves the Wayland client in the `xdg_toplevel` `resizing` state. Preserve the resize across the shift or send a configure that ends it.

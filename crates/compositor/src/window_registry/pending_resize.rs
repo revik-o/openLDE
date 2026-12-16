@@ -7,9 +7,26 @@ use smithay::utils::Serial;
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use super::resize_limits::{limited, room};
+use crate::frame_bounds::union;
 use crate::resize_edges::ResizeEdges;
 
 type Anchor = (Rectangle, ResizeEdges);
+
+#[derive(Clone, Copy, Default)]
+enum KeptInside {
+    #[default]
+    Desktop,
+    DesktopAndAskedFrame,
+}
+
+impl KeptInside {
+    fn area(self, desktop: Rectangle, asked: Rectangle) -> Rectangle {
+        match self {
+            Self::Desktop => desktop,
+            Self::DesktopAndAskedFrame => union(desktop, asked),
+        }
+    }
+}
 
 #[derive(Builder)]
 pub(super) struct PendingResize {
@@ -24,6 +41,8 @@ pub(super) struct PendingResize {
     released: bool,
     #[builder(default)]
     resizing: bool,
+    #[builder(skip)]
+    kept_inside: KeptInside,
     #[builder(default)]
     unanswered: VecDeque<(Serial, Anchor)>,
     acknowledged: Option<Serial>,
@@ -34,6 +53,16 @@ impl PendingResize {
     pub(super) fn start_drag(&mut self) -> Size {
         self.released = false;
         self.sent
+    }
+
+    pub(super) fn shift(&mut self, shift: (Rectangle, Rectangle)) {
+        let shifted = |(frame, edges): Anchor| (frame.translated(shift), edges);
+        self.kept_inside = KeptInside::DesktopAndAskedFrame;
+        self.frame = self.frame.translated(shift);
+        self.unanswered
+            .iter_mut()
+            .for_each(|(_, anchor)| *anchor = shifted(*anchor));
+        self.answered = self.answered.map(shifted);
     }
 
     pub(super) fn aim(&mut self, (edges, asked): (ResizeEdges, Size), bounds: Rectangle) {
@@ -84,7 +113,17 @@ impl PendingResize {
         self.acknowledged = Some(serial);
     }
 
-    pub(super) fn answer(&mut self) -> Option<Anchor> {
+    pub(super) fn answer_within(
+        &mut self,
+        desktop: Option<Rectangle>,
+    ) -> Option<(Anchor, Option<Rectangle>)> {
+        let anchor = self.answer()?;
+        let (asked, _) = anchor;
+        let allowed = desktop.map(|desktop| self.kept_inside.area(desktop, asked));
+        Some((anchor, allowed))
+    }
+
+    fn answer(&mut self) -> Option<Anchor> {
         if let Some(acknowledged) = self.acknowledged.take() {
             let count = self
                 .unanswered

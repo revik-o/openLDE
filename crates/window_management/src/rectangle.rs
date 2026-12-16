@@ -9,6 +9,15 @@ pub struct Rectangle {
 }
 
 impl Rectangle {
+    #[must_use]
+    pub fn translated(self, (origin, target): (Self, Self)) -> Self {
+        Self {
+            x: self.x.saturating_add(target.x.saturating_sub(origin.x)),
+            y: self.y.saturating_add(target.y.saturating_sub(origin.y)),
+            ..self
+        }
+    }
+
     pub(crate) fn origin(&self) -> (i32, i32) {
         (self.x, self.y)
     }

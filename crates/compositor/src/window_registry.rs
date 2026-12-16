@@ -12,6 +12,7 @@ use smithay::utils::Serial;
 use smithay::wayland::compositor::get_parent;
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
+pub(crate) use output_changes::HeldWindows;
 use pending_resize::PendingResize;
 
 use crate::DecorationMode;

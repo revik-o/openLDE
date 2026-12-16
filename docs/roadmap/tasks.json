@@ -11646,7 +11646,8 @@
       ],
       "acceptance_tests": [
         "crates/compositor/tests/output_mode_changes.rs::a_neighbour_moved_by_a_mode_change_announces_its_new_position",
-        "crates/compositor/tests/output_mode_changes.rs::windows_on_a_neighbour_moved_by_a_mode_change_move_with_it"
+        "crates/compositor/tests/output_mode_changes.rs::windows_on_a_neighbour_moved_by_a_mode_change_move_with_it",
+        "crates/compositor/tests/output_mode_changes.rs::a_resize_across_a_neighbour_shift_ends_with_a_configure"
       ],
       "files": [
         "crates/compositor/src/",
@@ -11658,8 +11659,24 @@
         "docs/architecture/crates/window_management.md"
       ],
       "manual_check": "none",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "reviewer": {
+          "vendor": "openai",
+          "model": "gpt-6.2-sol",
+          "rounds": 3
+        }
+      },
       "notes": "From T-1141 review round 2 follow-up: when the primary output changes width, OutputLayout moves the output beside it, but OutputRegistry::reconfigure announces only the changed output's geometry, so clients (xdg-output, wl_output) keep the neighbour's old position. Announce every moved output, as disconnect does through reposition. T-1141 review round 3 item 2: changing the primary from 1280x720 to 1920x1080 and then 1600x900 moved a maximized window of the secondary onto the primary, because the secondary output moved right and its windows stayed. Windows on a shifted output move by the same offset, as OutputRemoval's shifted list does on removal."
     }
   ]

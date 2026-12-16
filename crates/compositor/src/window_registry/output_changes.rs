@@ -8,6 +8,9 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::Sta
 use super::{WindowRegistry, decorated_bar_height};
 use crate::frame_bounds::{inside, overlaps_any};
 use crate::maximize::{floating_geometry, remember_floating_geometry};
+use crate::output_registry::OutputRegistry;
+
+pub(crate) type HeldWindows = (OutputIdentifier, Rectangle, Vec<WindowIdentifier>);
 
 impl WindowRegistry {
     pub(crate) fn follow(
@@ -72,7 +75,38 @@ impl WindowRegistry {
             .collect()
     }
 
-    pub(crate) fn refit_held(&mut self, held: Vec<WindowIdentifier>, usable_area: Rectangle) {
+    pub(crate) fn follow_layout(
+        &mut self,
+        held: Vec<HeldWindows>,
+        (changed, outputs): (OutputIdentifier, &OutputRegistry),
+    ) {
+        held.into_iter()
+            .for_each(|held| self.follow_held(held, (changed, outputs)));
+    }
+
+    fn follow_held(
+        &mut self,
+        (output, before, windows): HeldWindows,
+        (changed, outputs): (OutputIdentifier, &OutputRegistry),
+    ) {
+        if output == changed {
+            if let Some(usable_area) = outputs.usable_area_of(output) {
+                self.refit_held(windows, usable_area);
+            }
+        } else if let Some(after) = outputs.logical_area(output)
+            && after != before
+        {
+            self.shift_held(&windows, (before, after));
+        }
+    }
+
+    fn shift_held(&mut self, held: &[WindowIdentifier], shift: (Rectangle, Rectangle)) {
+        held.iter()
+            .for_each(|&identifier| self.shift_resize(identifier, shift));
+        self.follow(|windows| windows.follow_output_move(held, shift));
+    }
+
+    fn refit_held(&mut self, held: Vec<WindowIdentifier>, usable_area: Rectangle) {
         held.into_iter().for_each(|identifier| {
             let Some(shown) = self.windows.geometry(identifier) else {
                 return;

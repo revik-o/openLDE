@@ -193,14 +193,9 @@ impl HeadlessState {
 
     pub(crate) fn follow_output(&mut self, record: OutputRecord) -> Result<(), CompositorError> {
         let changed = record.identifier;
-        let outputs = &self.outputs;
-        let held = self
-            .windows
-            .windows_held_by(changed, |frame| outputs.output_holding(frame));
+        let held = self.outputs.windows_by_output(&self.windows);
         self.outputs.reconfigure(record)?;
-        if let Some(usable_area) = self.outputs.usable_area_of(changed) {
-            self.windows.refit_held(held, usable_area);
-        }
+        self.windows.follow_layout(held, (changed, &self.outputs));
         self.place_waiting_windows();
         self.announce_changes()
     }

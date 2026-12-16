@@ -27,13 +27,13 @@ impl OutputRemoval {
 
     fn relocated(&self, frame: Rectangle) -> Rectangle {
         if holds_centre(self.removed, frame) {
-            let carried = translated(frame, (self.removed, self.destination));
+            let carried = frame.translated((self.removed, self.destination));
             return fitted(carried, self.destination);
         }
         self.shifted
             .iter()
             .find(|(before, _)| holds_centre(*before, frame))
-            .map_or(frame, |&shift| translated(frame, shift))
+            .map_or(frame, |&shift| frame.translated(shift))
     }
 
     fn refilled(&self, maximized: Rectangle) -> Rectangle {
@@ -57,28 +57,59 @@ impl WindowList {
             .collect()
     }
 
+    pub fn follow_output_move(
+        &mut self,
+        held: &[WindowIdentifier],
+        shift: (Rectangle, Rectangle),
+    ) -> Vec<(WindowIdentifier, Rectangle)> {
+        let records: Vec<WindowRecord> = self
+            .bottom_to_top()
+            .filter(|record| held.contains(&record.identifier))
+            .cloned()
+            .collect();
+        let shifted = |frame: Rectangle| frame.translated(shift);
+        records
+            .into_iter()
+            .filter_map(|record| self.move_record(&record, (shifted, shifted)))
+            .collect()
+    }
+
     fn follow_record(
         &mut self,
         record: &WindowRecord,
         change: &OutputRemoval,
     ) -> Option<(WindowIdentifier, Rectangle)> {
-        let identifier = record.identifier;
         let before = record.geometry()?;
         if change.displaces(before)
-            && let Some(remembered) = self.mutable_record(identifier)
+            && let Some(remembered) = self.mutable_record(record.identifier)
         {
             remembered.remember_return_place(change);
         }
+        let floating = |frame| change.relocated(frame);
+        let maximized = |area| change.refilled(area);
+        self.move_record(record, (floating, maximized))
+    }
+
+    fn move_record(
+        &mut self,
+        record: &WindowRecord,
+        (floating, maximized): (
+            impl Fn(Rectangle) -> Rectangle,
+            impl Fn(Rectangle) -> Rectangle,
+        ),
+    ) -> Option<(WindowIdentifier, Rectangle)> {
+        let identifier = record.identifier;
+        let before = record.geometry()?;
         match record.maximized_geometry {
-            Some(maximized) => {
-                if let Some(floating) = self.restore(identifier) {
-                    self.set_geometry(identifier, change.relocated(floating));
+            Some(area) => {
+                if let Some(frame) = self.restore(identifier) {
+                    self.set_geometry(identifier, floating(frame));
                 }
-                self.maximize(identifier, change.refilled(maximized));
+                self.maximize(identifier, maximized(area));
                 self.set_state(identifier, record.state);
             }
             None => {
-                self.set_geometry(identifier, change.relocated(before));
+                self.set_geometry(identifier, floating(before));
             }
         }
         let after = self.geometry(identifier)?;
@@ -96,14 +127,6 @@ pub(crate) fn overlaps(first: Rectangle, second: Rectangle) -> bool {
         && second.x < first.x.saturating_add(first.width)
         && first.y < second.y.saturating_add(second.height)
         && second.y < first.y.saturating_add(first.height)
-}
-
-fn translated(frame: Rectangle, (origin, target): (Rectangle, Rectangle)) -> Rectangle {
-    Rectangle {
-        x: frame.x.saturating_add(target.x.saturating_sub(origin.x)),
-        y: frame.y.saturating_add(target.y.saturating_sub(origin.y)),
-        ..frame
-    }
 }
 
 pub(crate) fn fitted(frame: Rectangle, area: Rectangle) -> Rectangle {

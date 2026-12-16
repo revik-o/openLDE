@@ -82,6 +82,8 @@ by the caller for each identifier. A record whose size is unavailable waits for 
 
 ## Output return
 
+`WindowList::follow_output_move` (T-1143) is for an output that only changed place, after a neighbour changed its mode. It takes the windows the caller found on that output and its area before and after, and applies the same shift as a removal does to the windows of a shifted output, to a maximized window's filled area and to its floating frame alike. It records no return place and returns the windows whose geometry changed. `Rectangle::translated` is that shift by itself, the offset between the origins of two areas; it is public so that the compositor can move the frames of a pending resize the same way.
+
 `WindowList::follow_output_return` (T-1139) brings windows back to an output that is connected again. Outputs are matched by name, so `OutputRemoval::removed_output` and `OutputReturn::output` hold the same connector name.
 
 - `follow_output_removal` gives a return place to every window it moves off `removed`, even when its geometry stays: a window whose centre was in `removed`, and a window whose frame overlapped `removed` and overlaps no remaining output (the after areas in `shifted`), which the caller brings back. The place is recorded before any move and holds the output name, the offset of its floating frame from that area's top left corner and whether it was maximized. A window holds at most one place. It keeps the first one, so a window displaced twice still returns to where the user last put it.
@@ -138,6 +140,7 @@ output_record.rs: struct OutputRecord.pixel_height: u32
 output_record.rs: struct OutputRecord.pixel_width: u32
 output_record.rs: struct OutputRecord.refresh_millihertz: u32
 output_record.rs: struct OutputRecord.scale: f64
+output_removal.rs: impl WindowList: fn follow_output_move(&mut self, held: &[WindowIdentifier], shift:(Rectangle, Rectangle),) -> Vec<(WindowIdentifier, Rectangle)>
 output_removal.rs: impl WindowList: fn follow_output_removal(&mut self, change: OutputRemoval,) -> Vec<(WindowIdentifier, Rectangle)>
 output_removal.rs: struct OutputRemoval
 output_removal.rs: struct OutputRemoval.destination: Rectangle
@@ -152,6 +155,7 @@ output_return.rs: struct OutputReturn.output: String
 output_return.rs: struct OutputReturn.usable_area: Rectangle
 placement.rs: impl Placement: fn place(&self, requested_size: Size, existing_geometries: &[Rectangle]) -> Rectangle
 placement.rs: struct Placement
+rectangle.rs: impl Rectangle: fn translated(self,(origin, target):(Self, Self)) -> Self
 rectangle.rs: struct Rectangle
 rectangle.rs: struct Rectangle.height: i32
 rectangle.rs: struct Rectangle.width: i32
