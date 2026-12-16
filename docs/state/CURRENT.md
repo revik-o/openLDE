@@ -1,7 +1,7 @@
-Task: T-1143 Outputs moved by a neighbour's mode change announce their new position and keep their windows
+Task: lead running T-1033 (round 8 review, target/worktrees/T-1033) and T-1142 (starting)
 Branch: main
-Step: 4 of 4, merged
-Last green commit: 47aadc1e
-Next action: pick the next task
+Step: T-1141 (cace3621) and T-1143 (4c27e365) merged; T-1142 brief written
+Last green commit: 4c27e365
+Next action: T-1033 merge once approved; T-1142 pipeline; then T-1144, T-1145, T-1138. T-1030 waits for Q-0082
 Blockers: none
-Updated: 2026-12-16 03:23 UTC by lead (claude-opus-5-5)
+Updated: 2026-12-16 03:33 UTC by lead (claude-opus-5-5)
