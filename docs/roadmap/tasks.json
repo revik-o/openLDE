@@ -11977,18 +11977,24 @@
         "T-1142"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/resize_late_commits.rs::a_client_answering_queued_configures_in_order_is_shrunk_once",
-        "crates/compositor/tests/resize_late_commits.rs::a_bottom_edge_drag_keeps_a_wide_padded_window_width"
+        "crates/compositor/tests/resize_late_configures.rs::a_client_answering_queued_configures_in_order_is_shrunk_once",
+        "crates/compositor/tests/resize_late_configures.rs::a_bottom_edge_drag_keeps_a_wide_padded_window_width"
       ],
       "files": [
         "crates/compositor/src/window_registry/",
-        "crates/compositor/tests/resize_late_commits.rs",
+        "crates/compositor/tests/resize_late_configures.rs",
         "crates/compositor/tests/resize_support/",
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1142-round-4.md follow-ups: (1) pending_resize.rs fit subtracts the excess from the newest configured size even when the commit answers an older configure, so a client lagging several configures behind after an unplug is shrunk twice. (2) resizing.rs fit runs on both axes on every commit during a resize, so a padded client-side decorated window wider than the desktop narrows during a bottom-edge-only drag; decide whether the brief's 'every commit keeps the bounds clamp' applies to undragged axes."
     }
   ]

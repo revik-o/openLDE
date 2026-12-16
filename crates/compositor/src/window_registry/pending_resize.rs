@@ -11,6 +11,7 @@ use crate::frame_bounds::union;
 use crate::resize_edges::ResizeEdges;
 
 type Anchor = (Rectangle, ResizeEdges);
+type Configured = (Anchor, Size);
 
 #[derive(Clone, Copy, Default)]
 enum KeptInside {
@@ -44,9 +45,9 @@ pub(super) struct PendingResize {
     #[builder(skip)]
     kept_inside: KeptInside,
     #[builder(default)]
-    unanswered: VecDeque<(Serial, Anchor)>,
+    unanswered: VecDeque<(Serial, Configured)>,
     acknowledged: Option<Serial>,
-    answered: Option<Anchor>,
+    answered: Option<Configured>,
 }
 
 impl PendingResize {
@@ -56,12 +57,12 @@ impl PendingResize {
     }
 
     pub(super) fn shift(&mut self, shift: (Rectangle, Rectangle)) {
-        let shifted = |(frame, edges): Anchor| (frame.translated(shift), edges);
+        let shifted = |((frame, edges), size): Configured| ((frame.translated(shift), edges), size);
         self.kept_inside = KeptInside::DesktopAndAskedFrame;
         self.frame = self.frame.translated(shift);
         self.unanswered
             .iter_mut()
-            .for_each(|(_, anchor)| *anchor = shifted(*anchor));
+            .for_each(|(_, configured)| *configured = shifted(*configured));
         self.answered = self.answered.map(shifted);
     }
 
@@ -111,15 +112,16 @@ impl PendingResize {
         (frame, bounds): (Rectangle, Rectangle),
     ) {
         let excess = Size::new(
-            frame.width.saturating_sub(bounds.width).max(0),
-            frame.height.saturating_sub(bounds.height).max(0),
+            axis_excess(frame.width, bounds.width, self.edges.horizontal),
+            axis_excess(frame.height, bounds.height, self.edges.vertical),
         );
         if excess == Size::default() {
             return;
         }
+        let answered = self.answered_size();
         let fitted = Size::new(
-            self.sent.width.saturating_sub(excess.width),
-            self.sent.height.saturating_sub(excess.height),
+            fitted_length(self.sent.width, answered.width, excess.width),
+            fitted_length(self.sent.height, answered.height, excess.height),
         );
         let size = limited(
             toplevel.wl_surface(),
@@ -153,13 +155,19 @@ impl PendingResize {
         &mut self,
         desktop: Option<Rectangle>,
     ) -> Option<(Anchor, Option<Rectangle>)> {
-        let anchor = self.answer()?;
+        let (anchor, _) = self.answer()?;
         let (asked, _) = anchor;
         let allowed = desktop.map(|desktop| self.kept_inside.area(desktop, asked));
         Some((anchor, allowed))
     }
 
-    fn answer(&mut self) -> Option<Anchor> {
+    fn answered_size(&self) -> Size {
+        self.answered
+            .or_else(|| self.unanswered.front().map(|&(_, configured)| configured))
+            .map_or(self.sent, |(_, size)| size)
+    }
+
+    fn answer(&mut self) -> Option<Configured> {
         if let Some(acknowledged) = self.acknowledged.take() {
             let count = self
                 .unanswered
@@ -167,9 +175,9 @@ impl PendingResize {
                 .take_while(|(serial, _)| *serial <= acknowledged)
                 .count();
             let latest = self.unanswered.drain(..count).next_back();
-            self.answered = latest.map(|(_, anchor)| anchor).or(self.answered);
+            self.answered = latest.map(|(_, configured)| configured).or(self.answered);
         }
-        let oldest = self.unanswered.front().map(|&(_, anchor)| anchor);
+        let oldest = self.unanswered.front().map(|&(_, configured)| configured);
         self.answered.or(oldest)
     }
 
@@ -187,13 +195,13 @@ impl PendingResize {
     }
 
     fn record_repeated(&mut self, serial: Serial) {
-        let anchor = self
+        let configured = self
             .unanswered
             .back()
-            .map(|&(_, anchor)| anchor)
+            .map(|&(_, configured)| configured)
             .or(self.answered)
-            .unwrap_or((self.frame, self.edges));
-        self.unanswered.push_back((serial, anchor));
+            .unwrap_or(((self.frame, self.edges), self.sent));
+        self.unanswered.push_back((serial, configured));
     }
 
     fn record_sent(&mut self, size: Size, serial: Option<Serial>) {
@@ -207,9 +215,25 @@ impl PendingResize {
             .saturating_add(size.height.saturating_sub(self.sent.height));
         self.frame = anchored_frame(self.frame, Size::new(width, height), self.edges);
         self.sent = size;
-        let anchor = (self.frame, self.edges);
+        let configured = ((self.frame, self.edges), size);
         self.unanswered
-            .extend(serial.map(|serial| (serial, anchor)));
+            .extend(serial.map(|serial| (serial, configured)));
+    }
+}
+
+fn axis_excess(frame: i32, bounds: i32, direction: i32) -> i32 {
+    if direction == 0 {
+        0
+    } else {
+        frame.saturating_sub(bounds).max(0)
+    }
+}
+
+fn fitted_length(sent: i32, answered: i32, excess: i32) -> i32 {
+    if excess > 0 {
+        answered.saturating_sub(excess)
+    } else {
+        sent
     }
 }
 

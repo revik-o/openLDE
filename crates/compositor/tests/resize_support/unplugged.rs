@@ -41,11 +41,11 @@ pub fn disconnect_removable_output(desktop: &TitleBarDesktop) -> Option<()> {
         .ok()
 }
 
-fn open_padded_window(desktop: &mut TitleBarDesktop) -> Option<TestWindow> {
+pub fn open_client_decorated(desktop: &mut TitleBarDesktop, width: u32) -> Option<TestWindow> {
     let request = WindowRequest::builder()
         .title(TITLE)
         .application_identifier("org.openlde.PaddedResize")
-        .width(CONTENT.0.cast_unsigned())
+        .width(width)
         .height(CONTENT.1.cast_unsigned())
         .colour(Colour::opaque(90, 60, 30))
         .decoration(DecorationPreference::ClientSide)
@@ -53,16 +53,21 @@ fn open_padded_window(desktop: &mut TitleBarDesktop) -> Option<TestWindow> {
     desktop.client.open_window(&request).ok()
 }
 
-pub fn drag_padded_right_edge(desktop: &mut TitleBarDesktop, travel: i32) -> Option<TestWindow> {
-    let window = open_padded_window(desktop)?;
+pub fn start_resize(
+    desktop: &mut TitleBarDesktop,
+    (window, edge): (&TestWindow, ResizeEdge),
+) -> Option<(i32, i32)> {
     let press = content_point(frame_of(&desktop.running, TITLE)?);
     settle(desktop)?;
     window.hold_configures();
-    let serial = desktop.hold_at(&window, press)?;
-    desktop
-        .client
-        .request_resize((&window, serial), ResizeEdge::Right)
-        .ok()?;
+    let serial = desktop.hold_at(window, press)?;
+    desktop.client.request_resize((window, serial), edge).ok()?;
+    Some(press)
+}
+
+pub fn drag_padded_right_edge(desktop: &mut TitleBarDesktop, travel: i32) -> Option<TestWindow> {
+    let window = open_client_decorated(desktop, CONTENT.0.cast_unsigned())?;
+    let press = start_resize(desktop, (&window, ResizeEdge::Right))?;
     desktop.move_pointer((press.0 + travel, press.1)).ok()?;
     desktop.release_at((press.0 + travel, press.1)).ok()?;
     settle(desktop)?;
