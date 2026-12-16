@@ -2021,3 +2021,20 @@ checks input only. This updates the 2026-12-15 test 13 question.
   removed, and let the reviewer check that the same clip covers the other edges.
 - B: a new task adds a capture of a chosen output to `openlde_compositor` (public interface
   change, ruled out for T-1033).
+
+## Q-0086 (2026-12-16) T-1055: copying a captured frame into a client buffer needs `unsafe` (lead)
+
+ext-image-copy-capture hands the compositor a client shm buffer to fill. The pinned Smithay
+(57e6972) has the protocol, but writes into an shm buffer only through
+`with_buffer_contents_mut`, which gives a raw `*mut u8`. The workspace sets
+`unsafe_code = "forbid"` (ADR-0003), which `#[expect]` cannot lift.
+
+- A (recommended): one decision record allows `unsafe` in a single small module of the
+  compositor (a bounds-checked copy into the mapped shm pool), with the lint changed from forbid
+  to deny and an `#[expect(unsafe_code, reason = ...)]` on that module only.
+- B: contribute a safe slice-based writer to Smithay and wait for it upstream; T-1055 stays
+  blocked until then.
+- C: capture only into dmabuf buffers rendered by the GPU, no shm; many capture clients
+  (screenshots, OBS on some setups) then fail.
+
+Answer:

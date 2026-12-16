@@ -4078,7 +4078,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "Blocked on Q-0086: Smithay 57e6972 writes into a client shm buffer only through with_buffer_contents_mut, which hands out a raw pointer; the workspace forbids unsafe (ADR-0003)."
     },
     {
       "id": "T-1056",
@@ -11815,6 +11816,31 @@
       "status": "todo",
       "routing": {},
       "notes": "From T-1033 review round 5 items 1 and 2: on a 1920x1080 monitor at 225% fullscreen leaves its last physical column uncovered, and a window moved to a smaller monitor on the right draws its old buffer into that column. Clip and fill with the selected output's native pixel bounds; tests capture the neighbour at its native scale and probe the boundary column before the client replaces the old buffer. T-1033 review round 7 item 2: a fullscreen window with an open menu moved from a larger monitor to a smaller one while the old buffer is committed: the popup is drawn at x=1260 and takes a click there, past the fullscreen clip."
+    },
+    {
+      "id": "T-1146",
+      "title": "The compositor reports presented frames to the session's performance probe",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "feature",
+      "tier": "small",
+      "dependencies": [
+        "T-1063"
+      ],
+      "acceptance_tests": [
+        "crates/session/tests/performance_probe.rs::a_nested_session_logs_time_to_first_frame_and_frame_times"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/session/src/",
+        "crates/session/tests/performance_probe.rs",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "T-1063 follow-up: run_compositor creates a PerformanceProbe but nothing calls frame_presented, so a real session logs only memory. The compositor builder takes a frame observer called after each presented frame on any output, without blocking the compositor thread."
     }
   ]
 }
