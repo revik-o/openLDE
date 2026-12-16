@@ -2038,3 +2038,23 @@ ext-image-copy-capture hands the compositor a client shm buffer to fill. The pin
   (screenshots, OBS on some setups) then fail.
 
 Answer:
+
+## Q-0087 (2026-12-17) T-1145: exact-colour edge test against pixman's edge blending (lead)
+
+T-1145 acceptance test 1 expects the last physical column and row of a fullscreen window at
+scales 2.25 and 1.25 to be exactly the window colour. The fix now covers every pixel (no
+resampling at 1:1 scales, a sub-pixel stretch 1920/1919 at 2.25), but the headless pixman
+renderer used by the tests blends the outermost pixels of any upscaled buffer toward black
+(at 2.25: 48,32,16 instead of 90,60,30; at 1.25: 75–83 instead of 90). GLES, used on DRM and in
+nested mode, samples edges with clamp-to-edge and does not blend. Before the fix the column at
+2.25 was pure black (uncovered).
+
+- A (recommended): ADR-0053 changes test 1 to assert that no sampled edge pixel is the black
+  backdrop or background (uncovered), instead of exactly the window colour. It still fails on
+  the old code at 2.25.
+- B: keep the exact expectation and make the test client render at native size through
+  wp_viewporter, so pixman does not upscale; more test code, and it no longer covers
+  integer-scale clients.
+- C: keep the test as written and leave T-1145 unmerged until the renderer is changed.
+
+Answer:
