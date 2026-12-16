@@ -11989,13 +11989,47 @@
       "manual_check": null,
       "status": "done",
       "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
         "implementer": {
           "vendor": "anthropic",
           "model": "claude-sonnet-5-5",
           "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
         }
       },
       "notes": "From docs/roadmap/reviews/T-1142-round-4.md follow-ups: (1) pending_resize.rs fit subtracts the excess from the newest configured size even when the commit answers an older configure, so a client lagging several configures behind after an unplug is shrunk twice. (2) resizing.rs fit runs on both axes on every commit during a resize, so a padded client-side decorated window wider than the desktop narrows during a bottom-edge-only drag; decide whether the brief's 'every commit keeps the bounds clamp' applies to undragged axes."
+    },
+    {
+      "id": "T-1149",
+      "title": "A late resize commit uses the edges of the configure it answers",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1148"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/resize_late_configures.rs::a_late_right_edge_commit_after_a_bottom_edge_drag_still_fits"
+      ],
+      "files": [
+        "crates/compositor/src/window_registry/pending_resize.rs",
+        "crates/compositor/tests/resize_late_configures.rs",
+        "crates/compositor/tests/resize_support/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1148-round-1.md follow-up 1: axis_excess uses the newest drag's edges, not the edges of the answered configure; a right-edge drag, then a bottom-edge drag before the client commits, then an unplug, leaves the late right-edge commit's width un-narrowed. Use the edges the answered configure carries."
     }
   ]
 }
