@@ -11,8 +11,8 @@ use calloop::signals::{Signal, Signals};
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
 use openlde_configuration::{CommandLine, SessionOptions};
 use openlde_session::{
-    CrashReport, DisplayEnvironment, LevelFilter, LogBridge, Logging, ResolvedBackend,
-    SessionEnvironment,
+    CrashReport, DisplayEnvironment, LevelFilter, LogBridge, Logging, PerformanceProbe,
+    ResolvedBackend, SessionEnvironment,
 };
 use tracing::subscriber::set_global_default;
 use tracing::{error, info};
@@ -87,6 +87,7 @@ fn failure(
 }
 
 fn run_compositor((backend, options, termination): Launch) -> Result<(), String> {
+    let probe = PerformanceProbe::started_now();
     let runtime_directory = var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .ok_or("XDG_RUNTIME_DIR is not set")?;
@@ -107,9 +108,11 @@ fn run_compositor((backend, options, termination): Launch) -> Result<(), String>
     writeln!(stdout(), "WAYLAND_DISPLAY={socket_name}")
         .map_err(|error| format!("cannot print the socket name: {error}"))?;
     let _published = environment.publish();
-    running
+    let outcome = running
         .run_until(termination)
-        .map_err(failure(backend, "failure while running"))
+        .map_err(failure(backend, "failure while running"));
+    probe.report();
+    outcome
 }
 
 fn report_failure(message: &str) -> ExitCode {

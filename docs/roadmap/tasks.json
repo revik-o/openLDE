@@ -4287,8 +4287,25 @@
         "docs/architecture/crates/session.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 3
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 3
+        }
+      },
+      "notes": "The live session logs memory only until the compositor reports presented frames to PerformanceProbe::frame_presented (follow-up T-1146)."
     },
     {
       "id": "T-1064",

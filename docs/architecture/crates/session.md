@@ -199,6 +199,12 @@ supervised service. A report therefore does not by itself mean that the process 
 
 `tools/install_developer_session` installs or removes a development build for manual testing from a login screen (`--dry-run`, `--remove`, `--prefix <directory>`, `--binary <file>`). The prefix defaults to `/usr/local` (where SDDM reads `share/wayland-sessions` and GDM finds it through `XDG_DATA_DIRS`). Without `--binary`, it builds `openlde_session` in `--release --locked` mode as the calling user and refuses to run as root. It installs `<prefix>/bin/openlde` (mode `755`) and `<prefix>/share/wayland-sessions/openlde.desktop` (mode `644`, rendered from `data/openlde.desktop` with `Exec=<prefix>/bin/openlde --drm` and `TryExec=<prefix>/bin/openlde`, because a display manager may leave `DISPLAY` set), replacing both files atomically by rename and invoking `sudo` only after announcing it when the prefix is not writable. With `sudo` each file is copied by `sudo install` to `.<name>.new` beside its target and renamed over it by `sudo mv`, so every command in the `sudo` log names the files it touches; the rendered entry is staged under the repository's `target/`. `--dry-run` prints the two target paths without building or writing, and `--remove` deletes only those two files.
 
+## Performance probe
+
+`PerformanceProbe` (T-1063) gathers the three numbers the human compares between builds: the time to the first presented frame, the frame-time percentiles and the memory the process holds. `PerformanceProbe::started_now()` (or `started_at(instant)`, which tests use) fixes the start; `frame_presented(now)` is called once per presented frame. The first call fixes `time_to_first_frame` (from the start to that frame). Every later call adds the interval since the previous frame to a bounded log of the last 8192 intervals, from which `frame_time_percentiles` returns the median, 95th and 99th percentile (nearest rank) and the longest interval as `FramePercentiles`; both answers are `None` until a frame, or two frames, have been seen.
+
+`report` writes up to three info lines to the session log: `time to first frame` with `first_frame_milliseconds`, `frame times` with `median_milliseconds`, `ninety_fifth_milliseconds`, `ninety_ninth_milliseconds` and `longest_milliseconds`, and `memory use` with `resident_kibibytes` and `peak_kibibytes`, all milliseconds with two decimals. `MemoryUsage::of_process` reads `VmRSS` and `VmHWM` from `/proc/self/status` (`from_status` parses the text and is the part the tests feed). The file read means `report` runs off the compositor thread: `main` creates the probe when `run_compositor` starts and reports once after the compositor has stopped. Feeding `frame_presented` from the compositor needs a frame observer on the compositor's builder; the compositor crate has none yet, so a real session reports memory only.
+
 ## Boundaries
 
 - May depend on: `openlde_compositor`, `openlde_window_management`, `openlde_input`, `openlde_shell_interface`, `openlde_application_launch`, `openlde_system_services`, `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
@@ -215,17 +221,25 @@ crash_report.rs: struct CrashReport
 crash_report_error.rs: struct CrashReportError
 display_environment.rs: impl DisplayEnvironment: fn from_process() -> Self
 display_environment.rs: struct DisplayEnvironment
+frame_percentiles.rs: impl FramePercentiles: fn longest(&self) -> Duration
+frame_percentiles.rs: impl FramePercentiles: fn median(&self) -> Duration
+frame_percentiles.rs: impl FramePercentiles: fn ninety_fifth(&self) -> Duration
+frame_percentiles.rs: impl FramePercentiles: fn ninety_ninth(&self) -> Duration
+frame_percentiles.rs: struct FramePercentiles
 level_filter.rs: impl LevelFilter: fn from_environment(name: &str) -> Self
 level_filter.rs: impl LevelFilter: fn from_text(text: &str) -> Self
 level_filter.rs: struct LevelFilter
 lib.rs: use crash_report::CrashReport
 lib.rs: use crash_report_error::CrashReportError
 lib.rs: use display_environment::DisplayEnvironment
+lib.rs: use frame_percentiles::FramePercentiles
 lib.rs: use level_filter::LevelFilter
 lib.rs: use log_bridge::LogBridge
 lib.rs: use logging::Logging
 lib.rs: use logging_error::LoggingError
 lib.rs: use logging_subscriber::LoggingSubscriber
+lib.rs: use memory_usage::MemoryUsage
+lib.rs: use performance_probe::PerformanceProbe
 lib.rs: use published_environment::PublishedEnvironment
 lib.rs: use resolved_backend::ResolvedBackend
 lib.rs: use running_services::RunningServices
@@ -239,6 +253,18 @@ logging.rs: impl Logging: fn subscriber(&self) -> Result<LoggingSubscriber, Logg
 logging.rs: struct Logging
 logging_error.rs: struct LoggingError
 logging_subscriber.rs: type LoggingSubscriber = Box<dyn Subscriber + Send + Sync>
+memory_usage.rs: impl MemoryUsage: fn from_status(status: &str) -> Option<MemoryUsage>
+memory_usage.rs: impl MemoryUsage: fn of_process() -> Option<MemoryUsage>
+memory_usage.rs: impl MemoryUsage: fn peak_kibibytes(&self) -> u64
+memory_usage.rs: impl MemoryUsage: fn resident_kibibytes(&self) -> u64
+memory_usage.rs: struct MemoryUsage
+performance_probe.rs: impl PerformanceProbe: fn frame_presented(&mut self, now: Instant)
+performance_probe.rs: impl PerformanceProbe: fn frame_time_percentiles(&self) -> Option<FramePercentiles>
+performance_probe.rs: impl PerformanceProbe: fn report(&self)
+performance_probe.rs: impl PerformanceProbe: fn started_at(started: Instant) -> PerformanceProbe
+performance_probe.rs: impl PerformanceProbe: fn started_now() -> PerformanceProbe
+performance_probe.rs: impl PerformanceProbe: fn time_to_first_frame(&self) -> Option<Duration>
+performance_probe.rs: struct PerformanceProbe
 published_environment.rs: impl PublishedEnvironment: fn start(mut self) -> Option<Self>
 published_environment.rs: struct PublishedEnvironment
 resolved_backend.rs: enum ResolvedBackend { Drm, Nested, Headless }

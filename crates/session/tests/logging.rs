@@ -1,22 +1,10 @@
-use std::fs::read_to_string;
-use std::path::Path;
-use std::thread::sleep;
-use std::time::{Duration, Instant};
-
 use openlde_session::{LevelFilter, Logging};
 use tempfile::tempdir;
 use tracing::{debug, info, subscriber::with_default};
 
-fn wait_for_log(path: &Path, marker: &str) -> String {
-    let deadline = Instant::now() + Duration::from_secs(2);
-    loop {
-        let contents = read_to_string(path).unwrap_or_default();
-        if contents.contains(marker) || Instant::now() >= deadline {
-            return contents;
-        }
-        sleep(Duration::from_millis(10));
-    }
-}
+mod log_support;
+
+use log_support::wait_for_log;
 
 fn emit_debug_event() {
     debug!("debug-filter-marker");
