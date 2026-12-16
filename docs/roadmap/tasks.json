@@ -11799,9 +11799,9 @@
           "attempts": 2
         },
         "reviewer": {
-          "vendor": "google",
-          "model": "gemini-4-carbon-high",
-          "rounds": 1
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 2
         }
       },
       "notes": "From T-1033 review round 4 item 2: maximize on the first monitor, fullscreen on the second, disconnect both while a third stays, reconnect both; leaving fullscreen restores the window maximized on the third monitor. Track the saved maximized place and the fullscreen output independently (window_management output_return.rs). T-1033 review round 6: (1) set_fullscreen on the 1024x768 output, that output unplugged before the first commit: the initial configure still advertises 1024x768; resolve the saved request against current outputs. (2) fullscreen on the right output, the left grows from 1280x800 to 1920x1080: the window moves to the left output because the old frame's centre falls there; keep the selected output's identity. T-1033 review round 7 item 1: maximize on monitor 1, fullscreen on 2, unplug 1, fullscreen on 3, reconnect 1: the return place for monitor 1 is cleared. T-1033 review round 9 follow-ups: (1) a fullscreen window's own output shrinking to under half its width with an output on its right makes it cover that neighbour (output_changes.rs with fullscreen.rs); (2) a window maximized on A and fullscreen on B: when A's mode change moves B, its maximized and floating places on A shift too, and leaving fullscreen maximizes to the wrong rectangle (window_management output_removal.rs)."
@@ -11857,6 +11857,32 @@
       "status": "todo",
       "routing": {},
       "notes": "T-1063 follow-up: run_compositor creates a PerformanceProbe but nothing calls frame_presented, so a real session logs only memory. The compositor builder takes a frame observer called after each presented frame on any output, without blocking the compositor thread."
+    },
+    {
+      "id": "T-1147",
+      "title": "Fullscreen return place when the saved output is gone at exit, and one remember call",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1144"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/fullscreen_hotplug.rs::leaving_fullscreen_while_the_return_output_is_unplugged_returns_there_when_it_comes_back"
+      ],
+      "files": [
+        "crates/compositor/src/fullscreen.rs",
+        "crates/window_management/src/",
+        "crates/compositor/tests/fullscreen_hotplug.rs",
+        "crates/compositor/tests/fullscreen_support/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/window_management.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1144-round-2.md follow-ups: (2) maximized on A, fullscreen on B, A unplugged, user leaves fullscreen, A reconnects: the window stays maximized on the primary; record a ReturnPlace when the saved return output is absent on exit. (1) fullscreen.rs calls remember_fullscreen_outputs in two branches where one call on target would do. (3) a fullscreen request with no output connected forgets the hotplug return place."
     }
   ]
 }
