@@ -11645,17 +11645,16 @@
         "T-1141"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/output_hotplug.rs::a_neighbour_moved_by_a_mode_change_announces_its_new_position",
-        "crates/compositor/tests/output_hotplug.rs::windows_on_a_neighbour_moved_by_a_mode_change_move_with_it"
+        "crates/compositor/tests/output_mode_changes.rs::a_neighbour_moved_by_a_mode_change_announces_its_new_position",
+        "crates/compositor/tests/output_mode_changes.rs::windows_on_a_neighbour_moved_by_a_mode_change_move_with_it"
       ],
       "files": [
-        "crates/compositor/src/output_registry.rs",
-        "crates/compositor/tests/output_hotplug.rs",
-        "crates/compositor/tests/output_hotplug_support/",
-        "docs/architecture/crates/compositor.md",
-        "crates/compositor/src/compositor_state.rs",
-        "crates/compositor/src/window_registry/",
+        "crates/compositor/src/",
         "crates/window_management/src/",
+        "crates/compositor/tests/output_mode_changes.rs",
+        "crates/compositor/tests/output_mode_changes_support/",
+        "crates/compositor/tests/maximize_support/",
+        "docs/architecture/crates/compositor.md",
         "docs/architecture/crates/window_management.md"
       ],
       "manual_check": "none",
