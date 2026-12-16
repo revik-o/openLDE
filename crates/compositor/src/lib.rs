@@ -17,6 +17,7 @@ mod cursor_sprite;
 mod decoration_handler;
 mod decoration_mode;
 mod decoration_policy;
+mod default_output;
 mod drm_backend;
 mod drm_connectors;
 mod drm_display;

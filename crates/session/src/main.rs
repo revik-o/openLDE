@@ -5,7 +5,8 @@ use std::io::{Write, stdout};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind, take_hook};
 use std::path::PathBuf;
 use std::process::{ExitCode, id};
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use calloop::signals::{Signal, Signals};
 use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
@@ -20,6 +21,7 @@ use tracing::{error, info};
 use crate::terminal_launcher::terminal_launcher;
 
 type Launch = (ResolvedBackend, SessionOptions, Signals);
+type SharedProbe = Arc<Mutex<PerformanceProbe>>;
 
 fn state_directory() -> PathBuf {
     var_os("XDG_STATE_HOME")
@@ -86,8 +88,23 @@ fn failure(
     }
 }
 
+fn frame_observer(probe: &SharedProbe) -> Box<dyn Fn(Instant) + Send> {
+    let probe = Arc::clone(probe);
+    Box::new(move |now| {
+        if let Ok(mut shared) = probe.try_lock() {
+            shared.frame_presented(now);
+        }
+    })
+}
+
+fn report_probe(probe: &SharedProbe) {
+    if let Ok(shared) = probe.lock() {
+        shared.report();
+    }
+}
+
 fn run_compositor((backend, options, termination): Launch) -> Result<(), String> {
-    let probe = PerformanceProbe::started_now();
+    let probe = Arc::new(Mutex::new(PerformanceProbe::started_now()));
     let runtime_directory = var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .ok_or("XDG_RUNTIME_DIR is not set")?;
@@ -102,6 +119,7 @@ fn run_compositor((backend, options, termination): Launch) -> Result<(), String>
         .runtime_directory(runtime_directory)
         .socket_name(socket_name.as_str())
         .maybe_open_terminal(terminal_launcher(environment.clone()))
+        .frame_observer(frame_observer(&probe))
         .build();
     info!("starting the {} backend", backend_name(backend));
     let running = start(backend, compositor)?;
@@ -111,7 +129,7 @@ fn run_compositor((backend, options, termination): Launch) -> Result<(), String>
     let outcome = running
         .run_until(termination)
         .map_err(failure(backend, "failure while running"));
-    probe.report();
+    report_probe(&probe);
     outcome
 }
 

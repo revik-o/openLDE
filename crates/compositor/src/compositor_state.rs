@@ -42,7 +42,7 @@ use crate::recent_press::RecentPress;
 use crate::retired_outputs::RetiredOutputs;
 use crate::scene::Scene;
 use crate::shadow_textures::ShadowTextures;
-use crate::shortcut_actions::TerminalLauncher;
+use crate::shortcut_actions::{FrameObserver, TerminalLauncher};
 use crate::title_bar_worker::PaintedTitleBar;
 use crate::title_bars::TitleBars;
 use crate::window_open_timing::WindowOpenTimings;
@@ -128,6 +128,7 @@ pub(crate) struct HeadlessState {
     #[builder(default)]
     pub(crate) swallowed_keys: HashSet<Keycode>,
     pub(crate) open_terminal: Option<TerminalLauncher>,
+    pub(crate) frame_observer: Option<FrameObserver>,
     pub(crate) loop_signal: Option<LoopSignal>,
     #[builder(default)]
     pub(crate) headless_screens: HeadlessScreens,

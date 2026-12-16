@@ -11,14 +11,11 @@ use crate::compositor::serve_clients;
 use crate::compositor_state::HeadlessState;
 use crate::offscreen_output::OffscreenOutput;
 use crate::parked_backend::ParkedBackend;
-use crate::shortcut_actions::TerminalLauncher;
+use crate::shortcut_actions::{FrameObserver, TerminalLauncher};
 
 pub(crate) type ServedLoop = EventLoop<'static, HeadlessState>;
-pub(crate) type BackendInputs<'layout> = (
-    OffscreenOutput,
-    &'layout KeyboardLayout,
-    Option<TerminalLauncher>,
-);
+pub(crate) type Callbacks = (Option<TerminalLauncher>, Option<FrameObserver>);
+pub(crate) type BackendInputs<'layout> = (OffscreenOutput, &'layout KeyboardLayout, Callbacks);
 pub(crate) type BackendStart<Handler> =
     for<'layout> fn(
         ListeningSocket,
@@ -51,7 +48,7 @@ pub(crate) struct BackendLoop<Handler: MessageHandler> {
 impl<Handler: MessageHandler> BackendLoop<Handler> {
     pub(crate) fn serve<Open>(
         socket: ListeningSocket,
-        (offscreen, keyboard_layout, open_terminal): BackendInputs<'_>,
+        (offscreen, keyboard_layout, (open_terminal, frame_observer)): BackendInputs<'_>,
         open: Open,
     ) -> Result<Self, CompositorError>
     where
@@ -69,6 +66,7 @@ impl<Handler: MessageHandler> BackendLoop<Handler> {
         })?;
         state.add_keyboard(keyboard_layout)?;
         state.open_terminal = open_terminal;
+        state.frame_observer = frame_observer;
         let handler = open(&event_loop, &mut state, sender)?;
         Ok(Self::builder()
             .event_loop(event_loop)

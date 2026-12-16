@@ -1,13 +1,24 @@
 use std::error::Error;
+use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use openlde_compositor::{Compositor, CompositorError, RunningCompositor};
+use openlde_end_to_end_testing::{Colour, NestedSession, TestClient, WindowRequest};
 use openlde_session::{LevelFilter, Logging, MemoryUsage, PerformanceProbe};
 use tempfile::tempdir;
 use tracing::subscriber::with_default;
 
 mod log_support;
+mod runtime_directory_support;
+mod session_log_support;
 
 use log_support::wait_for_log;
+use runtime_directory_support::temporary_runtime_directory;
+use session_log_support::session_log_text;
+
+const HOST_SOCKET: &str = "host";
+const HOST_FRAMES: u32 = 30;
+const HOST_FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
 const FAST_FRAMES: u32 = 180;
 const SLOW_FRAMES: u32 = 15;
@@ -101,4 +112,58 @@ fn memory_use_is_read_from_the_process_status() {
     assert_eq!(usage.resident_kibibytes(), 30720);
     assert_eq!(usage.peak_kibibytes(), 40960);
     assert_eq!(MemoryUsage::from_status("Name:\topenlde\n"), None);
+}
+
+fn present_host_frames(host: &RunningCompositor) -> Result<(), CompositorError> {
+    (0..HOST_FRAMES).try_for_each(|_| {
+        host.render_frame()?;
+        sleep(HOST_FRAME_INTERVAL);
+        Ok(())
+    })
+}
+
+#[test]
+fn a_nested_session_logs_time_to_first_frame_and_frame_times() {
+    let runtime_directory = temporary_runtime_directory().expect("a runtime directory");
+    let host = Compositor::builder()
+        .runtime_directory(runtime_directory.path().to_path_buf())
+        .socket_name(HOST_SOCKET)
+        .build()
+        .start_headless()
+        .expect("the headless host starts");
+    let mut session = NestedSession::builder()
+        .binary(env!("CARGO_BIN_EXE_openlde"))
+        .host_socket(runtime_directory.path().join(HOST_SOCKET))
+        .runtime_directory(runtime_directory.path())
+        .build()
+        .start()
+        .expect("the nested session starts");
+    let socket_path = runtime_directory.path().join(session.socket_name());
+    let mut client = TestClient::connect(&socket_path).expect("a client connects");
+    let request = WindowRequest::builder()
+        .title("Probed")
+        .application_identifier("openlde.probe")
+        .width(200)
+        .height(100)
+        .colour(Colour::opaque(40, 90, 160))
+        .build();
+    client.open_window(&request).expect("the window opens");
+
+    let presented = present_host_frames(&host);
+    let status = session.terminate().expect("the session exits");
+
+    let contents = session_log_text(&runtime_directory.path().join("state"));
+    assert!(
+        presented.is_ok(),
+        "the host must render frames: {presented:?}"
+    );
+    assert_eq!(status.code(), Some(0), "the session must exit cleanly");
+    assert!(
+        contents.contains("time to first frame") && contents.contains("first_frame_milliseconds="),
+        "a nested session that presented frames must log the time to its first frame; got: {contents:?}"
+    );
+    assert!(
+        contents.contains("frame times") && contents.contains("median_milliseconds="),
+        "a nested session that presented frames must log its frame time percentiles; got: {contents:?}"
+    );
 }

@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use openlde_input::{SessionShortcut, ShortcutModifiers};
 use smithay::backend::input::KeyState;
 use smithay::input::keyboard::{FilterResult, Keycode, KeysymHandle, ModifiersState};
@@ -7,6 +9,7 @@ use tracing::warn;
 use crate::compositor_state::HeadlessState;
 
 pub(crate) type TerminalLauncher = Box<dyn Fn() + Send>;
+pub(crate) type FrameObserver = Box<dyn Fn(Instant) + Send>;
 
 pub(crate) fn chord(keysym: &KeysymHandle, modifiers: ModifiersState) -> Option<SessionShortcut> {
     let held = ShortcutModifiers::builder()

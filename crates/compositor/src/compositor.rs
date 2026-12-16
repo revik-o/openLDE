@@ -8,7 +8,7 @@ use std::thread::Builder as ThreadBuilder;
 
 use bon::Builder;
 use openlde_configuration::KeyboardLayout;
-use openlde_window_management::{OutputIdentifier, OutputRecord};
+use openlde_window_management::OutputRecord;
 use smithay::reexports::calloop::channel::{
     Channel, Event, Sender as LoopSender, channel as loop_channel,
 };
@@ -16,16 +16,17 @@ use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{EventLoop, Interest, LoopHandle, LoopSignal, Mode, PostAction};
 use smithay::reexports::wayland_server::{Display, DisplayHandle, ListeningSocket};
 
-use crate::backend_loop::{BackendStart, MessageHandler};
+use crate::backend_loop::{BackendStart, Callbacks, MessageHandler};
 use crate::client_insertion::accept_inserted_client;
 use crate::compositor_state::{CompositorRequest, HeadlessClient, HeadlessState};
 use crate::compositor_thread::CompositorThread;
+use crate::default_output::default_output;
 use crate::drm_backend::DrmBackend;
 use crate::nested_backend::NestedBackend;
 use crate::offscreen_output::OffscreenOutput;
 use crate::parked_backend::ParkedBackend;
 use crate::running_compositor::CompositorLoop;
-use crate::shortcut_actions::TerminalLauncher;
+use crate::shortcut_actions::{FrameObserver, TerminalLauncher};
 use crate::title_bars::TitleBars;
 use crate::{CompositorError, HeadlessOutput, RunningCompositor};
 
@@ -34,7 +35,7 @@ type Devices = (
     OffscreenOutput,
     Vec<OutputRecord>,
     KeyboardLayout,
-    Option<TerminalLauncher>,
+    Callbacks,
 );
 type SharedDisplay = Arc<Mutex<Display<HeadlessState>>>;
 type Served = (
@@ -55,6 +56,7 @@ pub struct Compositor {
     #[builder(default)]
     keyboard_layout: KeyboardLayout,
     open_terminal: Option<TerminalLauncher>,
+    frame_observer: Option<FrameObserver>,
 }
 
 impl Compositor {
@@ -66,7 +68,8 @@ impl Compositor {
             .maybe_output(self.headless_output)
             .background_colour(self.background_colour)
             .build();
-        let devices = (offscreen, outputs, self.keyboard_layout, self.open_terminal);
+        let callbacks = (self.open_terminal, self.frame_observer);
+        let devices = (offscreen, outputs, self.keyboard_layout, callbacks);
         let (socket_path, socket) = bind_socket(self.runtime_directory.join(self.socket_name))?;
         let (sender, receiver) = channel();
         let (request_sender, request_receiver) = loop_channel();
@@ -109,7 +112,8 @@ impl Compositor {
             .background_colour(self.background_colour)
             .build();
         let (socket_path, socket) = bind_socket(self.runtime_directory.join(self.socket_name))?;
-        let inputs = (offscreen, &self.keyboard_layout, self.open_terminal);
+        let callbacks = (self.open_terminal, self.frame_observer);
+        let inputs = (offscreen, &self.keyboard_layout, callbacks);
         let backend = start(socket, inputs)?;
         let compositor_loop = parked(backend.park());
         let (request_sender, _) = loop_channel();
@@ -127,32 +131,16 @@ fn bind_socket(socket_path: PathBuf) -> Result<(PathBuf, ListeningSocket), Compo
     Ok((socket_path, socket))
 }
 
-fn default_output(headless_output: Option<HeadlessOutput>) -> OutputRecord {
-    let screen = headless_output.unwrap_or_else(|| {
-        HeadlessOutput::builder()
-            .width(1920)
-            .height(1080)
-            .scale(1.0)
-            .build()
-    });
-    OutputRecord::builder()
-        .identifier(OutputIdentifier::new(0))
-        .name("HEADLESS-1")
-        .pixel_width(screen.width)
-        .pixel_height(screen.height)
-        .scale(screen.scale)
-        .build()
-}
-
 fn run(
     socket: ListeningSocket,
-    (offscreen, outputs, keyboard_layout, open_terminal): Devices,
+    (offscreen, outputs, keyboard_layout, (open_terminal, frame_observer)): Devices,
     (ready, requests): ThreadChannels,
 ) -> Result<(), CompositorError> {
     let (mut event_loop, mut state, display) = serve_clients(socket, offscreen, || {})?;
     state.advertise_offscreen_dmabuf()?;
     state.add_keyboard(&keyboard_layout)?;
     state.open_terminal = open_terminal;
+    state.frame_observer = frame_observer;
     outputs
         .into_iter()
         .try_for_each(|record| state.connect_output(record))?;

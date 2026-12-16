@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use openlde_window_management::OutputIdentifier;
 use smithay::backend::renderer::element::RenderElementStates;
@@ -46,6 +46,9 @@ impl HeadlessState {
                 Kind::empty(),
             );
             self.open_timings.log_presented(states);
+            self.frame_observer
+                .iter()
+                .for_each(|observe| observe(Instant::now()));
         }
         let _ = self.display.flush_clients();
     }
