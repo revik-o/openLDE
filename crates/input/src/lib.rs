@@ -1,14 +1,23 @@
 mod device_capabilities;
 mod device_kind;
 mod device_settings;
+mod direction;
 mod flag;
+mod pointer_motion;
+mod reversal;
+mod reversal_log;
 mod session_shortcut;
+mod shake_detector;
 mod shortcut_modifiers;
+mod stroke;
+mod stroke_tracker;
 mod terminal_choice;
 
 pub use device_capabilities::DeviceCapabilities;
 pub use device_kind::DeviceKind;
 pub use device_settings::DeviceSettings;
+pub use pointer_motion::PointerMotion;
 pub use session_shortcut::SessionShortcut;
+pub use shake_detector::ShakeDetector;
 pub use shortcut_modifiers::ShortcutModifiers;
 pub use terminal_choice::TerminalChoice;

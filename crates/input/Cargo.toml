@@ -12,6 +12,7 @@ bon.workspace = true
 openlde_configuration.workspace = true
 
 [dev-dependencies]
+proptest.workspace = true
 tempfile.workspace = true
 
 [lints]
