@@ -12030,6 +12030,29 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1148-round-1.md follow-up 1: axis_excess uses the newest drag's edges, not the edges of the answered configure; a right-edge drag, then a bottom-edge drag before the client commits, then an unplug, leaves the late right-edge commit's width un-narrowed. Use the edges the answered configure carries."
+    },
+    {
+      "id": "T-1150",
+      "title": "Nested mode logs EGL BAD_SURFACE from eglQuerySurface on frames after a window opens",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [],
+      "acceptance_tests": [
+        "crates/session/tests/nested_session.rs::opening_a_window_logs_no_egl_error"
+      ],
+      "files": [
+        "crates/compositor/src/nested_backend.rs",
+        "crates/compositor/src/",
+        "crates/session/tests/nested_session.rs",
+        "crates/session/tests/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "scripts/run_nested, open kitty and move it around for a minute: the session log has no `[EGL] 0x300d (BAD_SURFACE) eglQuerySurface` line.",
+      "status": "todo",
+      "routing": {},
+      "notes": "Reported by the human on 2026-12-17: a nested session (~/.local/state/openlde/logs/session-1797466883.310110582.log) logged 184 `ERROR smithay::backend::egl::ffi: [EGL] 0x300d (BAD_SURFACE) eglQuerySurface`, starting when kitty's window was shown and continuing on later frames. In Smithay 57e6972 only EGLSurface::buffer_age and get_size call eglQuerySurface (src/backend/egl/surface.rs). Find which call the nested backend makes on a surface that is not current or was replaced (resize), fix it, and keep damage tracking working (buffer age)."
     }
   ]
 }
