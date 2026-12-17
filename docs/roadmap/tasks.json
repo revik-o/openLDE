@@ -11895,8 +11895,19 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "On a monitor at 125% or 225% scale, F11 in a terminal leaves no uncovered column at the right or bottom edge.",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        }
+      },
       "notes": "From T-1033 review round 5 items 1 and 2: on a 1920x1080 monitor at 225% fullscreen leaves its last physical column uncovered, and a window moved to a smaller monitor on the right draws its old buffer into that column. Clip and fill with the selected output's native pixel bounds; tests capture the neighbour at its native scale and probe the boundary column before the client replaces the old buffer. T-1033 review round 7 item 2: a fullscreen window with an open menu moved from a larger monitor to a smaller one while the old buffer is committed: the popup is drawn at x=1260 and takes a click there, past the fullscreen clip."
     },
     {

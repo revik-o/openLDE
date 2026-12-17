@@ -9,7 +9,7 @@ use tempfile::TempDir;
 use crate::background_support::start_on_background;
 use crate::maximize_support::FLOATING_CONTENT;
 
-const BACKGROUND: [u8; 4] = [220, 220, 220, 255];
+pub const BACKGROUND: [u8; 4] = [220, 220, 220, 255];
 const BENEATH_COLOUR: [u8; 4] = [200, 40, 40, 255];
 const BENEATH_TITLE: &str = "Beneath";
 const BUFFER_TITLE: &str = "Small";

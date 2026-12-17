@@ -23,6 +23,7 @@ use crate::host_view::HostView;
 use crate::input_action::InputAction;
 use crate::render_list::render_list;
 use crate::scene::Scene;
+use crate::screen_bounds::ScreenBounds;
 
 const WINDOW_TITLE: &str = "openLDE";
 const WINDOW_WIDTH: f64 = 1280.0;
@@ -149,7 +150,12 @@ impl HostWindow {
                 },
                 |(tracker, _)| (tracker, self.backend.buffer_age().unwrap_or(0)),
             );
-        let (damage, states) = self.paint((&mut tracker, age), (&state.scene(), scale))?;
+        let bounds = ScreenBounds::builder()
+            .origin((0, 0))
+            .size(size)
+            .scale(scale)
+            .build();
+        let (damage, states) = self.paint((&mut tracker, age), (&state.scene(), bounds))?;
         self.tracked = Some((tracker, (size, scale)));
         self.backend
             .submit(damage.as_deref())
@@ -161,13 +167,13 @@ impl HostWindow {
     fn paint(
         &mut self,
         (tracker, age): (&mut OutputDamageTracker, usize),
-        (scene, scale): (&Scene, f64),
+        (scene, bounds): (&Scene, ScreenBounds),
     ) -> Result<Painted, CompositorError> {
         let (renderer, mut target) = self
             .backend
             .bind()
             .map_err(|_| CompositorError::Unavailable)?;
-        let elements = render_list(renderer, scene, scale);
+        let elements = render_list(renderer, scene, bounds);
         let drawn = tracker
             .render_output(renderer, &mut target, age, &elements, self.background)
             .map_err(|_| CompositorError::Unavailable)?;

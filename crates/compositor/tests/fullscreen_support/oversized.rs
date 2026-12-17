@@ -25,7 +25,7 @@ const INSIDE_ON_THE_RIGHT: (i32, i32) = (2648, ROW);
 type Oversized = ([bool; 4], Vec<PointerEvent>);
 type Spill = ([bool; 4], Vec<(i32, i32)>, Vec<PointerEvent>);
 
-fn move_to_the_smaller_output(
+pub fn move_to_the_smaller_output(
     desktop: &mut TwoOutputs,
     (index, name): (usize, &str),
 ) -> Option<bool> {
@@ -39,7 +39,7 @@ fn move_to_the_smaller_output(
     Some(moved.1.1 == covering_of(smaller).1)
 }
 
-fn colours_at(desktop: &TwoOutputs, points: &[(i32, i32)]) -> Option<Vec<Option<[u8; 4]>>> {
+pub fn colours_at(desktop: &TwoOutputs, points: &[(i32, i32)]) -> Option<Vec<Option<[u8; 4]>>> {
     desktop
         .running
         .move_pointer_to(f64::from(REST.0), f64::from(REST.1))

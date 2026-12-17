@@ -17,6 +17,7 @@ use crate::drm_connectors::ConnectedConnector;
 use crate::drm_graphics::DrmGraphics;
 use crate::frame_retry::FrameRetry;
 use crate::render_list::screen_list;
+use crate::screen_bounds::ScreenBounds;
 use crate::screen_compositor::{ScreenCompositor, scale_of_mode, screen_compositor};
 
 const MODE_ATTEMPTS: usize = 4;
@@ -220,7 +221,13 @@ impl DrmScreen {
                     .outputs
                     .logical_origin(self.identifier)
                     .unwrap_or_default();
-                screen_list(&mut renderer, &state.scene(), (origin, self.scale))
+                let (width, height) = self.compositor.pending_mode().size();
+                let bounds = ScreenBounds::builder()
+                    .origin(origin)
+                    .size((i32::from(width), i32::from(height)).into())
+                    .scale(self.scale)
+                    .build();
+                screen_list(&mut renderer, &state.scene(), bounds)
             })
             .collect();
         let RenderFrameResult {

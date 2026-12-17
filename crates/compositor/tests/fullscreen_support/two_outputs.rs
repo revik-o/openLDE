@@ -1,4 +1,5 @@
 use bon::Builder;
+use openlde_compositor::HeadlessOutput;
 use openlde_end_to_end_testing::{
     Colour, DecorationPreference, TestClient, TestWindow, WindowRequest,
 };
@@ -7,7 +8,7 @@ use openlde_window_management::{OutputRecord, Rectangle};
 use super::seen::Seen;
 use super::{Covering, await_seen, covering_of, covers};
 use crate::output_hotplug_support::records::output;
-use crate::screens_support::start_with_outputs;
+use crate::screens_support::start_screens;
 use crate::temporary_compositor::TemporaryCompositor;
 
 pub const TITLE: &str = "Covering";
@@ -16,6 +17,7 @@ pub const EQUAL_SIZES: [(u32, u32); 2] = [(1280, 800), (1280, 800)];
 pub const UNSCALED_SCREEN: Screen = ((1366, 768), 1.0, (1366, 768));
 pub const SCALED_SCREEN: Screen = ((2560, 1440), 1.25, (2048, 1152));
 
+type CapturedSizes = (Option<HeadlessOutput>, [(u32, u32); 2]);
 type Screen = ((u32, u32), f64, (u32, u32));
 
 #[derive(Builder)]
@@ -54,21 +56,31 @@ pub fn open_outputs(sizes: [(u32, u32); 2]) -> Option<TwoOutputs> {
     open_screens(sizes.map(|size| (size, 1.0, size)))
 }
 
-pub fn open_screens(screens: [Screen; 2]) -> Option<TwoOutputs> {
-    let records = (1..)
+pub fn screen_records(screens: [Screen; 2]) -> Vec<OutputRecord> {
+    (1..)
         .zip(screens)
         .map(|(identifier, (pixels, scale, _))| {
             let mut record = output(identifier, pixels);
             record.scale = scale;
             record
         })
-        .collect();
+        .collect()
+}
+
+pub fn open_screens(screens: [Screen; 2]) -> Option<TwoOutputs> {
     let sizes = screens.map(|(_, _, logical)| logical);
-    open_records(records, sizes)
+    open_records(screen_records(screens), sizes)
 }
 
 pub fn open_records(records: Vec<OutputRecord>, sizes: [(u32, u32); 2]) -> Option<TwoOutputs> {
-    let running = start_with_outputs("fullscreen-outputs", records).ok()?;
+    open_records_capturing(records, (None, sizes))
+}
+
+pub fn open_records_capturing(
+    records: Vec<OutputRecord>,
+    (capture, sizes): CapturedSizes,
+) -> Option<TwoOutputs> {
+    let running = start_screens("fullscreen-outputs", (Some(records), capture)).ok()?;
     let mut client = TestClient::connect(running.socket_path()).ok()?;
     let request = WindowRequest::builder()
         .title(TITLE)

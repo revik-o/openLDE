@@ -1,12 +1,10 @@
 use openlde_window_management::{Rectangle, WindowIdentifier, WindowList, WindowState};
 use smithay::backend::renderer::utils::with_renderer_surface_state;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, Rectangle as SmithayRectangle, Size};
 use smithay::wayland::shell::xdg::ToplevelStateSet;
 
 use super::WindowRegistry;
-use crate::corner_mask::{CornerMask, Outline};
 use crate::maximize::{floating_geometry, remember_floating_geometry};
 
 impl WindowRegistry {
@@ -51,24 +49,6 @@ impl WindowRegistry {
 
     pub(crate) fn is_covering(&self, identifier: WindowIdentifier) -> bool {
         self.is_fullscreen(identifier) || self.is_maximized(identifier)
-    }
-
-    pub(crate) fn content_takes_pointer(
-        &self,
-        (surface, content): (&WlSurface, Outline),
-        (location, scale): (Point<f64, Logical>, f64),
-    ) -> bool {
-        let fullscreen_frame = self
-            .identifier_of(surface)
-            .filter(|&identifier| self.is_fullscreen(identifier))
-            .and_then(|identifier| self.frame(identifier));
-        fullscreen_frame.map_or_else(
-            || {
-                let pixel = location.to_physical(scale).to_i32_floor::<i32>();
-                CornerMask::covering(content, scale).covers_above_bottom_corners(pixel)
-            },
-            |frame| covers_point(frame, location),
-        )
     }
 
     pub(super) fn state_of(&self, identifier: WindowIdentifier) -> Option<WindowState> {

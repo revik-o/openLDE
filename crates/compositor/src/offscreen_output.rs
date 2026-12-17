@@ -10,6 +10,7 @@ use smithay::utils::{Physical, Rectangle as SmithayRectangle, Size, Transform};
 
 use crate::render_list::screen_list;
 use crate::scene::Scene;
+use crate::screen_bounds::ScreenBounds;
 use crate::{CapturedFrame, CompositorError, HeadlessOutput};
 
 const RGBA_BYTE_ORDER: Fourcc = Fourcc::Abgr8888;
@@ -129,7 +130,14 @@ impl Canvas {
         origin: (i32, i32),
     ) -> Result<DrawnFrame, CompositorError> {
         let elements = scene
-            .map(|scene| screen_list(&mut self.renderer, scene, (origin, self.scale)))
+            .map(|scene| {
+                let bounds = ScreenBounds::builder()
+                    .origin(origin)
+                    .size(self.size)
+                    .scale(self.scale)
+                    .build();
+                screen_list(&mut self.renderer, scene, bounds)
+            })
             .unwrap_or_default();
         let mut target = self
             .renderer

@@ -9,7 +9,8 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Physical, Point, SERIAL_COUNTER};
 
 use crate::compositor_state::HeadlessState;
-use crate::corner_mask::Outline;
+use crate::corner_mask::{CornerMask, Outline};
+use crate::popup_placement::PlacedSurface;
 use crate::resize_edges::ResizeEdges;
 use crate::resize_grab::ResizeTarget;
 use crate::title_bar_actions::part_at;
@@ -242,16 +243,15 @@ impl HeadlessState {
         self.windows
             .layers_top_to_bottom()
             .find_map(|layer| match layer {
-                WindowLayer::Surface((surface, origin), content) => content
+                WindowLayer::Surface(placed, content) => content
                     .is_none_or(|content| {
-                        self.windows
-                            .content_takes_pointer((&surface, content), (location, scale))
+                        CornerMask::covering(content, scale).covers_above_bottom_corners(pixel)
                     })
-                    .then(|| {
-                        under_from_surface_tree(&surface, location, origin, WindowSurfaceType::ALL)
-                    })
-                    .flatten()
-                    .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64()))),
+                    .then(|| surface_hit(&placed, location))
+                    .flatten(),
+                WindowLayer::Fullscreen(placed, frame) => covers_point(frame, location)
+                    .then(|| surface_hit(&placed, location))
+                    .flatten(),
                 WindowLayer::TitleBar(identifier, bar) => {
                     self.frame_hit((identifier, bar), (location, (pixel, scale)))
                 }
@@ -282,4 +282,9 @@ impl HeadlessState {
         send(self, &pointer);
         pointer.frame(self);
     }
+}
+
+fn surface_hit((surface, origin): &PlacedSurface, location: Point<f64, Logical>) -> Option<Hit> {
+    under_from_surface_tree(surface, location, *origin, WindowSurfaceType::ALL)
+        .map(|(surface, origin)| Hit::Surface((surface, origin.to_f64())))
 }

@@ -13,6 +13,7 @@ use crate::window_registry::WindowRegistry;
 
 pub(crate) enum WindowLayer {
     Surface(PlacedSurface, Option<Outline>),
+    Fullscreen(PlacedSurface, Rectangle),
     TitleBar(WindowIdentifier, Outline),
     Backdrop(WindowIdentifier, Rectangle),
     Shadow {
@@ -25,17 +26,21 @@ pub(crate) enum WindowLayer {
 impl WindowLayer {
     pub(crate) fn window(
         (surface, origin): PlacedSurface,
-        content: Option<Outline>,
+        (content, fullscreen): (Option<Outline>, Option<Rectangle>),
     ) -> impl Iterator<Item = Self> {
+        let layer = move |placed, content| match fullscreen {
+            Some(frame) => Self::Fullscreen(placed, frame),
+            None => Self::Surface(placed, content),
+        };
         popup_placements(&surface, origin)
             .into_iter()
-            .map(|popup| Self::Surface(popup, None))
-            .chain(once(Self::Surface((surface, origin), content)))
+            .map(move |popup| layer(popup, None))
+            .chain(once(layer((surface, origin), content)))
     }
 
     pub(crate) fn surface(self) -> Option<PlacedSurface> {
         match self {
-            Self::Surface(placed, _) => Some(placed),
+            Self::Surface(placed, _) | Self::Fullscreen(placed, _) => Some(placed),
             Self::TitleBar(..) | Self::Backdrop(..) | Self::Shadow { .. } => None,
         }
     }
@@ -49,18 +54,17 @@ impl WindowRegistry {
                 .title_bar(identifier)
                 .map(|bar| WindowLayer::TitleBar(identifier, (bar, !covering)));
             let fullscreen = self.is_fullscreen(identifier);
-            let content = (title_bar.is_some() || fullscreen)
+            let content = title_bar
+                .is_some()
                 .then(|| self.geometry(identifier))
                 .flatten()
                 .map(|content| (content, !covering));
-            let backdrop = fullscreen
-                .then(|| self.frame(identifier))
-                .flatten()
-                .map(|frame| WindowLayer::Backdrop(identifier, frame));
+            let fullscreen_frame = self.frame(identifier).filter(|_| fullscreen);
+            let backdrop = fullscreen_frame.map(|frame| WindowLayer::Backdrop(identifier, frame));
             let shadow = self.shadow(identifier).filter(|_| !covering);
             self.placed_window(identifier)
                 .into_iter()
-                .flat_map(move |placed| WindowLayer::window(placed, content))
+                .flat_map(move |placed| WindowLayer::window(placed, (content, fullscreen_frame)))
                 .chain(title_bar)
                 .chain(backdrop)
                 .chain(shadow)
