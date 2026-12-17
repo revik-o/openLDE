@@ -33,8 +33,10 @@ mod unanswered;
 mod unplugged;
 
 use late_configures::{
-    answered_frame_widths, drag_bottom_edge, drag_right_edge_in_steps, open_wide_padded_window,
+    answered_frame_widths, drag_bottom_edge, drag_right_edge_in_steps, drag_right_then_bottom_edge,
+    open_wide_padded_window,
 };
+use openlde_end_to_end_testing::TestWindow;
 use resize_support::settle;
 use title_bar_actions_support::{DRAG_DOWN, frame_of, start_desktop};
 use unanswered::{TITLE, answer_every_configure_with};
@@ -79,5 +81,31 @@ fn a_bottom_edge_drag_keeps_a_wide_padded_window_width() {
         (first.is_some_and(|width| width > DESKTOP_WIDTH), steady),
         (true, true),
         "after a drag of the bottom edge only, every committed frame of the padded window {started:?} must keep the width of the first one, which is wider than the {DESKTOP_WIDTH} pixel desktop; the committed frame widths and configures were {widths:?}"
+    );
+}
+
+#[test]
+fn a_late_right_edge_commit_after_a_bottom_edge_drag_still_fits() {
+    let mut desktop = start_desktop("resize-late-edges").expect("start the compositor");
+    connect_removable_output(&desktop).expect("connect the narrow and the second output");
+    let window: TestWindow =
+        drag_right_then_bottom_edge(&mut desktop).expect("drag the right edge, then the bottom");
+    disconnect_removable_output(&desktop).expect("unplug the second output");
+    settle(&mut desktop).expect("follow the removal");
+    let first = desktop
+        .client
+        .answer_held_configure(&window, (-PADDING, 0))
+        .expect("answer the held right edge configure first");
+    settle(&mut desktop).expect("let the compositor react to the late commit");
+    let later = answer_every_configure_with(&mut desktop, &window, (-PADDING, 0));
+    let frame = frame_of(&desktop.running, TITLE).expect("read the final frame");
+
+    let corrective = later
+        .iter()
+        .any(|&(width, _)| width + PADDING <= REMAINING_WIDTH);
+    assert_eq!(
+        (corrective, frame.x + frame.width <= REMAINING_WIDTH),
+        (true, true),
+        "after the held right edge configure {first:?} was committed past the bottom edge drag and the unplug, the compositor must send a configure narrow enough for the {REMAINING_WIDTH} pixel output with the {PADDING} pixel padding; the later configures were {later:?} and the final frame {frame:?} must end at most at {REMAINING_WIDTH}"
     );
 }

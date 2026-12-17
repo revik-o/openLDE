@@ -12027,8 +12027,19 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1148-round-1.md follow-up 1: axis_excess uses the newest drag's edges, not the edges of the answered configure; a right-edge drag, then a bottom-edge drag before the client commits, then an unplug, leaves the late right-edge commit's width un-narrowed. Use the edges the answered configure carries."
     },
     {

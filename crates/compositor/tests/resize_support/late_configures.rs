@@ -3,9 +3,9 @@ use std::iter::repeat_with;
 use openlde_end_to_end_testing::{ResizeEdge, TestWindow};
 
 use crate::resize_support::{CONTENT, settle};
-use crate::title_bar_actions_support::{TitleBarDesktop, frame_of};
+use crate::title_bar_actions_support::{DRAG_DOWN, TitleBarDesktop, frame_of};
 use crate::unanswered::TITLE;
-use crate::unplugged::{open_client_decorated, start_resize};
+use crate::unplugged::{drag_padded_right_edge, open_client_decorated, start_resize};
 
 const WIDER_THAN_DESKTOP: u32 = 1950;
 const STEPS: i32 = 2;
@@ -14,6 +14,7 @@ const MOST_ANSWERS: usize = 8;
 type Committed = (Option<i32>, (i32, i32));
 
 pub const STEP_TRAVEL: i32 = 500;
+const ONTO_SECONDARY: i32 = 600;
 
 pub fn drag_right_edge_in_steps(desktop: &mut TitleBarDesktop) -> Option<TestWindow> {
     let window = open_client_decorated(desktop, CONTENT.0.cast_unsigned())?;
@@ -66,4 +67,10 @@ pub fn answered_frame_widths(
     .map_while(|width| width)
     .take(MOST_ANSWERS)
     .collect()
+}
+
+pub fn drag_right_then_bottom_edge(desktop: &mut TitleBarDesktop) -> Option<TestWindow> {
+    let window = drag_padded_right_edge(desktop, ONTO_SECONDARY)?;
+    drag_bottom_edge(desktop, &window, DRAG_DOWN)?;
+    Some(window)
 }

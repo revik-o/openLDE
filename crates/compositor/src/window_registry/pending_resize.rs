@@ -111,14 +111,14 @@ impl PendingResize {
         toplevel: &ToplevelSurface,
         (frame, bounds): (Rectangle, Rectangle),
     ) {
+        let ((_, answered_edges), answered) = self.answered_configure();
         let excess = Size::new(
-            axis_excess(frame.width, bounds.width, self.edges.horizontal),
-            axis_excess(frame.height, bounds.height, self.edges.vertical),
+            axis_excess(frame.width, bounds.width, answered_edges.horizontal),
+            axis_excess(frame.height, bounds.height, answered_edges.vertical),
         );
         if excess == Size::default() {
             return;
         }
-        let answered = self.answered_size();
         let fitted = Size::new(
             fitted_length(self.sent.width, answered.width, excess.width),
             fitted_length(self.sent.height, answered.height, excess.height),
@@ -161,10 +161,10 @@ impl PendingResize {
         Some((anchor, allowed))
     }
 
-    fn answered_size(&self) -> Size {
+    fn answered_configure(&self) -> Configured {
         self.answered
             .or_else(|| self.unanswered.front().map(|&(_, configured)| configured))
-            .map_or(self.sent, |(_, size)| size)
+            .unwrap_or(((self.frame, self.edges), self.sent))
     }
 
     fn answer(&mut self) -> Option<Configured> {
