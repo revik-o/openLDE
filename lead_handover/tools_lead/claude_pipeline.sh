@@ -13,7 +13,7 @@ for stage in "$@"; do
     implement) role implementer claude-sonnet-5-5 "$task: implement the brief so all tests pass with -- --include-ignored; update the crate page and its public-interface block. Do not edit tests." || exit 2 ;;
     step_b) role implementer claude-sonnet-5-5 "$task, step B of its order of work. Do not edit tests." || exit 2 ;;
     step_c) role test_author claude-sonnet-5-5 "$task, step C of its order of work: move every copy to the helper. Assertions and deadlines stay." || exit 3 ;;
-    enable) step scripts/lead_task --author "$author" enable $task; git add -A; git commit -q -m "$task: acceptance tests enabled (ADR-0019)" 2>/dev/null; true ;;
+    enable) step scripts/lead_task --author "$author" enable $task || { git checkout -q -- crates; exit 5; }; git add -A; git commit -q -m "$task: acceptance tests enabled (ADR-0019)" 2>/dev/null; true ;;
     review) OPENLDE_SAME_VENDOR_REVIEW=Q-0028 role reviewer claude-opus-5-5 "$task, review, diff base: main (git diff main...HEAD). Q-0028 (human, B): Claude Opus reviews Claude Sonnet. Apply the reviewer bar in your role prompt (Q-0019)." || exit 4 ;;
     review_cross) step scripts/run_role reviewer "$task, review, diff base: main (git diff main...HEAD). Claude Sonnet wrote the tests and the code. Apply the reviewer bar in your role prompt (Q-0019). $note" || exit 4; step scripts/lead_task --author "$author" route $task reviewer ;;
   esac

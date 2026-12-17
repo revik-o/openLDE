@@ -1,5 +1,7 @@
 - [Report what the user can run](report-what-the-user-can-run.md) — updates say what runs on screen; tell them when T-1064 (login screen install), the M1 checklist, the dock and gestures are ready for manual tests
 - [Limit parallel role runs](limit-parallel-role-runs.md) — at most two agents at once; more makes timing tests fail
-- [CPU cap when the user works](cpu-cap-when-user-works.md) — two tasks, 2 cores each (taskset -c 8-9 / 10-11, nice 19), until the user says done
+- [CPU cap when the user works](cpu-cap-when-user-works.md) — since 2026-12-16: two pipelines at once, 2 cores each (taskset -c 8-9 / 10-11, nice 19)
 - [Lead autonomy](lead-autonomy-claude-only.md) — pick tasks and merge to main freely; since 2026-12-13 Codex and agy are available again (cross-vendor review); helper scripts in .tools/lead/
 - [Run pipelines as background tasks](run-pipelines-as-background-tasks.md) — one run_in_background call per pipeline; no pgrep watchers; check main before roadmap commits
+- [No Gemini; Claude subagents](no-gemini-use-claude-subagents.md) — never use agy; Codex sandbox cannot run compositor tests; while the claude CLI is limited, implement with Sonnet subagents, review with Opus subagents
+- [Never share target/ across worktrees](never-share-target-dir-across-worktrees.md) — shared CARGO_TARGET_DIR links stale workspace crates; warm per-worktree targets with cp -al minus workspace files

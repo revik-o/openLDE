@@ -25,4 +25,5 @@ When the user works on the laptop (Intel Core Ultra 7 255U, 14 CPUs), agent work
 - The cap lasts until the user says they are done. The 2026-12-10 block ended when they paused the session until the week of 2026-12-14; when work resumes, ask in one line whether they are using the laptop before taking more than these cores.
 - The older systemd way (`systemctl --user set-property --runtime <unit> CPUQuota=...`) also caps the Claude app's own interface, and quota throttling stalls timing tests.
 
+- On 2026-12-16 the user said agents may use 2 cores, then that two pipelines may run at once: two tasks, `taskset -c 8-9` and `taskset -c 10-11`, nice 19.
 Related: [[limit-parallel-role-runs]].

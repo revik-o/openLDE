@@ -18,3 +18,5 @@ Start each task's pipeline (`.tools/lead/claude_pipeline.sh <T-ID> <stages...>`)
 - Run `scripts/check` before committing roadmap edits on main; a red stage there stops every running role. Judge `scripts/check_roadmap` by its exit status, never by `tail -1`: its errors print above the summary line (T-1130 slipped through that way).
 
 Related: [[lead-autonomy-claude-only]].
+
+On 2026-12-16/17 subagents started `until ! pgrep -f "scripts/check"` watchers. Each matched its own command line and looped for 1.5–2 hours after its agent had finished; the user noticed. Every subagent prompt must now say: run checks in the foreground or as one run_in_background command; never start a pgrep, sleep or until watcher loop; nothing may keep running after the final report.
