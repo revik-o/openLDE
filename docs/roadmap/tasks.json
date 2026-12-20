@@ -12318,7 +12318,8 @@
       "acceptance_tests": [
         "crates/compositor/tests/image_copy_capture.rs::two_sessions_on_one_output_share_one_render",
         "crates/compositor/tests/image_copy_capture.rs::repeated_captures_of_the_second_output_report_only_changed_damage",
-        "crates/compositor/tests/image_copy_capture.rs::a_buffer_with_padded_rows_matches_the_rendered_output"
+        "crates/compositor/tests/image_copy_capture.rs::a_buffer_with_padded_rows_matches_the_rendered_output",
+        "crates/compositor/tests/image_copy_capture.rs::a_session_gets_damage_since_its_own_last_frame"
       ],
       "files": [
         "crates/compositor/src/capture/",
