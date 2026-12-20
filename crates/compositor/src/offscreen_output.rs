@@ -1,5 +1,7 @@
+use std::collections::BTreeMap;
+
 use bon::Builder;
-use openlde_window_management::{OutputRecord, Rectangle};
+use openlde_window_management::{OutputIdentifier, OutputRecord, Rectangle};
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::RenderElementStates;
@@ -27,6 +29,8 @@ pub(crate) struct OffscreenOutput {
     background_colour: [u8; 4],
     #[builder(skip)]
     canvas: Option<Canvas>,
+    #[builder(skip)]
+    screens: BTreeMap<OutputIdentifier, Canvas>,
 }
 
 #[derive(Builder)]
@@ -76,7 +80,7 @@ impl OffscreenOutput {
         let kept = self
             .canvas
             .take()
-            .filter(|canvas| canvas.size == size && canvas.scale.total_cmp(&output.scale).is_eq());
+            .filter(|canvas| canvas.fits(size, output.scale));
         let mut canvas = match kept {
             Some(canvas) => canvas,
             None => Canvas::new(size, output.scale, self.background())?,
@@ -104,19 +108,34 @@ impl OffscreenOutput {
     }
 
     pub(crate) fn render_screen(
-        &self,
+        &mut self,
+        (identifier, (origin, size, scale)): (OutputIdentifier, ScreenArea),
         scene: &Scene,
-        area: ScreenArea,
     ) -> Result<CapturedFrame, CompositorError> {
-        let (mut canvas, mapping, damage, _) = self.draw_screen(scene, area)?;
+        let kept = self
+            .screens
+            .remove(&identifier)
+            .filter(|canvas| canvas.fits(size, scale));
+        let mut canvas = match kept {
+            Some(canvas) => canvas,
+            None => Canvas::new(size, scale, self.background())?,
+        };
+        let (mapping, damage, _) = canvas.draw(Some(scene), origin)?;
         let pixels = canvas.pixels(&mapping)?;
-        let signed = |length: i32| u32::try_from(length).map_err(|_| CompositorError::Unavailable);
-        Ok(CapturedFrame::builder()
-            .width(signed(canvas.size.w)?)
-            .height(signed(canvas.size.h)?)
+        let unsigned =
+            |length: i32| u32::try_from(length).map_err(|_| CompositorError::Unavailable);
+        let frame = CapturedFrame::builder()
+            .width(unsigned(canvas.size.w)?)
+            .height(unsigned(canvas.size.h)?)
             .pixels(pixels)
             .damage(damage)
-            .build())
+            .build();
+        self.screens.insert(identifier, canvas);
+        Ok(frame)
+    }
+
+    pub(crate) fn forget_screen(&mut self, identifier: OutputIdentifier) {
+        self.screens.remove(&identifier);
     }
 
     fn draw_screen(
@@ -138,6 +157,10 @@ impl OffscreenOutput {
 }
 
 impl Canvas {
+    fn fits(&self, size: Size<i32, Physical>, scale: f64) -> bool {
+        self.size == size && self.scale.total_cmp(&scale).is_eq()
+    }
+
     fn new(
         size: Size<i32, Physical>,
         scale: f64,

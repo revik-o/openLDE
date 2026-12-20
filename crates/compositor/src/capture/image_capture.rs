@@ -3,6 +3,7 @@ use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::wayland::image_capture_source::OutputCaptureSourceState;
 use smithay::wayland::image_copy_capture::{Frame, ImageCopyCaptureState, Session, SessionRef};
 
+use super::delivery_record::DeliveryRecord;
 use crate::compositor_state::HeadlessState;
 
 pub(crate) type PendingCapture = (SessionRef, Frame);
@@ -15,6 +16,8 @@ pub(crate) struct ImageCapture {
     pub(super) sessions: Vec<Session>,
     #[builder(default)]
     pub(super) pending: Vec<PendingCapture>,
+    #[builder(default)]
+    pub(super) delivered: DeliveryRecord,
 }
 
 impl ImageCapture {

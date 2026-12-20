@@ -17,7 +17,13 @@ use smithay::wayland::image_copy_capture::{
 use super::image_capture::PendingCapture;
 use super::shm_copy::copy_into_buffer;
 use crate::compositor_state::HeadlessState;
+use crate::scene::Scene;
 use crate::{CapturedFrame, CompositorError};
+
+type Damage = Vec<Rectangle<i32, BufferCoordinates>>;
+type BatchKey = (Option<OutputIdentifier>, bool);
+type Batch = (BatchKey, Vec<PendingCapture>);
+type RenderedCapture = Result<(CapturedFrame, Damage), CompositorError>;
 
 const OFFERED_FORMATS: [Format; 2] = [Format::Argb8888, Format::Xrgb8888];
 
@@ -48,7 +54,6 @@ impl ImageCopyCaptureHandler for HeadlessState {
 
     fn frame(&mut self, session: &SessionRef, frame: Frame) {
         self.image_capture.pending.push((session.clone(), frame));
-        self.answer_pending_captures();
     }
 
     fn frame_aborted(&mut self, frame: FrameRef) {
@@ -70,34 +75,61 @@ impl HeadlessState {
             return;
         }
         let presented = Duration::from(self.clock.now());
-        take(&mut self.image_capture.pending)
+        let batches = take(&mut self.image_capture.pending)
             .into_iter()
-            .for_each(|capture| self.deliver_capture(capture, presented));
+            .map(|capture| (self.batch_key(&capture.0), capture))
+            .fold(Vec::new(), group_by_key);
+        batches
+            .into_iter()
+            .for_each(|batch| self.deliver_batch(batch, presented));
     }
 
-    fn deliver_capture(&mut self, (session, frame): PendingCapture, presented: Duration) {
-        match self.render_source(&session) {
-            Ok(rendered) => match copy_into_buffer(&frame.buffer(), &rendered) {
-                Ok(()) => frame.success(Transform::Normal, whole(&rendered), presented),
-                Err(reason) => frame.fail(reason),
-            },
-            Err(_) => frame.fail(CaptureFailureReason::Unknown),
-        }
+    fn batch_key(&self, session: &SessionRef) -> BatchKey {
+        (
+            self.source_identifier(&session.source()),
+            session.draw_cursor(),
+        )
     }
 
-    fn render_source(&mut self, session: &SessionRef) -> Result<CapturedFrame, CompositorError> {
-        let identifier = self
-            .source_identifier(&session.source())
-            .ok_or(CompositorError::Unavailable)?;
+    fn deliver_batch(&mut self, (key, captures): Batch, presented: Duration) {
+        let identifier = key.0;
+        let previous = self.image_capture.delivered.take(identifier);
+        let Ok((image, shared)) = self.render_batch(key) else {
+            captures
+                .into_iter()
+                .for_each(|(_, frame)| frame.fail(CaptureFailureReason::Unknown));
+            self.image_capture.delivered.store(identifier, &[]);
+            return;
+        };
+        let delivered: Vec<SessionRef> = captures
+            .into_iter()
+            .filter_map(|(session, frame)| {
+                let damage = damage_for(&previous, &session, (&image, &shared));
+                deliver(frame, (&image, &damage), presented).then_some(session)
+            })
+            .collect();
+        self.image_capture.delivered.store(identifier, &delivered);
+    }
+
+    fn render_batch(&mut self, (identifier, draw_cursor): BatchKey) -> RenderedCapture {
+        let identifier = identifier.ok_or(CompositorError::Unavailable)?;
         if self.outputs.primary_identifier() == Some(identifier) {
-            return self.render_offscreen();
+            let rendered = self.render_offscreen()?;
+            let damage = whole(&rendered);
+            return Ok((rendered, damage));
         }
         let area = self
             .screen_area(identifier)
             .ok_or(CompositorError::Unavailable)?;
-        let mut scene = self.scene();
-        scene.pointer = scene.pointer.filter(|_| session.draw_cursor());
-        self.offscreen.render_screen(&scene, area)
+        let mut scene = Scene::assemble(
+            (&self.windows, &self.title_bars, &self.shadows),
+            &self.cursor,
+            self.pointer_location,
+        );
+        scene.pointer = scene.pointer.filter(|_| draw_cursor);
+        let rendered = self.offscreen.render_screen((identifier, area), &scene)?;
+        let damage = changed(&rendered);
+        Ok((rendered, damage))
     }
 
     pub(crate) fn refresh_capture_constraints(&mut self) {
@@ -109,6 +141,7 @@ impl HeadlessState {
         self.image_capture
             .pending
             .retain(|(session, _)| session.alive());
+        self.image_capture.delivered.prune();
     }
 
     fn refresh_session(&self, session: &Session) -> bool {
@@ -140,7 +173,53 @@ impl HeadlessState {
     }
 }
 
-fn whole(rendered: &CapturedFrame) -> Vec<Rectangle<i32, BufferCoordinates>> {
+fn deliver(frame: Frame, (image, damage): (&CapturedFrame, &Damage), presented: Duration) -> bool {
+    match copy_into_buffer(&frame.buffer(), image) {
+        Ok(()) => {
+            frame.success(Transform::Normal, damage.clone(), presented);
+            true
+        }
+        Err(reason) => {
+            frame.fail(reason);
+            false
+        }
+    }
+}
+
+fn damage_for(
+    previous: &[SessionRef],
+    session: &SessionRef,
+    (image, shared): (&CapturedFrame, &Damage),
+) -> Damage {
+    if previous.contains(session) {
+        shared.clone()
+    } else {
+        whole(image)
+    }
+}
+
+fn group_by_key(mut batches: Vec<Batch>, (key, capture): (BatchKey, PendingCapture)) -> Vec<Batch> {
+    match batches.iter_mut().find(|(known, _)| *known == key) {
+        Some((_, captures)) => captures.push(capture),
+        None => batches.push((key, vec![capture])),
+    }
+    batches
+}
+
+fn changed(rendered: &CapturedFrame) -> Damage {
+    rendered
+        .damage()
+        .iter()
+        .map(|region| {
+            Rectangle::new(
+                (region.x, region.y).into(),
+                (region.width, region.height).into(),
+            )
+        })
+        .collect()
+}
+
+fn whole(rendered: &CapturedFrame) -> Damage {
     let size = (
         i32::try_from(rendered.width()).unwrap_or_default(),
         i32::try_from(rendered.height()).unwrap_or_default(),

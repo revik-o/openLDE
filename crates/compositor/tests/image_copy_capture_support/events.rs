@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use bon::Builder;
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_output::WlOutput;
@@ -16,13 +18,16 @@ use wayland_protocols::ext::image_copy_capture::v1::client::{
     ext_image_copy_capture_session_v1::{Event as SessionEvent, ExtImageCopyCaptureSessionV1},
 };
 
-use super::{Constraints, Finish};
+use super::{Constraints, DamageRegion, Finish};
 
 #[derive(Builder)]
 pub struct CaptureEvents {
     pub constraints: Constraints,
     pub constraints_complete: bool,
-    pub finish: Option<Finish>,
+    #[builder(default)]
+    pub finishes: HashMap<usize, Finish>,
+    #[builder(default)]
+    pub damage: HashMap<usize, Vec<DamageRegion>>,
 }
 
 delegate_noop!(CaptureEvents: ignore WlOutput);
@@ -55,20 +60,32 @@ impl Dispatch<ExtImageCopyCaptureSessionV1, ()> for CaptureEvents {
     }
 }
 
-impl Dispatch<ExtImageCopyCaptureFrameV1, ()> for CaptureEvents {
+impl Dispatch<ExtImageCopyCaptureFrameV1, usize> for CaptureEvents {
     fn event(
         state: &mut Self,
         _: &ExtImageCopyCaptureFrameV1,
         event: FrameEvent,
-        (): &(),
+        slot: &usize,
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
         match event {
-            FrameEvent::Ready => state.finish = Some(Finish::Ready),
+            FrameEvent::Damage {
+                x,
+                y,
+                width,
+                height,
+            } => state
+                .damage
+                .entry(*slot)
+                .or_default()
+                .push((x, y, width, height)),
+            FrameEvent::Ready => {
+                state.finishes.insert(*slot, Finish::Ready);
+            }
             FrameEvent::Failed { reason } => {
                 let reason = reason.into_result().unwrap_or(FailureReason::Unknown);
-                state.finish = Some(Finish::Failed(reason));
+                state.finishes.insert(*slot, Finish::Failed(reason));
             }
             _ => {}
         }

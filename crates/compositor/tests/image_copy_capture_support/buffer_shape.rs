@@ -6,6 +6,8 @@ pub struct BufferShape {
     pub width: u32,
     pub height: u32,
     pub format: Format,
+    #[builder(default)]
+    pub row_padding: u32,
 }
 
 impl BufferShape {
@@ -22,6 +24,15 @@ impl BufferShape {
             .width(self.width + 1)
             .height(self.height + 1)
             .format(self.format)
+            .build()
+    }
+
+    pub fn with_row_padding(self, row_padding: u32) -> Self {
+        Self::builder()
+            .width(self.width)
+            .height(self.height)
+            .format(self.format)
+            .row_padding(row_padding)
             .build()
     }
 }

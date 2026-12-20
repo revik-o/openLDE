@@ -25,6 +25,7 @@ impl HeadlessState {
         let name = output.name();
         self.retired_outputs.retire(output, global);
         self.headless_screens.forget(identifier);
+        self.offscreen.forget_screen(identifier);
         self.follow_primary_capture();
         if let Some(removed) = area_of(&before, identifier) {
             self.end_displaced_move(removed);

@@ -1,9 +1,9 @@
 use std::fmt::Debug;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use openlde_compositor::{CompositorError, RunningCompositor};
+use openlde_compositor::CompositorError;
 use openlde_end_to_end_testing::{TestClient, TestWindow};
-use openlde_window_management::Rectangle;
-use wayland_client::protocol::wl_shm::Format;
 use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::FailureReason;
 
 mod image_copy_capture_support;
@@ -26,22 +26,20 @@ mod temporary_compositor;
 mod title_bar_actions_support;
 
 use image_copy_capture_support::{
-    BACKGROUND_COLOUR, BufferShape, CaptureClient, FrameOutcome, PRIMARY_SIZE,
-    PRIMARY_WINDOW_COLOUR, SECOND_SIZE, SECOND_WINDOW_COLOUR, captured_rgb, count_rgb,
-    first_difference, start_second_output_scene, top_window_geometry,
+    BACKGROUND_COLOUR, BufferShape, CaptureClient, FrameOutcome, OwnDamage, PADDING_SENTINEL,
+    PRIMARY_WINDOW_COLOUR, SECOND_SIZE, SECOND_WINDOW_COLOUR, assert_capture_globals_advertised,
+    assert_matches_render, captured_rgb, count_rgb, damage_covers, damaged_area, first_difference,
+    grow_window, observe_own_damage, padding_bytes, pixel_bytes, rgb, second_output_point,
+    start_counted_compositor, start_second_output_scene, top_window_geometry,
 };
 use render_windows_support::open_coloured_window;
 use support::start_compositor;
 use temporary_compositor::TemporaryCompositor;
+use title_bar_actions_support::dispatch_until;
 
+const ROW_PADDING: u32 = 64;
 const LOWER_COLOUR: [u8; 4] = [200, 40, 60, 255];
 const UPPER_COLOUR: [u8; 4] = [30, 180, 90, 255];
-const CAPTURE_GLOBALS: [&str; 4] = [
-    "wl_output",
-    "wl_shm",
-    "ext_output_image_capture_source_manager_v1",
-    "ext_image_copy_capture_manager_v1",
-];
 
 type Scene = (TemporaryCompositor, TestClient, [TestWindow; 2]);
 
@@ -54,48 +52,6 @@ fn start_scene(name: &str) -> Result<Scene, CompositorError> {
     let upper = open_coloured_window(&mut client, UPPER_COLOUR)
         .map_err(|_| CompositorError::Unavailable)?;
     Ok((running, client, [lower, upper]))
-}
-
-fn assert_capture_globals_advertised(client: &TestClient) {
-    let advertised = client.global_interfaces().unwrap_or_default();
-    let missing: Vec<&str> = CAPTURE_GLOBALS
-        .into_iter()
-        .filter(|name| !advertised.iter().any(|global| global == name))
-        .collect();
-    assert_eq!(
-        missing,
-        Vec::<&str>::new(),
-        "the compositor must advertise the capture globals"
-    );
-}
-
-fn assert_matches_render(running: &RunningCompositor, outcome: &FrameOutcome, format: Format) {
-    assert_eq!(
-        outcome.failure(),
-        None,
-        "a correctly sized capture must end with ready"
-    );
-    let rendered = running.render_frame().ok();
-    assert!(rendered.is_some(), "the output must render a frame");
-    assert!(
-        outcome.ready_bytes().is_some(),
-        "a ready frame carries the copied bytes"
-    );
-    let (Some(rendered), Some(bytes)) = (rendered, outcome.ready_bytes()) else {
-        return;
-    };
-    assert_eq!(
-        u32::try_from(bytes.len()).ok(),
-        Some(rendered.width() * rendered.height() * 4),
-        "the buffer must hold {} x {} pixels of four bytes",
-        rendered.width(),
-        rendered.height()
-    );
-    assert_eq!(
-        first_difference(&rendered, bytes, format),
-        None,
-        "every captured pixel must equal the rendered pixel (x, y, rendered, captured)"
-    );
 }
 
 #[test]
@@ -174,16 +130,6 @@ fn an_oversized_buffer_fails_the_frame() {
     .expect("run the scenario");
 }
 
-fn rgb([red, green, blue, _]: [u8; 4]) -> [u8; 3] {
-    [red, green, blue]
-}
-
-fn second_output_point(window: Rectangle) -> Option<(u32, u32)> {
-    let x = u32::try_from(window.x + window.width / 2 - PRIMARY_SIZE.0.cast_signed()).ok()?;
-    let y = u32::try_from(window.y + window.height / 2).ok()?;
-    Some((x, y))
-}
-
 #[test]
 fn capturing_the_second_output_shows_its_own_windows() {
     let (running, probe, _windows) =
@@ -222,5 +168,127 @@ fn capturing_the_second_output_shows_its_own_windows() {
             Some(BACKGROUND_COLOUR),
         ),
         "the capture must show the second window at {inside:?}, no pixel of the primary window, and the background in both corners"
+    );
+}
+
+#[test]
+fn two_sessions_on_one_output_share_one_render() {
+    let passes = Arc::new(AtomicUsize::new(0));
+    let running = start_counted_compositor("capture-shared", &passes).expect("start");
+    let mut client = TestClient::connect(running.socket_path()).expect("connect a client");
+    let window = open_coloured_window(&mut client, LOWER_COLOUR).expect("open a window");
+    window.request_frame_callback();
+    window.request_presentation_feedback();
+    dispatch_until(&mut client, || true);
+    let mut capture =
+        CaptureClient::connect_sessions(running.socket_path(), (0, 2)).expect("open two sessions");
+    let shape = capture.constraints().full_shape().expect("a shm format");
+    let before = passes.load(Ordering::SeqCst);
+
+    let outcomes = capture.capture_together(shape).expect("run both captures");
+
+    let rendered_passes = passes.load(Ordering::SeqCst) - before;
+    let [first, second]: [FrameOutcome; 2] = outcomes.try_into().ok().expect("two outcomes");
+    assert_eq!(
+        (first.failure(), second.failure()),
+        (None, None),
+        "both sessions must end with ready"
+    );
+    assert_eq!(
+        first.ready_bytes(),
+        second.ready_bytes(),
+        "both sessions must receive identical pixels"
+    );
+    assert_eq!(
+        rendered_passes, 1,
+        "two frames queued for one output must cost one render and one frame feedback"
+    );
+    let answered = || window.frame_callback_done() && window.presentation_feedback().is_some();
+    assert!(
+        dispatch_until(&mut client, answered),
+        "the window on the captured output must receive its frame callback and presentation feedback"
+    );
+}
+
+#[test]
+fn repeated_captures_of_the_second_output_report_only_changed_damage() {
+    let (running, mut client, [_, window]) =
+        start_second_output_scene("capture-damage").expect("start the two output scene");
+    let mut capture = CaptureClient::connect_to_output(running.socket_path(), 1)
+        .expect("open a session on the second output");
+    let shape = capture.constraints().full_shape().expect("a shm format");
+    let first = capture.capture(shape).expect("run the first capture");
+    assert_eq!(
+        first.failure(),
+        None,
+        "the first capture must end with ready"
+    );
+    let grown = grow_window(&running, &mut client, &window).expect("the window must grow");
+    let inside = second_output_point(grown).expect("the window lies on the second output");
+
+    let second = capture.capture(shape).expect("run the second capture");
+
+    let (width, height) = SECOND_SIZE;
+    assert_eq!(
+        second.failure(),
+        None,
+        "the second capture must end with ready"
+    );
+    let damage = second.damage();
+    assert_eq!(
+        (
+            damage_covers(damage, inside),
+            damage_covers(damage, (0, 0)),
+            damage_covers(damage, (width - 1, height - 1)),
+            damaged_area(damage) < i64::from(width * height) / 2,
+        ),
+        (true, false, false, true),
+        "the second frame must report the changed window at {inside:?} and not the whole output: {damage:?}"
+    );
+}
+
+#[test]
+fn a_buffer_with_padded_rows_matches_the_rendered_output() {
+    let (running, _probe, _windows) = start_scene("capture-padded").expect("start the scene");
+    let mut capture = CaptureClient::connect(running.socket_path()).expect("open a session");
+    let full = capture.constraints().full_shape().expect("a shm format");
+    let shape = full.with_row_padding(ROW_PADDING);
+
+    let outcome = capture.capture(shape).expect("run the capture");
+
+    assert_eq!(
+        outcome.failure(),
+        None,
+        "a padded buffer must end with ready"
+    );
+    let bytes = outcome.ready_bytes().expect("a ready frame carries bytes");
+    let rendered = running.render_frame().expect("render the output");
+    let row = (shape.width, ROW_PADDING);
+    let pixels = pixel_bytes(bytes, row);
+    assert_eq!(
+        u32::try_from(pixels.len()).ok(),
+        Some(shape.width * shape.height * 4),
+        "every row must hold the full output width"
+    );
+    assert_eq!(
+        first_difference(&rendered, &pixels, shape.format),
+        None,
+        "every row must equal the rendered row (x, y, rendered, captured)"
+    );
+    let padding = vec![PADDING_SENTINEL; usize::try_from(ROW_PADDING * shape.height).unwrap_or(0)];
+    assert!(
+        padding_bytes(bytes, row) == padding,
+        "the padding bytes must keep the values the client wrote"
+    );
+}
+
+#[test]
+fn a_session_gets_damage_since_its_own_last_frame() {
+    let observed = observe_own_damage("capture-own-damage").expect("run the scenario");
+
+    assert_eq!(
+        observed,
+        OwnDamage::expected(),
+        "each frame must report what changed since its session's previous frame"
     );
 }
