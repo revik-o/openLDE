@@ -1,7 +1,7 @@
-Task: none (session closed for the weekend)
-Branch: main
-Step: T-1145 and T-1149 merged; 13 tasks merged this session
-Last green commit: b396c271
-Next action: T-1055 via Q-0086 A: write the ADR that allows `unsafe` in one bounds-checked shm-copy module of the compositor (lint forbid -> deny plus one #[expect] on that module), then start T-1055; after it T-1147 (fullscreen return place), T-1150 (EGL BAD_SURFACE in nested mode)
-Blockers: T-1030 waits for Q-0082. Claude CLI limited until 2026-12-20 05:00 Europe/Kyiv; Codex cannot run compositor tests in its sandbox: implement with Sonnet subagents, review with Opus subagents (see lead/handover)
-Updated: 2026-12-17 11:50 UTC by lead (claude-opus-5-5)
+Task: T-1055 (ext-image-copy-capture for whole outputs)
+Branch: task/T-1055-ext-image-copy-capture (worktree target/worktrees/T-1055); lead on main
+Step: pipeline author -> enable -> implement -> review running (claude CLI, Sonnet writes, Opus reviews)
+Last green commit: 09c58f20 (scripts/check green at 7a66afe4's parent; lint change checked by style stage)
+Next action: when the T-1055 pipeline ends, read its review; merge with scripts/lead_task merge on core 10; then T-1147, then T-1150 (briefs written)
+Blockers: T-1030 blocked (Q-0082 B, waits for the dock). The human (2026-12-20): ONE CPU core for everything (taskset -c 10, nice 19), one pipeline at a time; Claude agents only, no Codex, no agy
+Updated: 2026-12-20 by lead (claude-opus-5-5)
