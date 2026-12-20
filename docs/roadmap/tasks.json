@@ -1486,8 +1486,9 @@
         "docs/architecture/crates/window_management.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "blocked",
+      "routing": {},
+      "notes": "Q-0082 B (human): the minimize button stays inactive until the dock (M2) exists; resume with M2."
     },
     {
       "id": "T-1031",
@@ -4069,17 +4070,20 @@
         "T-1013"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/image_copy_capture.rs::captured_frame_matches_rendered_output"
+        "crates/compositor/tests/image_copy_capture.rs::captured_frame_matches_rendered_output",
+        "crates/compositor/tests/image_copy_capture.rs::an_undersized_buffer_fails_the_frame"
       ],
       "files": [
         "crates/compositor/src/",
         "crates/compositor/Cargo.toml",
+        "crates/compositor/tests/image_copy_capture.rs",
+        "crates/compositor/tests/image_copy_capture_support/",
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
       "status": "todo",
       "routing": {},
-      "notes": "Blocked on Q-0086: Smithay 57e6972 writes into a client shm buffer only through with_buffer_contents_mut, which hands out a raw pointer; the workspace forbids unsafe (ADR-0003)."
+      "notes": "Q-0086 A, ADR-0054: one unsafe module for the shm copy; the lint is deny on main."
     },
     {
       "id": "T-1056",
