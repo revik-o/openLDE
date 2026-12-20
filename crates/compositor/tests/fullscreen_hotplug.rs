@@ -42,6 +42,7 @@ mod unplugged_request;
 
 use hotplug::{
     covering_after_a_neighbour_grew, covering_after_its_own_output_shrank,
+    floating_again_when_the_output_returns_after_leaving,
     maximized_again_when_the_output_returns_after_leaving, maximized_left_after_a_later_request,
     maximized_left_after_a_neighbour_shift, maximized_left_after_both_outputs_returned,
 };
@@ -122,5 +123,16 @@ fn leaving_fullscreen_while_the_return_output_is_unplugged_returns_there_when_it
     assert_eq!(
         actual, expected,
         "(((configured fullscreen, maximized), (fullscreen, frame, configured size)) after unset_fullscreen while the first output is unplugged, the same once the first output is back) for a window maximized on the first output and fullscreen on the second: it must be maximized on the second output, then maximized on the returned first output"
+    );
+}
+
+#[test]
+fn a_floating_window_leaving_fullscreen_while_its_output_is_unplugged_returns_there() {
+    let (actual, expected) = floating_again_when_the_output_returns_after_leaving()
+        .expect("unplug the first output of a floating window made fullscreen on the second, leave, reconnect it");
+
+    assert_eq!(
+        actual, expected,
+        "((configured fullscreen, maximized), (fullscreen, frame, configured size)) once the first output is back after unset_fullscreen while it was unplugged, for a window floating on the first output and fullscreen on the second: it must be floating on the returned first output at the same offset from its origin and with the same size"
     );
 }

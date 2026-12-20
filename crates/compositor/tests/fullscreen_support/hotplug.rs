@@ -1,14 +1,16 @@
 use openlde_window_management::{OutputIdentifier, OutputRecord, Rectangle};
 
 use crate::fullscreen_support::seen::Seen;
-use crate::fullscreen_support::two_outputs::{TwoOutputs, open_records, open_two_outputs};
+use crate::fullscreen_support::two_outputs::{TITLE, TwoOutputs, open_records, open_two_outputs};
 use crate::fullscreen_support::{Covering, await_seen, covering_of, covers, restored_seen};
 use crate::output_hotplug_support::records::output;
+use crate::output_hotplug_support::window_driver::drag_to;
 
 const FIRST: (u32, u32) = (1280, 800);
 const SECOND: (u32, u32) = (1024, 768);
 const THIRD: (u32, u32) = (1440, 900);
 const SCREENS: [(u32, u32); 3] = [FIRST, SECOND, THIRD];
+const OFFSET_IN_FIRST: (i32, i32) = (300, 150);
 const GROWN: (u32, u32) = (1920, 1080);
 const SHRUNK: (u32, u32) = (600, 500);
 
@@ -133,6 +135,29 @@ pub fn maximized_again_when_the_output_returns_after_leaving() -> Scenario<(Seen
     let returned = restored_seen(area(SECOND.0, FIRST), true);
     let back = await_seen(|| desktop.observe(), |seen| *seen == returned);
     Some(((left, back), (on_remaining, returned)))
+}
+
+pub fn floating_again_when_the_output_returns_after_leaving() -> Scenario<Seen> {
+    let mut desktop = open_two_outputs()?;
+    let floating = drag_to(
+        &desktop.running,
+        (&mut desktop.client, &desktop.window),
+        (TITLE, OFFSET_IN_FIRST),
+    )?;
+    ((floating.x, floating.y) == OFFSET_IN_FIRST).then_some(())?;
+    ask_for(&mut desktop, 2, area(FIRST.0, SECOND))?;
+    unplug(&desktop, 1)?;
+    covering_once(&mut desktop, area(0, SECOND));
+    desktop.client.request_unfullscreen(&desktop.window).ok()?;
+    await_seen(|| desktop.observe(), |seen| !seen.0.0);
+    replug(&desktop, (1, FIRST))?;
+    let returned = Rectangle {
+        x: floating.x + SECOND.0.cast_signed(),
+        ..floating
+    };
+    let expected = restored_seen(returned, false);
+    let seen = await_seen(|| desktop.observe(), |seen| *seen == expected);
+    Some((seen, expected))
 }
 
 fn covering_after_first_resized(
