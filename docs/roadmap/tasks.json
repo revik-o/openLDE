@@ -12129,6 +12129,30 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1055-round-1.md follow-up 1: every output source gets the primary output's size and picture; render each source's own output (as headless_screens.rs does for present_output), or stop sessions for other outputs."
+    },
+    {
+      "id": "T-1152",
+      "title": "A capture into a buffer larger than the rendered frame fails instead of filling a corner",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1055"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/image_copy_capture.rs::an_oversized_buffer_fails_the_frame"
+      ],
+      "files": [
+        "crates/compositor/src/capture/",
+        "crates/compositor/tests/image_copy_capture.rs",
+        "crates/compositor/tests/image_copy_capture_support/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1055-round-2.md follow-up 1: shm_copy.rs place accepts a buffer at least as large as the frame; require the buffer size to equal the rendered size and fail with buffer_constraints otherwise."
     }
   ]
 }
