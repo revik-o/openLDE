@@ -160,6 +160,19 @@ pub fn floating_again_when_the_output_returns_after_leaving() -> Scenario<Seen> 
     Some((seen, expected))
 }
 
+pub fn maximized_again_when_the_only_output_returns_after_leaving() -> Scenario<Seen> {
+    let mut desktop = open_records(vec![output(1, FIRST)], [FIRST, FIRST])?;
+    maximize_on_first(&mut desktop)?;
+    ask_for(&mut desktop, 1, area(0, FIRST))?;
+    unplug(&desktop, 1)?;
+    desktop.client.request_unfullscreen(&desktop.window).ok()?;
+    await_seen(|| desktop.observe(), |seen| !seen.0.0);
+    replug(&desktop, (1, SECOND))?;
+    let expected = restored_seen(area(0, SECOND), true);
+    let seen = await_seen(|| desktop.observe(), |seen| *seen == expected);
+    Some((seen, expected))
+}
+
 fn covering_after_first_resized(
     desktop: &mut TwoOutputs,
     (width, height): (u32, u32),

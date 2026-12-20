@@ -43,6 +43,7 @@ mod unplugged_request;
 use hotplug::{
     covering_after_a_neighbour_grew, covering_after_its_own_output_shrank,
     floating_again_when_the_output_returns_after_leaving,
+    maximized_again_when_the_only_output_returns_after_leaving,
     maximized_again_when_the_output_returns_after_leaving, maximized_left_after_a_later_request,
     maximized_left_after_a_neighbour_shift, maximized_left_after_both_outputs_returned,
 };
@@ -134,5 +135,16 @@ fn a_floating_window_leaving_fullscreen_while_its_output_is_unplugged_returns_th
     assert_eq!(
         actual, expected,
         "((configured fullscreen, maximized), (fullscreen, frame, configured size)) once the first output is back after unset_fullscreen while it was unplugged, for a window floating on the first output and fullscreen on the second: it must be floating on the returned first output at the same offset from its origin and with the same size"
+    );
+}
+
+#[test]
+fn leaving_fullscreen_with_no_output_connected_returns_when_the_output_comes_back() {
+    let (actual, expected) = maximized_again_when_the_only_output_returns_after_leaving()
+        .expect("unplug the only output of a fullscreen window, leave, reconnect it");
+
+    assert_eq!(
+        actual, expected,
+        "((configured fullscreen, maximized), (fullscreen, frame, configured size)) once the only output is back as a 1024x768 output after unset_fullscreen while no output was connected, for a window maximized on the 1280x800 output and fullscreen on it: it must be maximized on the returned output with its new usable area, not fullscreen and not at the old size"
     );
 }

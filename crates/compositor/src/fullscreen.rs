@@ -146,13 +146,14 @@ impl HeadlessState {
             .fullscreen_outputs(window)
             .and_then(|(_, output)| self.area_named(&output));
         let returned = saved.or_else(|| self.outputs.primary_area(OutputLayout::logical_geometry));
-        if let Some(area) = returned
-            && let Some(usable) = self.outputs.usable_area_holding(area)
-        {
-            self.windows.update_fullscreen_place(|windows| {
-                windows.restore_fullscreen_place(window, (area, usable, saved.is_some()));
+        let usable = returned.and_then(|area| self.outputs.usable_area_holding(area));
+        self.windows
+            .update_fullscreen_place(|windows| match returned.zip(usable) {
+                Some((area, usable)) => {
+                    windows.restore_fullscreen_place(window, (area, usable, saved.is_some()));
+                }
+                None => windows.keep_fullscreen_return(window),
             });
-        }
         self.windows.restore(window);
         self.refresh_title_bars(None);
         self.announce_changes()

@@ -64,6 +64,15 @@ impl WindowList {
         Some((&place.output, &place.return_output))
     }
 
+    pub fn keep_fullscreen_return(&mut self, identifier: WindowIdentifier) {
+        if let Some(place) = self
+            .mutable_record(identifier)
+            .and_then(|record| record.fullscreen_place.as_mut())
+        {
+            place.returns_later = true;
+        }
+    }
+
     pub fn restore_fullscreen_place(
         &mut self,
         identifier: WindowIdentifier,
