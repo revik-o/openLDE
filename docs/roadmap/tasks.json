@@ -12169,6 +12169,56 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1055-round-2.md follow-up 1: shm_copy.rs place accepts a buffer at least as large as the frame; require the buffer size to equal the rendered size and fail with buffer_constraints otherwise."
+    },
+    {
+      "milestone": "M1",
+      "crate": "compositor",
+      "tier": "small",
+      "dependencies": [
+        "T-1147"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "id": "T-1153",
+      "title": "Test: a floating window returns to its unplugged output after leaving fullscreen",
+      "type": "quality",
+      "acceptance_tests": [
+        "crates/compositor/tests/fullscreen_hotplug.rs::a_floating_window_leaving_fullscreen_while_its_output_is_unplugged_returns_there"
+      ],
+      "files": [
+        "crates/compositor/tests/fullscreen_hotplug.rs",
+        "crates/compositor/tests/fullscreen_support/",
+        "crates/window_management/src/fullscreen_place.rs",
+        "docs/architecture/crates/window_management.md"
+      ],
+      "notes": "From docs/roadmap/reviews/T-1147-round-1.md follow-up 1: the floating branch of unplugged_return (offset inside the saved return area) has no test."
+    },
+    {
+      "milestone": "M1",
+      "crate": "compositor",
+      "tier": "small",
+      "dependencies": [
+        "T-1147"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "id": "T-1154",
+      "title": "Leaving fullscreen with no output connected keeps the return place",
+      "type": "bug",
+      "acceptance_tests": [
+        "crates/compositor/tests/fullscreen_hotplug.rs::leaving_fullscreen_with_no_output_connected_returns_when_the_output_comes_back"
+      ],
+      "files": [
+        "crates/compositor/src/fullscreen.rs",
+        "crates/window_management/src/",
+        "crates/compositor/tests/fullscreen_hotplug.rs",
+        "crates/compositor/tests/fullscreen_support/",
+        "docs/architecture/crates/compositor.md",
+        "docs/architecture/crates/window_management.md"
+      ],
+      "notes": "From docs/roadmap/reviews/T-1147-round-1.md follow-up 2: fullscreen.rs:149, returned is None when no output is connected, restore drops the saved place."
     }
   ]
 }
