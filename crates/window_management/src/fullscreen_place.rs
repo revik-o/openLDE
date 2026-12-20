@@ -1,6 +1,7 @@
 use bon::Builder;
 
 use crate::output_removal::{fitted, overlaps};
+use crate::output_return::ReturnPlace;
 use crate::{Rectangle, WindowIdentifier, WindowList};
 
 #[derive(Builder, Clone, Debug)]
@@ -9,6 +10,26 @@ pub(crate) struct FullscreenPlace {
     return_output: String,
     return_area: Rectangle,
     floating: Option<Rectangle>,
+    #[builder(default)]
+    returns_later: bool,
+}
+
+impl FullscreenPlace {
+    pub(crate) fn unplugged_return(&self, maximized: bool) -> Option<ReturnPlace> {
+        self.returns_later.then(|| {
+            ReturnPlace::builder()
+                .output(self.return_output.clone())
+                .maybe_offset(self.floating.map(|floating| {
+                    (
+                        floating.x.saturating_sub(self.return_area.x),
+                        floating.y.saturating_sub(self.return_area.y),
+                    )
+                }))
+                .maximized(maximized)
+                .fullscreen(false)
+                .build()
+        })
+    }
 }
 
 impl WindowList {
@@ -46,14 +67,15 @@ impl WindowList {
     pub fn restore_fullscreen_place(
         &mut self,
         identifier: WindowIdentifier,
-        (area, usable_area): (Rectangle, Rectangle),
+        (area, usable_area, return_present): (Rectangle, Rectangle, bool),
     ) {
         let Some(record) = self.mutable_record(identifier) else {
             return;
         };
-        let Some(place) = record.fullscreen_place.take() else {
+        let Some(place) = record.fullscreen_place.as_mut() else {
             return;
         };
+        place.returns_later = !return_present;
         record.floating_geometry = place.floating.map(|floating| {
             let returned = floating.translated((place.return_area, area));
             if overlaps(returned, area) {

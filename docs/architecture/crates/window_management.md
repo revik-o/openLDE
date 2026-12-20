@@ -30,7 +30,7 @@ an unplaced window succeeds and restoring it leaves the geometry unset.
 
 `WindowList::fullscreen(identifier, output_area)` (T-1033) sets `WindowState::Fullscreen` and stores `output_area` as a third rectangle that wins over the maximized and floating ones, so the earlier state is never copied: a window that was maximized still holds its maximized rectangle, one that was floating still holds its floating frame. `restore` on a fullscreen window drops the fullscreen rectangle and returns the window to `Maximized` when it holds a maximized rectangle, otherwise to `Normal`, and returns the geometry of that state. `set_geometry` while fullscreen changes only the fullscreen rectangle. Setting any state other than `Fullscreen` or `Minimized` clears it and the saved fullscreen place, including when no output is available on exit. The output area is the whole output, not its usable area; callers pick it.
 
-For fullscreen, `remember_fullscreen_outputs` records the selected output name and the name, original area and floating frame of the return output. Later fullscreen requests change only the selected name. `fullscreen_outputs` reads both names; `restore_fullscreen_place` resolves the saved return frame against the current area and refits a maximized frame to the current usable area. The saved placement is independent of the ordinary hotplug return place, so both outputs can disappear and return in either order.
+For fullscreen, `remember_fullscreen_outputs` records the selected output name and the name, original area and floating frame of the return output. Later fullscreen requests change only the selected name. `fullscreen_outputs` reads both names; `restore_fullscreen_place` resolves the saved return frame against the current area and refits a maximized frame to the current usable area. Its third value says whether the saved return output is connected; when it is not, the saved place stays until `restore` leaves fullscreen, which then gives the window a `ReturnPlace` for that output name (the floating offset inside the saved return area, and whether it was maximized) so it goes back there when that output is plugged in again (T-1147). The place is read there because the registry forgets the ordinary return place just before `restore`. The saved placement is independent of the ordinary hotplug return place, so both outputs can disappear and return in either order.
 
 `WindowList::focus` selects a visible window for keyboard input and raises it.
 The list keeps focus on the same identifier when a visible record is replaced.
@@ -133,7 +133,7 @@ dialog_placement.rs: impl DialogPlacement: fn centred(parent_geometry: Rectangle
 dialog_placement.rs: struct DialogPlacement
 fullscreen_place.rs: impl WindowList: fn fullscreen_outputs(&self, identifier: WindowIdentifier) -> Option<(&str, &str)>
 fullscreen_place.rs: impl WindowList: fn remember_fullscreen_outputs(&mut self, identifier: WindowIdentifier,(output, return_output, return_area):(String, String, Rectangle),)
-fullscreen_place.rs: impl WindowList: fn restore_fullscreen_place(&mut self, identifier: WindowIdentifier,(area, usable_area):(Rectangle, Rectangle),)
+fullscreen_place.rs: impl WindowList: fn restore_fullscreen_place(&mut self, identifier: WindowIdentifier,(area, usable_area, return_present):(Rectangle, Rectangle, bool),)
 lib.rs: use automatic_scale::automatic_scale
 lib.rs: use dialog_placement::DialogPlacement
 lib.rs: use output_identifier::OutputIdentifier

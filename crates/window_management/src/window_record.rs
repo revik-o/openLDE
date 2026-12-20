@@ -67,7 +67,12 @@ impl WindowRecord {
         } else {
             WindowState::Normal
         };
+        let unplugged = self
+            .fullscreen_place
+            .as_ref()
+            .and_then(|place| place.unplugged_return(self.maximized_geometry.is_some()));
         self.set_state(earlier);
+        self.return_place = unplugged.or(self.return_place.take());
         self.geometry()
     }
 }

@@ -42,8 +42,8 @@ mod unplugged_request;
 
 use hotplug::{
     covering_after_a_neighbour_grew, covering_after_its_own_output_shrank,
-    maximized_left_after_a_later_request, maximized_left_after_a_neighbour_shift,
-    maximized_left_after_both_outputs_returned,
+    maximized_again_when_the_output_returns_after_leaving, maximized_left_after_a_later_request,
+    maximized_left_after_a_neighbour_shift, maximized_left_after_both_outputs_returned,
 };
 use unplugged_request::initial_configure_after_unplugging;
 
@@ -111,5 +111,16 @@ fn a_neighbour_shift_leaves_the_return_place_on_its_own_output() {
     assert_eq!(
         actual, expected,
         "(covering on the second output, covering on it after the first grew from 1280x800 to 1920x1080, ((configured fullscreen, maximized), (fullscreen, frame, configured size)) after unset_fullscreen) for a window maximized on the first output: it must be maximized to the first output's new usable area"
+    );
+}
+
+#[test]
+fn leaving_fullscreen_while_the_return_output_is_unplugged_returns_there_when_it_comes_back() {
+    let (actual, expected) = maximized_again_when_the_output_returns_after_leaving()
+        .expect("unplug the maximized output of a fullscreen window, leave, reconnect it");
+
+    assert_eq!(
+        actual, expected,
+        "(((configured fullscreen, maximized), (fullscreen, frame, configured size)) after unset_fullscreen while the first output is unplugged, the same once the first output is back) for a window maximized on the first output and fullscreen on the second: it must be maximized on the second output, then maximized on the returned first output"
     );
 }

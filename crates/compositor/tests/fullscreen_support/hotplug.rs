@@ -103,12 +103,17 @@ pub fn maximized_left_after_both_outputs_returned() -> Scenario<[Returned; 2]> {
     ))
 }
 
+fn fullscreen_on_second_after_unplugging_first(desktop: &mut TwoOutputs) -> Option<()> {
+    maximize_on_first(desktop)?;
+    ask_for(desktop, 2, area(FIRST.0, SECOND))?;
+    unplug(desktop, 1)?;
+    covering_once(desktop, area(0, SECOND));
+    Some(())
+}
+
 pub fn maximized_left_after_a_later_request() -> Scenario<Returned> {
     let mut desktop = open_three_outputs()?;
-    maximize_on_first(&mut desktop)?;
-    ask_for(&mut desktop, 2, area(FIRST.0, SECOND))?;
-    unplug(&desktop, 1)?;
-    covering_once(&mut desktop, area(0, SECOND));
+    fullscreen_on_second_after_unplugging_first(&mut desktop)?;
     let third = area(SECOND.0, THIRD);
     let asked = ask_for(&mut desktop, 3, third)?;
     replug(&desktop, (1, FIRST))?;
@@ -117,6 +122,17 @@ pub fn maximized_left_after_a_later_request() -> Scenario<Returned> {
     let after = leave(&mut desktop, restored)?;
     let expected = (covering_of(third), covering_of(third), restored);
     Some(((asked, returned, after), expected))
+}
+
+pub fn maximized_again_when_the_output_returns_after_leaving() -> Scenario<(Seen, Seen)> {
+    let mut desktop = open_two_outputs()?;
+    fullscreen_on_second_after_unplugging_first(&mut desktop)?;
+    let on_remaining = restored_seen(area(0, SECOND), true);
+    let left = leave(&mut desktop, on_remaining)?;
+    replug(&desktop, (1, FIRST))?;
+    let returned = restored_seen(area(SECOND.0, FIRST), true);
+    let back = await_seen(|| desktop.observe(), |seen| *seen == returned);
+    Some(((left, back), (on_remaining, returned)))
 }
 
 fn covering_after_first_resized(

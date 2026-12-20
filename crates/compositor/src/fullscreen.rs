@@ -28,9 +28,9 @@ impl HeadlessState {
             self.answer_unlisted(toplevel, Some(EarlyRequest { output: wanted }));
             return;
         };
-        self.windows.forget_return_place(window);
         let target = self.target_area(window, wanted.as_ref());
-        if let Some(area) = target.filter(|&area| self.already_covers(window, area)) {
+        if let Some(area) = target {
+            self.windows.forget_return_place(window);
             self.remember_fullscreen_outputs(window, (area, wanted.as_ref()));
         }
         let changed = target
@@ -38,9 +38,7 @@ impl HeadlessState {
             .filter(|&(window, area)| !self.already_covers(window, area))
             .is_some_and(|(window, area)| {
                 let resized = !self.keeps_size(window, area);
-                self.enter_fullscreen(window, (area, wanted.as_ref()))
-                    .is_ok()
-                    && resized
+                self.enter_fullscreen(window, area).is_ok() && resized
             });
         answer_unchanged(toplevel, changed);
     }
@@ -134,26 +132,25 @@ impl HeadlessState {
     fn enter_fullscreen(
         &mut self,
         window: WindowIdentifier,
-        (area, wanted): (Rectangle, Option<&Output>),
+        area: Rectangle,
     ) -> Result<(), CompositorError> {
         self.end_move_of(window);
-        self.remember_fullscreen_outputs(window, (area, wanted));
         self.windows.fullscreen(window, area);
         self.refresh_title_bars(None);
         self.announce_changes()
     }
 
     fn leave_fullscreen(&mut self, window: WindowIdentifier) -> Result<(), CompositorError> {
-        let returned = self
+        let saved = self
             .windows
             .fullscreen_outputs(window)
-            .and_then(|(_, output)| self.area_named(&output))
-            .or_else(|| self.outputs.primary_area(OutputLayout::logical_geometry));
+            .and_then(|(_, output)| self.area_named(&output));
+        let returned = saved.or_else(|| self.outputs.primary_area(OutputLayout::logical_geometry));
         if let Some(area) = returned
             && let Some(usable) = self.outputs.usable_area_holding(area)
         {
             self.windows.update_fullscreen_place(|windows| {
-                windows.restore_fullscreen_place(window, (area, usable));
+                windows.restore_fullscreen_place(window, (area, usable, saved.is_some()));
             });
         }
         self.windows.restore(window);
