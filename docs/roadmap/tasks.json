@@ -2400,7 +2400,7 @@
     },
     {
       "id": "T-1045",
-      "title": "Per-output frame scheduling and damage tracking",
+      "title": "Per-output frame callbacks and presentation feedback for the frame actually shown",
       "milestone": "M1",
       "crate": "compositor",
       "type": "feature",
@@ -2410,15 +2410,15 @@
         "T-1039"
       ],
       "acceptance_tests": [
-        "crates/compositor/tests/multi_output.rs::each_output_renders_only_its_own_damage",
-        "crates/compositor/tests/multi_output.rs::outputs_with_different_refresh_rates_schedule_independently"
+        "crates/compositor/tests/frame_feedback.rs::frame_callbacks_come_from_the_screen_showing_a_window_whose_larger_side_is_covered"
       ],
       "files": [
         "crates/compositor/src/",
-        "crates/compositor/Cargo.toml",
+        "crates/compositor/tests/frame_feedback.rs",
+        "crates/compositor/tests/screens_support/",
         "docs/architecture/crates/compositor.md"
       ],
-      "manual_check": null,
+      "manual_check": "On two monitors, drag a terminal across the boundary and cover its larger part with another window: typing in the visible part still redraws at once.",
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1088-round-2.md items 1 and 2: complete wl_surface.frame callbacks per output when a window spans monitors (not when the monitor with the larger, covered overlap presents first), and track presentation requests against the commit queued for each flip, not the surface's current commit."
