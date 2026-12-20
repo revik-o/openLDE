@@ -1,3 +1,5 @@
+use std::fmt::Debug;
+
 use openlde_compositor::{CompositorError, RunningCompositor};
 use openlde_end_to_end_testing::{TestClient, TestWindow};
 use openlde_window_management::Rectangle;
@@ -24,9 +26,9 @@ mod temporary_compositor;
 mod title_bar_actions_support;
 
 use image_copy_capture_support::{
-    BACKGROUND_COLOUR, CaptureClient, FrameOutcome, PRIMARY_SIZE, PRIMARY_WINDOW_COLOUR,
-    SECOND_SIZE, SECOND_WINDOW_COLOUR, captured_rgb, count_rgb, first_difference,
-    start_second_output_scene, top_window_geometry,
+    BACKGROUND_COLOUR, BufferShape, CaptureClient, FrameOutcome, PRIMARY_SIZE,
+    PRIMARY_WINDOW_COLOUR, SECOND_SIZE, SECOND_WINDOW_COLOUR, captured_rgb, count_rgb,
+    first_difference, start_second_output_scene, top_window_geometry,
 };
 use render_windows_support::open_coloured_window;
 use support::start_compositor;
@@ -119,31 +121,57 @@ fn captured_frame_matches_rendered_output() {
     assert_matches_render(&running, &outcome, shape.format);
 }
 
-#[test]
-fn an_undersized_buffer_fails_the_frame() {
-    let (running, probe, _windows) = start_scene("capture-short").expect("start the scene");
+fn assert_wrong_shape_fails_then_full_capture_succeeds(
+    name: &str,
+    wrong: fn(BufferShape) -> BufferShape,
+    message: &str,
+) -> Result<(), String> {
+    let describe = |error: &dyn Debug| format!("{error:?}");
+    let (running, probe, _windows) = start_scene(name).map_err(|error| describe(&error))?;
     assert_capture_globals_advertised(&probe);
-    let mut capture = CaptureClient::connect(running.socket_path()).expect("open a session");
+    let mut capture =
+        CaptureClient::connect(running.socket_path()).map_err(|error| describe(&error))?;
     let shape = capture
         .constraints()
         .full_shape()
-        .expect("argb8888 or xrgb8888 must be offered");
+        .ok_or("argb8888 or xrgb8888 must be offered")?;
 
-    let short = capture
-        .capture(shape.without_last_row())
-        .expect("run the short capture");
+    let failed = capture
+        .capture(wrong(shape))
+        .map_err(|error| describe(&error))?;
 
     assert_eq!(
-        short.failure(),
+        failed.failure(),
         Some(FailureReason::BufferConstraints),
-        "a buffer one row short must fail with buffer_constraints"
+        "{message}"
     );
     assert!(
         running.render_frame().is_ok(),
         "the compositor must keep running after a failed frame"
     );
-    let retry = capture.capture(shape).expect("run the retry");
+    let retry = capture.capture(shape).map_err(|error| describe(&error))?;
     assert_matches_render(&running, &retry, shape.format);
+    Ok(())
+}
+
+#[test]
+fn an_undersized_buffer_fails_the_frame() {
+    assert_wrong_shape_fails_then_full_capture_succeeds(
+        "capture-short",
+        BufferShape::without_last_row,
+        "a buffer one row short must fail with buffer_constraints",
+    )
+    .expect("run the scenario");
+}
+
+#[test]
+fn an_oversized_buffer_fails_the_frame() {
+    assert_wrong_shape_fails_then_full_capture_succeeds(
+        "capture-long",
+        BufferShape::one_row_and_column_larger,
+        "a buffer one row taller and one column wider must fail with buffer_constraints",
+    )
+    .expect("run the scenario");
 }
 
 fn rgb([red, green, blue, _]: [u8; 4]) -> [u8; 3] {

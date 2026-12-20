@@ -16,4 +16,12 @@ impl BufferShape {
             .format(self.format)
             .build()
     }
+
+    pub fn one_row_and_column_larger(self) -> Self {
+        Self::builder()
+            .width(self.width + 1)
+            .height(self.height + 1)
+            .format(self.format)
+            .build()
+    }
 }

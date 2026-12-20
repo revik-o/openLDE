@@ -38,8 +38,8 @@ fn place(data: BufferData, frame: &CapturedFrame) -> Result<Placement, CaptureFa
     let start = usize::try_from(data.offset).map_err(|_| invalid)?;
     let fits = [
         matches!(data.format, Format::Argb8888 | Format::Xrgb8888),
-        i64::from(data.width) >= i64::from(frame.width()),
-        i64::from(data.height) >= i64::from(frame.height()),
+        i64::from(data.width) == i64::from(frame.width()),
+        i64::from(data.height) == i64::from(frame.height()),
         stride >= width.saturating_mul(BYTES_PER_PIXEL),
     ];
     if fits.contains(&false) {
