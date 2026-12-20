@@ -12251,6 +12251,58 @@
         "docs/architecture/crates/window_management.md"
       ],
       "notes": "From docs/roadmap/reviews/T-1147-round-1.md follow-up 2: fullscreen.rs:149, returned is None when no output is connected, restore drops the saved place."
+    },
+    {
+      "milestone": "M1",
+      "crate": "compositor",
+      "tier": "small",
+      "dependencies": [
+        "T-1151"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "id": "T-1155",
+      "title": "Screen capture renders once per output and keeps one canvas per output",
+      "type": "quality",
+      "acceptance_tests": [
+        "crates/compositor/tests/image_copy_capture.rs::two_sessions_on_one_output_share_one_render",
+        "crates/compositor/tests/image_copy_capture.rs::repeated_captures_of_the_second_output_report_only_changed_damage"
+      ],
+      "files": [
+        "crates/compositor/src/capture/",
+        "crates/compositor/src/offscreen_output.rs",
+        "crates/compositor/src/",
+        "crates/compositor/tests/image_copy_capture.rs",
+        "crates/compositor/tests/image_copy_capture_support/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "notes": "From docs/roadmap/reviews/T-1151-round-1.md follow-ups 1, 3 and 5: group pending frames by output and render once per output (and send primary frame feedback once); keep one Canvas per output in render_screen instead of a fresh full-size one each capture; rename the closure `signed` at offscreen_output.rs:113 to `unsigned`."
+    },
+    {
+      "milestone": "M1",
+      "crate": "compositor",
+      "tier": "small",
+      "dependencies": [
+        "T-1151"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "id": "T-1156",
+      "title": "Primary output capture honours the session's draw_cursor option",
+      "type": "bug",
+      "acceptance_tests": [
+        "crates/compositor/tests/image_copy_capture.rs::a_session_without_cursor_does_not_show_the_pointer"
+      ],
+      "files": [
+        "crates/compositor/src/capture/",
+        "crates/compositor/src/offscreen_output.rs",
+        "crates/compositor/tests/image_copy_capture.rs",
+        "crates/compositor/tests/image_copy_capture_support/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "notes": "From docs/roadmap/reviews/T-1151-round-1.md follow-up 2: primary output sources use render_offscreen, which ignores Session::draw_cursor; other outputs honour it. Test on the primary output: pointer over a known pixel, session created without paint_cursors, the pixel shows the scene, not the pointer."
     }
   ]
 }
