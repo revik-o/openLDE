@@ -12283,7 +12283,8 @@
       "type": "quality",
       "acceptance_tests": [
         "crates/compositor/tests/image_copy_capture.rs::two_sessions_on_one_output_share_one_render",
-        "crates/compositor/tests/image_copy_capture.rs::repeated_captures_of_the_second_output_report_only_changed_damage"
+        "crates/compositor/tests/image_copy_capture.rs::repeated_captures_of_the_second_output_report_only_changed_damage",
+        "crates/compositor/tests/image_copy_capture.rs::a_buffer_with_padded_rows_matches_the_rendered_output"
       ],
       "files": [
         "crates/compositor/src/capture/",
@@ -12293,7 +12294,7 @@
         "crates/compositor/tests/image_copy_capture_support/",
         "docs/architecture/crates/compositor.md"
       ],
-      "notes": "From docs/roadmap/reviews/T-1151-round-1.md follow-ups 1, 3 and 5: group pending frames by output and render once per output (and send primary frame feedback once); keep one Canvas per output in render_screen instead of a fresh full-size one each capture; rename the closure `signed` at offscreen_output.rs:113 to `unsigned`."
+      "notes": "From docs/roadmap/reviews/T-1151-round-1.md follow-ups 1, 3 and 5: group pending frames by output and render once per output (and send primary frame feedback once); keep one Canvas per output in render_screen instead of a fresh full-size one each capture; rename the closure `signed` at offscreen_output.rs:113 to `unsigned`. Also docs/roadmap/reviews/T-1152-round-1.md follow-up 1: a test with a stride larger than width * 4."
     },
     {
       "milestone": "M1",
