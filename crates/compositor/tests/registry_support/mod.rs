@@ -5,12 +5,12 @@ use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
 
 #[derive(Default)]
 struct RegistryEvents {
-    names: HashMap<String, u32>,
+    names: HashMap<String, Vec<u32>>,
 }
 
 pub struct GlobalNames {
     registry: WlRegistry,
-    names: HashMap<String, u32>,
+    names: HashMap<String, Vec<u32>>,
 }
 
 impl GlobalNames {
@@ -34,7 +34,20 @@ impl GlobalNames {
         Interface: Proxy + 'static,
         State: Dispatch<Interface, ()> + 'static,
     {
-        let name = self.names.get(Interface::interface().name)?;
+        let announced = self.names.get(Interface::interface().name)?;
+        self.bind_nth(handle, (version, announced.len().checked_sub(1)?))
+    }
+
+    pub fn bind_nth<Interface, State>(
+        &self,
+        handle: &QueueHandle<State>,
+        (version, index): (u32, usize),
+    ) -> Option<Interface>
+    where
+        Interface: Proxy + 'static,
+        State: Dispatch<Interface, ()> + 'static,
+    {
+        let name = self.names.get(Interface::interface().name)?.get(index)?;
         Some(self.registry.bind(*name, version, handle, ()))
     }
 }
@@ -52,7 +65,7 @@ impl Dispatch<WlRegistry, ()> for RegistryEvents {
             name, interface, ..
         } = event
         {
-            events.names.insert(interface, name);
+            events.names.entry(interface).or_default().push(name);
         }
     }
 }

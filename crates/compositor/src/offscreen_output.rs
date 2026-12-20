@@ -17,6 +17,7 @@ const RGBA_BYTE_ORDER: Fourcc = Fourcc::Abgr8888;
 const MAXIMUM_EDGE: i32 = 16_384;
 
 type DrawnFrame = (PixmanMapping, Vec<Rectangle>, RenderElementStates);
+type DrawnScreen = (Canvas, PixmanMapping, Vec<Rectangle>, RenderElementStates);
 pub(crate) type RenderedFrame = (CapturedFrame, RenderElementStates);
 pub(crate) type ScreenArea = ((i32, i32), Size<i32, Physical>, f64);
 
@@ -96,12 +97,36 @@ impl OffscreenOutput {
     pub(crate) fn screen_states(
         &self,
         scene: &Scene,
-        (origin, size, scale): ScreenArea,
+        area: ScreenArea,
     ) -> Result<RenderElementStates, CompositorError> {
+        self.draw_screen(scene, area)
+            .map(|(_, _, _, states)| states)
+    }
+
+    pub(crate) fn render_screen(
+        &self,
+        scene: &Scene,
+        area: ScreenArea,
+    ) -> Result<CapturedFrame, CompositorError> {
+        let (mut canvas, mapping, damage, _) = self.draw_screen(scene, area)?;
+        let pixels = canvas.pixels(&mapping)?;
+        let signed = |length: i32| u32::try_from(length).map_err(|_| CompositorError::Unavailable);
+        Ok(CapturedFrame::builder()
+            .width(signed(canvas.size.w)?)
+            .height(signed(canvas.size.h)?)
+            .pixels(pixels)
+            .damage(damage)
+            .build())
+    }
+
+    fn draw_screen(
+        &self,
+        scene: &Scene,
+        (origin, size, scale): ScreenArea,
+    ) -> Result<DrawnScreen, CompositorError> {
         let mut canvas = Canvas::new(size, scale, self.background())?;
-        canvas
-            .draw(Some(scene), origin)
-            .map(|(_, _, states)| states)
+        let (mapping, damage, states) = canvas.draw(Some(scene), origin)?;
+        Ok((canvas, mapping, damage, states))
     }
 
     pub(crate) fn background(&self) -> Color32F {

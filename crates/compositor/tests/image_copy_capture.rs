@@ -1,15 +1,33 @@
 use openlde_compositor::{CompositorError, RunningCompositor};
 use openlde_end_to_end_testing::{TestClient, TestWindow};
+use openlde_window_management::Rectangle;
 use wayland_client::protocol::wl_shm::Format;
 use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::FailureReason;
 
 mod image_copy_capture_support;
+#[path = "output_hotplug_support/records.rs"]
+#[expect(
+    dead_code,
+    reason = "this test binary uses only the output records of the hotplug helpers"
+)]
+mod records;
 mod registry_support;
 mod render_windows_support;
+mod screens_support;
 mod support;
 mod temporary_compositor;
+#[expect(
+    dead_code,
+    unused_imports,
+    reason = "this test binary uses only a part of the shared title bar helpers"
+)]
+mod title_bar_actions_support;
 
-use image_copy_capture_support::{CaptureClient, FrameOutcome, first_difference};
+use image_copy_capture_support::{
+    BACKGROUND_COLOUR, CaptureClient, FrameOutcome, PRIMARY_SIZE, PRIMARY_WINDOW_COLOUR,
+    SECOND_SIZE, SECOND_WINDOW_COLOUR, captured_rgb, count_rgb, first_difference,
+    start_second_output_scene, top_window_geometry,
+};
 use render_windows_support::open_coloured_window;
 use support::start_compositor;
 use temporary_compositor::TemporaryCompositor;
@@ -126,4 +144,55 @@ fn an_undersized_buffer_fails_the_frame() {
     );
     let retry = capture.capture(shape).expect("run the retry");
     assert_matches_render(&running, &retry, shape.format);
+}
+
+fn rgb([red, green, blue, _]: [u8; 4]) -> [u8; 3] {
+    [red, green, blue]
+}
+
+fn second_output_point(window: Rectangle) -> Option<(u32, u32)> {
+    let x = u32::try_from(window.x + window.width / 2 - PRIMARY_SIZE.0.cast_signed()).ok()?;
+    let y = u32::try_from(window.y + window.height / 2).ok()?;
+    Some((x, y))
+}
+
+#[test]
+fn capturing_the_second_output_shows_its_own_windows() {
+    let (running, probe, _windows) =
+        start_second_output_scene("capture-second").expect("start the two output scene");
+    assert_capture_globals_advertised(&probe);
+    let window = top_window_geometry(&running).expect("read the moved window");
+    let inside = second_output_point(window).expect("the window lies on the second output");
+    let mut capture = CaptureClient::connect_to_output(running.socket_path(), 1)
+        .expect("open a session on the second output");
+    let constraints = capture.constraints().clone();
+    assert_eq!(
+        constraints.size,
+        Some(SECOND_SIZE),
+        "the buffer size must be the second output's pixel size"
+    );
+    let shape = constraints
+        .full_shape()
+        .expect("argb8888 or xrgb8888 must be offered");
+
+    let outcome = capture.capture(shape).expect("run the capture");
+
+    assert_eq!(outcome.failure(), None, "the capture must end with ready");
+    let bytes = outcome.ready_bytes().expect("a ready frame carries bytes");
+    let (width, height) = SECOND_SIZE;
+    assert_eq!(
+        (
+            captured_rgb(bytes, (width, inside.0, inside.1)),
+            count_rgb(bytes, rgb(PRIMARY_WINDOW_COLOUR)),
+            captured_rgb(bytes, (width, 0, 0)),
+            captured_rgb(bytes, (width, width - 1, height - 1)),
+        ),
+        (
+            Some(rgb(SECOND_WINDOW_COLOUR)),
+            0,
+            Some(BACKGROUND_COLOUR),
+            Some(BACKGROUND_COLOUR),
+        ),
+        "the capture must show the second window at {inside:?}, no pixel of the primary window, and the background in both corners"
+    );
 }

@@ -205,6 +205,10 @@ impl OutputRegistry {
             .reduce(union)
     }
 
+    pub(crate) fn identifier_of(&self, output: &Output) -> Option<OutputIdentifier> {
+        self.outputs.get(output).copied()
+    }
+
     pub(crate) fn output_of(&self, identifier: OutputIdentifier) -> Option<&Output> {
         self.outputs
             .iter()

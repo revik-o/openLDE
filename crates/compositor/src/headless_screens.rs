@@ -126,7 +126,7 @@ impl HeadlessState {
             .ok_or(CompositorError::Unavailable)
     }
 
-    fn screen_area(&self, identifier: OutputIdentifier) -> Option<ScreenArea> {
+    pub(crate) fn screen_area(&self, identifier: OutputIdentifier) -> Option<ScreenArea> {
         let output = self.outputs.output_of(identifier)?;
         let origin = self.outputs.logical_origin(identifier)?;
         let size = output.current_mode()?.size;

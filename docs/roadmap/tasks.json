@@ -12158,8 +12158,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "On two monitors, grim -o <second output> shows the second monitor.",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1055-round-1.md follow-up 1: every output source gets the primary output's size and picture; render each source's own output (as headless_screens.rs does for present_output), or stop sessions for other outputs."
     },
     {

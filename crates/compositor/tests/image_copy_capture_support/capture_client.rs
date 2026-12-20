@@ -37,11 +37,17 @@ pub struct CaptureClient {
 
 impl CaptureClient {
     pub fn connect(socket_path: &Path) -> ClientResult<Self> {
+        Self::connect_to_output(socket_path, 0)
+    }
+
+    pub fn connect_to_output(socket_path: &Path, output_index: usize) -> ClientResult<Self> {
         let connection = Connection::from_socket(UnixStream::connect(socket_path)?)?;
         let queue = connection.new_event_queue::<CaptureEvents>();
         let handle = queue.handle();
         let globals = GlobalNames::collect(&connection).ok_or("no registry")?;
-        let output: WlOutput = globals.bind(&handle, 1).ok_or("no wl_output global")?;
+        let output: WlOutput = globals
+            .bind_nth(&handle, (1, output_index))
+            .ok_or("no wl_output global")?;
         let shared_memory = globals.bind(&handle, 1).ok_or("no wl_shm global")?;
         let sources: ExtOutputImageCaptureSourceManagerV1 = globals
             .bind(&handle, 1)
