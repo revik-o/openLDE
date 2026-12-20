@@ -148,7 +148,7 @@ impl HostWindow {
                     let tracker = OutputDamageTracker::new(size, scale, Transform::Flipped180);
                     (tracker, 0)
                 },
-                |(tracker, _)| (tracker, self.backend.buffer_age().unwrap_or(0)),
+                |(tracker, _)| (tracker, self.bound_buffer_age()),
             );
         let bounds = ScreenBounds::builder()
             .origin((0, 0))
@@ -162,6 +162,14 @@ impl HostWindow {
             .map_err(|_| CompositorError::Unavailable)?;
         state.send_primary_frame_feedback(&states);
         Ok(())
+    }
+
+    fn bound_buffer_age(&mut self) -> usize {
+        let bound = self.backend.bind().is_ok();
+        bound
+            .then(|| self.backend.buffer_age())
+            .flatten()
+            .unwrap_or(0)
     }
 
     fn paint(

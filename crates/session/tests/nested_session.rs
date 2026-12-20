@@ -1,93 +1,24 @@
+mod nested_desktop_support;
 mod runtime_directory_support;
+mod session_log_support;
 
-use std::fmt::Debug;
-use std::fs::{metadata, read_dir, read_to_string};
-use std::os::unix::fs::FileTypeExt;
-use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use bon::Builder;
-use openlde_compositor::{CapturedFrame, Compositor, RunningCompositor, ToplevelSnapshot};
-use openlde_end_to_end_testing::{
-    Colour, EXIT_DEADLINE, NestedSession, NestedSessionError, OutputDescription, TestClient,
-    TestClientError, TestWindow, WindowRequest,
+use nested_desktop_support::{
+    Desktop, WINDOW_HEIGHT, WINDOW_RGB, WINDOW_WIDTH, draw_frames_resizing_the_host_once, failed,
+    open_desktop,
 };
+use openlde_compositor::{CapturedFrame, ToplevelSnapshot};
+use openlde_end_to_end_testing::{EXIT_DEADLINE, NestedSessionError, OutputDescription};
 use runtime_directory_support::temporary_runtime_directory;
+use session_log_support::session_log_text;
 
-const HOST_SOCKET: &str = "host";
-const WINDOW_WIDTH: u32 = 200;
-const WINDOW_HEIGHT: u32 = 100;
-const WINDOW_RGB: [u8; 3] = [200, 40, 120];
 const DRAW_TIMEOUT: Duration = Duration::from_secs(10);
 const MATCHING_PERCENT: u64 = 90;
 const MAXIMUM_BROKEN_PIPE_LINES: usize = 7;
 const LOG_LEVELS: [&str; 5] = ["ERROR", "WARN", "INFO", "DEBUG", "TRACE"];
 const BRIDGED_TARGET: &str = "wayland_backend";
-
-#[derive(Builder)]
-struct Desktop {
-    window: TestWindow,
-    client: TestClient,
-    session: NestedSession,
-    host: RunningCompositor,
-    socket_path: PathBuf,
-}
-
-fn is_socket(path: &Path) -> bool {
-    metadata(path).is_ok_and(|metadata| metadata.file_type().is_socket())
-}
-
-fn failed<Failure: Debug>(step: &'static str) -> impl FnOnce(Failure) -> String {
-    move |failure| format!("{step}: {failure:?}")
-}
-
-fn open_desktop(runtime_directory: &Path) -> Result<Desktop, String> {
-    let host = Compositor::builder()
-        .runtime_directory(runtime_directory.to_path_buf())
-        .socket_name(HOST_SOCKET)
-        .build()
-        .start_headless()
-        .map_err(failed("the headless host must start"))?;
-    let session = NestedSession::builder()
-        .binary(env!("CARGO_BIN_EXE_openlde"))
-        .host_socket(runtime_directory.join(HOST_SOCKET))
-        .runtime_directory(runtime_directory)
-        .build()
-        .start()
-        .map_err(failed("the nested session must start"))?;
-    let socket_path = runtime_directory.join(session.socket_name());
-    if !is_socket(&socket_path) {
-        return Err(format!(
-            "the nested session must create its socket, {} is not a socket",
-            socket_path.display()
-        ));
-    }
-    let mut client =
-        TestClient::connect(&socket_path).map_err(failed("the client must connect"))?;
-    let window = open_test_window(&mut client).map_err(failed("the window must open"))?;
-    Ok(Desktop::builder()
-        .window(window)
-        .client(client)
-        .session(session)
-        .host(host)
-        .socket_path(socket_path)
-        .build())
-}
-
-fn open_test_window(client: &mut TestClient) -> Result<TestWindow, TestClientError> {
-    let [red, green, blue] = WINDOW_RGB;
-    client.open_window(
-        &WindowRequest::builder()
-            .title("Smoke")
-            .application_identifier("openlde.smoke")
-            .width(WINDOW_WIDTH)
-            .height(WINDOW_HEIGHT)
-            .colour(Colour::opaque(red, green, blue))
-            .opaque_buffer(true)
-            .build(),
-    )
-}
 
 fn matching_pixels(frame: &CapturedFrame) -> u64 {
     let [red, green, blue] = WINDOW_RGB;
@@ -138,15 +69,6 @@ fn best_match_within(desktop: &mut Desktop, expected: u64, timeout: Duration) ->
         sleep(Duration::from_millis(50));
     }
     best
-}
-
-fn session_log_text(runtime_directory: &Path) -> String {
-    read_dir(runtime_directory.join("state").join("openlde").join("logs"))
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .filter_map(|entry| read_to_string(entry.path()).ok())
-        .collect()
 }
 
 fn standard_error_after_host_loss(mut desktop: Desktop) -> Result<String, String> {
@@ -266,7 +188,7 @@ fn host_loss_reaches_the_session_log_through_the_bridge() {
     let desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
 
     let standard_error = standard_error_after_host_loss(desktop).expect("lose the host");
-    let session_log = session_log_text(runtime_directory.path());
+    let session_log = session_log_text(&runtime_directory.path().join("state"));
 
     assert!(
         standard_error.contains(BRIDGED_TARGET) || session_log.contains(BRIDGED_TARGET),
@@ -290,6 +212,33 @@ fn terminating_the_nested_session_twice_is_safe() {
     assert!(
         matches!(second, Ok(Some(0)) | Err(NestedSessionError::NotRunning)),
         "a second terminate must not signal the reaped process again, got {second:?}"
+    );
+    desktop.host.stop().unwrap();
+}
+
+#[test]
+fn opening_a_window_logs_no_egl_error() {
+    let runtime_directory = temporary_runtime_directory().unwrap();
+    let mut desktop = open_desktop(runtime_directory.path()).expect("open the nested desktop");
+    draw_frames_resizing_the_host_once(&mut desktop).expect("draw frames with the window shown");
+    desktop
+        .session
+        .terminate()
+        .expect("quit the nested session");
+    let session_log = session_log_text(&runtime_directory.path().join("state"));
+    let standard_error = desktop.session.standard_error();
+
+    let egl_errors: Vec<&str> = session_log
+        .lines()
+        .chain(standard_error.lines())
+        .filter(|line| line.contains("[EGL]") && line.contains("ERROR"))
+        .collect();
+
+    assert!(
+        egl_errors.is_empty(),
+        "drawing a window must log no EGL error, found {} lines, the first {:?}",
+        egl_errors.len(),
+        egl_errors.first()
     );
     desktop.host.stop().unwrap();
 }
