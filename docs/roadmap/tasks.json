@@ -4117,6 +4117,8 @@
       "files": [
         "crates/end_to_end_testing/src/",
         "crates/end_to_end_testing/Cargo.toml",
+        "crates/compositor/tests/image_copy_capture.rs",
+        "crates/compositor/tests/image_copy_capture_support/",
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
