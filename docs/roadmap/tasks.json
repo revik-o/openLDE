@@ -12089,6 +12089,30 @@
       "status": "todo",
       "routing": {},
       "notes": "Reported by the human on 2026-12-17: a nested session (~/.local/state/openlde/logs/session-1797466883.310110582.log) logged 184 `ERROR smithay::backend::egl::ffi: [EGL] 0x300d (BAD_SURFACE) eglQuerySurface`, starting when kitty's window was shown and continuing on later frames. In Smithay 57e6972 only EGLSurface::buffer_age and get_size call eglQuerySurface (src/backend/egl/surface.rs). Find which call the nested backend makes on a surface that is not current or was replaced (resize), fix it, and keep damage tracking working (buffer age)."
+    },
+    {
+      "id": "T-1151",
+      "title": "Screen capture renders each output source's own output",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "bug",
+      "tier": "small",
+      "dependencies": [
+        "T-1055"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/image_copy_capture.rs::capturing_the_second_output_shows_its_own_windows"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "crates/compositor/tests/image_copy_capture.rs",
+        "crates/compositor/tests/image_copy_capture_support/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "On two monitors, grim -o <second output> shows the second monitor.",
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1055-round-1.md follow-up 1: every output source gets the primary output's size and picture; render each source's own output (as headless_screens.rs does for present_output), or stop sessions for other outputs."
     }
   ]
 }
