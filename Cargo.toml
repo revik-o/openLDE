@@ -50,7 +50,7 @@ walkdir = "2.5"
 smithay = { git = "https://github.com/Smithay/smithay.git", rev = "57e69728632a5bff49a1f278d5fc1559e847e57e", default-features = false, features = ["wayland_frontend", "desktop", "backend_winit", "backend_egl", "renderer_gl", "renderer_pixman"] }
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 unused_qualifications = "deny"
 unused_must_use = "deny"
 
