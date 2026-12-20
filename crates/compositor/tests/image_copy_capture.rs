@@ -1,11 +1,13 @@
-use std::fmt::Debug;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use openlde_compositor::CompositorError;
-use openlde_end_to_end_testing::{TestClient, TestWindow};
-use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::FailureReason;
+use openlde_end_to_end_testing::TestClient;
 
+#[expect(
+    dead_code,
+    reason = "this test binary uses only a part of the shared cursor helpers"
+)]
+mod cursor_support;
 mod image_copy_capture_support;
 #[path = "output_hotplug_support/records.rs"]
 #[expect(
@@ -25,34 +27,24 @@ mod temporary_compositor;
 )]
 mod title_bar_actions_support;
 
+use cursor_support::{
+    ARROW_COLOUR, BACKGROUND_COLOUR as SCENE_COLOUR, CURSOR_EDGE, is_inside_fixture_theme,
+    start_cursor_compositor,
+};
 use image_copy_capture_support::{
-    BACKGROUND_COLOUR, BufferShape, CaptureClient, FrameOutcome, OwnDamage, PADDING_SENTINEL,
-    PRIMARY_WINDOW_COLOUR, SECOND_SIZE, SECOND_WINDOW_COLOUR, assert_capture_globals_advertised,
-    assert_matches_render, captured_rgb, count_rgb, damage_covers, damaged_area, first_difference,
-    grow_window, observe_own_damage, padding_bytes, pixel_bytes, rgb, second_output_point,
-    start_counted_compositor, start_second_output_scene, top_window_geometry,
+    BACKGROUND_COLOUR, BufferShape, CaptureClient, FrameOutcome, LOWER_COLOUR, OwnDamage,
+    PADDING_SENTINEL, PRIMARY_WINDOW_COLOUR, SECOND_SIZE, SECOND_WINDOW_COLOUR,
+    assert_capture_globals_advertised, assert_matches_render,
+    assert_wrong_shape_fails_then_full_capture_succeeds, captured_pointer_pixels, captured_rgb,
+    count_rgb, damage_covers, damaged_area, first_difference, grow_window, observe_own_damage,
+    padding_bytes, pixel_bytes, rgb, second_output_point, start_counted_compositor, start_scene,
+    start_second_output_scene, top_window_geometry,
 };
 use render_windows_support::open_coloured_window;
-use support::start_compositor;
-use temporary_compositor::TemporaryCompositor;
 use title_bar_actions_support::dispatch_until;
 
 const ROW_PADDING: u32 = 64;
-const LOWER_COLOUR: [u8; 4] = [200, 40, 60, 255];
-const UPPER_COLOUR: [u8; 4] = [30, 180, 90, 255];
-
-type Scene = (TemporaryCompositor, TestClient, [TestWindow; 2]);
-
-fn start_scene(name: &str) -> Result<Scene, CompositorError> {
-    let running = start_compositor(name)?;
-    let mut client =
-        TestClient::connect(running.socket_path()).map_err(|_| CompositorError::Unavailable)?;
-    let lower = open_coloured_window(&mut client, LOWER_COLOUR)
-        .map_err(|_| CompositorError::Unavailable)?;
-    let upper = open_coloured_window(&mut client, UPPER_COLOUR)
-        .map_err(|_| CompositorError::Unavailable)?;
-    Ok((running, client, [lower, upper]))
-}
+const POINTER: (u32, u32) = (300, 200);
 
 #[test]
 fn captured_frame_matches_rendered_output() {
@@ -75,39 +67,6 @@ fn captured_frame_matches_rendered_output() {
     let outcome = capture.capture(shape).expect("run the capture");
 
     assert_matches_render(&running, &outcome, shape.format);
-}
-
-fn assert_wrong_shape_fails_then_full_capture_succeeds(
-    name: &str,
-    wrong: fn(BufferShape) -> BufferShape,
-    message: &str,
-) -> Result<(), String> {
-    let describe = |error: &dyn Debug| format!("{error:?}");
-    let (running, probe, _windows) = start_scene(name).map_err(|error| describe(&error))?;
-    assert_capture_globals_advertised(&probe);
-    let mut capture =
-        CaptureClient::connect(running.socket_path()).map_err(|error| describe(&error))?;
-    let shape = capture
-        .constraints()
-        .full_shape()
-        .ok_or("argb8888 or xrgb8888 must be offered")?;
-
-    let failed = capture
-        .capture(wrong(shape))
-        .map_err(|error| describe(&error))?;
-
-    assert_eq!(
-        failed.failure(),
-        Some(FailureReason::BufferConstraints),
-        "{message}"
-    );
-    assert!(
-        running.render_frame().is_ok(),
-        "the compositor must keep running after a failed frame"
-    );
-    let retry = capture.capture(shape).map_err(|error| describe(&error))?;
-    assert_matches_render(&running, &retry, shape.format);
-    Ok(())
 }
 
 #[test]
@@ -290,5 +249,33 @@ fn a_session_gets_damage_since_its_own_last_frame() {
         observed,
         OwnDamage::expected(),
         "each frame must report what changed since its session's previous frame"
+    );
+}
+
+#[test]
+fn a_session_without_cursor_does_not_show_the_pointer() {
+    if !is_inside_fixture_theme("a_session_without_cursor_does_not_show_the_pointer") {
+        return;
+    }
+    let running = start_cursor_compositor("capture-cursor").expect("start the compositor");
+    running
+        .move_pointer_to(f64::from(POINTER.0), f64::from(POINTER.1))
+        .expect("move the pointer over the background");
+    let mut without = CaptureClient::connect(running.socket_path()).expect("open a session");
+    let mut with =
+        CaptureClient::connect_painting_cursors(running.socket_path()).expect("open a session");
+
+    let pointer_area = (POINTER, CURSOR_EDGE);
+    let hidden = (
+        captured_pointer_pixels(&mut without, pointer_area, SCENE_COLOUR),
+        captured_pointer_pixels(&mut without, pointer_area, ARROW_COLOUR),
+    );
+    let shown = captured_pointer_pixels(&mut with, pointer_area, ARROW_COLOUR);
+
+    let area = usize::try_from(CURSOR_EDGE * CURSOR_EDGE).ok();
+    assert_eq!(
+        (hidden, shown > Some(0)),
+        ((area, Some(0)), true),
+        "a session without paint_cursors must show only the scene colour where the pointer rests, and a session with paint_cursors must show pointer pixels there"
     );
 }

@@ -48,9 +48,18 @@ impl CaptureClient {
         Self::connect_sessions(socket_path, (output_index, 1))
     }
 
-    pub fn connect_sessions(
+    pub fn connect_painting_cursors(socket_path: &Path) -> ClientResult<Self> {
+        Self::connect_with_options(socket_path, (0, 1), Options::PaintCursors)
+    }
+
+    pub fn connect_sessions(socket_path: &Path, sessions: (usize, usize)) -> ClientResult<Self> {
+        Self::connect_with_options(socket_path, sessions, Options::empty())
+    }
+
+    fn connect_with_options(
         socket_path: &Path,
         (output_index, session_count): (usize, usize),
+        options: Options,
     ) -> ClientResult<Self> {
         let connection = Connection::from_socket(UnixStream::connect(socket_path)?)?;
         let queue = connection.new_event_queue::<CaptureEvents>();
@@ -69,7 +78,7 @@ impl CaptureClient {
         let sessions = (0..session_count)
             .map(|_| {
                 let source = sources.create_source(&output, &handle, ());
-                copier.create_session(&source, Options::empty(), &handle, ())
+                copier.create_session(&source, options, &handle, ())
             })
             .collect();
         let events = CaptureEvents::builder()

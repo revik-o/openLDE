@@ -24,6 +24,17 @@ fn rows_of(bytes: &[u8], (width, padding): (u32, u32)) -> impl Iterator<Item = (
         .map(move |row| row.split_at(row_bytes))
 }
 
+pub fn count_rgb_in_area(
+    bytes: &[u8],
+    (width, left, top): (u32, u32, u32),
+    (edge, wanted): (u32, [u8; 3]),
+) -> usize {
+    (top..top + edge)
+        .flat_map(|y| (left..left + edge).map(move |x| (x, y)))
+        .filter(|&(x, y)| captured_rgb(bytes, (width, x, y)) == Some(wanted))
+        .count()
+}
+
 pub fn rgb([red, green, blue, _]: [u8; 4]) -> [u8; 3] {
     [red, green, blue]
 }

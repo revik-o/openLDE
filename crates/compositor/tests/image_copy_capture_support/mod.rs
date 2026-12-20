@@ -11,6 +11,8 @@ mod finish;
 mod frame_outcome;
 mod own_damage;
 mod pixels;
+mod pointer_area;
+mod scene;
 mod second_output;
 
 pub use assertions::{assert_capture_globals_advertised, assert_matches_render};
@@ -24,7 +26,11 @@ pub use damage::{DamageRegion, damage_covers, damaged_area};
 pub use finish::Finish;
 pub use frame_outcome::FrameOutcome;
 pub use own_damage::{OwnDamage, observe_own_damage};
-pub use pixels::{PADDING_SENTINEL, captured_rgb, count_rgb, padding_bytes, pixel_bytes, rgb};
+pub use pixels::{
+    PADDING_SENTINEL, captured_rgb, count_rgb, count_rgb_in_area, padding_bytes, pixel_bytes, rgb,
+};
+pub use pointer_area::captured_pointer_pixels;
+pub use scene::{LOWER_COLOUR, assert_wrong_shape_fails_then_full_capture_succeeds, start_scene};
 pub use second_output::{
     BACKGROUND_COLOUR, PRIMARY_WINDOW_COLOUR, SECOND_SIZE, SECOND_WINDOW_COLOUR, grow_window,
     second_output_point, start_second_output_scene, top_window_geometry,
