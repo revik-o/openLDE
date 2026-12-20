@@ -1,4 +1,5 @@
 mod backend_loop;
+mod capture;
 mod captured_frame;
 mod client_insertion;
 mod client_release;

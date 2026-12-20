@@ -1,0 +1,11 @@
+approve
+
+Checked this round:
+- `scripts/check` on 32e14870, on the one core the process sees (`nproc` = 1): every stage green (tools, format, style, clippy, tests 125 s, guards, roadmap, adapters, duplicates, licences, dependencies, smoke).
+- Round 1 item 1 is fixed with its first option. The dead `stale` branch and `same_size` are gone. `refresh_capture_constraints` (capture/capture_handlers.rs:86) sends `capture_constraints_now()` to every stored `Session`. It runs from `change_host` (host window resize, scale change) and from `follow_primary_capture`, which both `connect_output` and `disconnect_output` call. That covers the nested backend (`OffscreenOutput::output` set and followed) and DRM (`output` is `None`, so the size comes from the advertised primary area, which those two calls change). `session_destroyed` removes sessions from the list, so no update goes to a destroyed session. The crate page sentence now describes this and is true.
+- Round 1 follow-up 2 is done. `pool_bytes` became `paint_pool` (capture/shm_copy.rs:84). It takes the closure's pointer and length, makes the slice, cuts the region with `get_mut`, paints and returns `CopyResult`. The slice never leaves the function. `unsafe` is still in this one function only, under `#[expect(unsafe_code, reason = ...)]` (ADR-0054). The crate page names `paint_pool`.
+- The tests did not change since round 1. Both acceptance tests still run and pass. Only files the brief lists changed, plus the state files and the round 1 review. No `pub` item changed.
+
+follow-up:
+1. crates/compositor/src/capture/shm_copy.rs:41-42: `place` accepts a buffer at least as large as the frame. If a frame is already queued (title bars not settled) when the output shrinks, the copy fills only the top-left part of the client's larger buffer and the frame ends `ready` instead of `failed(buffer_constraints)`. The crate page only describes the too-small case. Getting there needs a hotplug or host resize inside the short wait for the title bars, so it does not block. A later task could require the buffer size to equal the rendered size.
+2. Round 1 follow-up 1 (every output source gets the primary output's pixels) is still open, as the lead ruled.

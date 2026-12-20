@@ -24,6 +24,14 @@ impl CapturedFrame {
         &self.damage
     }
 
+    pub(crate) fn rows(&self) -> impl Iterator<Item = &[u8]> {
+        let row_bytes = usize::try_from(self.width)
+            .unwrap_or_default()
+            .saturating_mul(4)
+            .max(1);
+        self.pixels.chunks_exact(row_bytes)
+    }
+
     pub fn pixel_at(&self, x: u32, y: u32) -> Option<[u8; 4]> {
         if x >= self.width || y >= self.height {
             return None;

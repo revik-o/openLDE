@@ -30,6 +30,7 @@ use smithay::wayland::shm::ShmState;
 use smithay::wayland::single_pixel_buffer::SinglePixelBufferState;
 use smithay::wayland::viewporter::ViewporterState;
 
+use crate::capture::ImageCapture;
 use crate::headless_screens::HeadlessScreens;
 use crate::host_following::HostChange;
 use crate::input_action::InputAction;
@@ -81,6 +82,7 @@ pub(crate) struct HeadlessState {
     pub(crate) shared_memory: ShmState,
     #[builder(default)]
     pub(crate) linux_dmabuf: LinuxDmabuf,
+    pub(crate) image_capture: ImageCapture,
     pub(crate) data_device: DataDeviceState,
     pub(crate) primary_selection: PrimarySelectionState,
     pub(crate) surfaces: HashMap<WlSurface, SurfaceIdentifier>,
@@ -161,6 +163,7 @@ impl HeadlessState {
                 [WmCapabilities::Maximize, WmCapabilities::Fullscreen],
             ))
             .shared_memory(ShmState::new::<Self>(display, vec![]))
+            .image_capture(ImageCapture::new(display))
             .data_device(DataDeviceState::new::<Self>(display))
             .primary_selection(PrimarySelectionState::new::<Self>(display))
             .surfaces(HashMap::new())
@@ -261,10 +264,11 @@ impl HeadlessState {
                 .for_each(|reply| {
                     let _ = reply.send(self.render_offscreen());
                 });
+            self.answer_pending_captures();
         }
     }
 
-    fn render_offscreen(&mut self) -> Result<CapturedFrame, CompositorError> {
+    pub(crate) fn render_offscreen(&mut self) -> Result<CapturedFrame, CompositorError> {
         let advertised = self.outputs.primary_area(OutputLayout::logical_geometry);
         let scene = Scene::assemble(
             (&self.windows, &self.title_bars, &self.shadows),

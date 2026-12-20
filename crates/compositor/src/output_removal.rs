@@ -63,6 +63,7 @@ impl HeadlessState {
         if let Some(record) = self.outputs.primary_record() {
             self.offscreen.follow(captured_like(&record));
         }
+        self.refresh_capture_constraints();
     }
 
     fn end_displaced_move(&mut self, removed: Rectangle) {

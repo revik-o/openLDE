@@ -66,6 +66,7 @@ impl HeadlessState {
         let captured = captured_like(&record);
         self.follow_output(record)?;
         self.offscreen.follow(captured);
+        self.refresh_capture_constraints();
         Ok(())
     }
 }

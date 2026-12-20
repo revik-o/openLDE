@@ -1,0 +1,129 @@
+use openlde_compositor::{CompositorError, RunningCompositor};
+use openlde_end_to_end_testing::{TestClient, TestWindow};
+use wayland_client::protocol::wl_shm::Format;
+use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::FailureReason;
+
+mod image_copy_capture_support;
+mod registry_support;
+mod render_windows_support;
+mod support;
+mod temporary_compositor;
+
+use image_copy_capture_support::{CaptureClient, FrameOutcome, first_difference};
+use render_windows_support::open_coloured_window;
+use support::start_compositor;
+use temporary_compositor::TemporaryCompositor;
+
+const LOWER_COLOUR: [u8; 4] = [200, 40, 60, 255];
+const UPPER_COLOUR: [u8; 4] = [30, 180, 90, 255];
+const CAPTURE_GLOBALS: [&str; 4] = [
+    "wl_output",
+    "wl_shm",
+    "ext_output_image_capture_source_manager_v1",
+    "ext_image_copy_capture_manager_v1",
+];
+
+type Scene = (TemporaryCompositor, TestClient, [TestWindow; 2]);
+
+fn start_scene(name: &str) -> Result<Scene, CompositorError> {
+    let running = start_compositor(name)?;
+    let mut client =
+        TestClient::connect(running.socket_path()).map_err(|_| CompositorError::Unavailable)?;
+    let lower = open_coloured_window(&mut client, LOWER_COLOUR)
+        .map_err(|_| CompositorError::Unavailable)?;
+    let upper = open_coloured_window(&mut client, UPPER_COLOUR)
+        .map_err(|_| CompositorError::Unavailable)?;
+    Ok((running, client, [lower, upper]))
+}
+
+fn assert_capture_globals_advertised(client: &TestClient) {
+    let advertised = client.global_interfaces().unwrap_or_default();
+    let missing: Vec<&str> = CAPTURE_GLOBALS
+        .into_iter()
+        .filter(|name| !advertised.iter().any(|global| global == name))
+        .collect();
+    assert_eq!(
+        missing,
+        Vec::<&str>::new(),
+        "the compositor must advertise the capture globals"
+    );
+}
+
+fn assert_matches_render(running: &RunningCompositor, outcome: &FrameOutcome, format: Format) {
+    assert_eq!(
+        outcome.failure(),
+        None,
+        "a correctly sized capture must end with ready"
+    );
+    let rendered = running.render_frame().ok();
+    assert!(rendered.is_some(), "the output must render a frame");
+    assert!(
+        outcome.ready_bytes().is_some(),
+        "a ready frame carries the copied bytes"
+    );
+    let (Some(rendered), Some(bytes)) = (rendered, outcome.ready_bytes()) else {
+        return;
+    };
+    assert_eq!(
+        u32::try_from(bytes.len()).ok(),
+        Some(rendered.width() * rendered.height() * 4),
+        "the buffer must hold {} x {} pixels of four bytes",
+        rendered.width(),
+        rendered.height()
+    );
+    assert_eq!(
+        first_difference(&rendered, bytes, format),
+        None,
+        "every captured pixel must equal the rendered pixel (x, y, rendered, captured)"
+    );
+}
+
+#[test]
+fn captured_frame_matches_rendered_output() {
+    let (running, probe, _windows) = start_scene("capture-match").expect("start the scene");
+    assert_capture_globals_advertised(&probe);
+    let mut capture = CaptureClient::connect(running.socket_path()).expect("open a session");
+    let constraints = capture.constraints().clone();
+    let output_size = running
+        .render_frame()
+        .map(|frame| (frame.width(), frame.height()))
+        .ok();
+    assert_eq!(
+        constraints.size, output_size,
+        "the buffer size must be the output's pixel size"
+    );
+    let shape = constraints
+        .full_shape()
+        .expect("argb8888 or xrgb8888 must be offered");
+
+    let outcome = capture.capture(shape).expect("run the capture");
+
+    assert_matches_render(&running, &outcome, shape.format);
+}
+
+#[test]
+fn an_undersized_buffer_fails_the_frame() {
+    let (running, probe, _windows) = start_scene("capture-short").expect("start the scene");
+    assert_capture_globals_advertised(&probe);
+    let mut capture = CaptureClient::connect(running.socket_path()).expect("open a session");
+    let shape = capture
+        .constraints()
+        .full_shape()
+        .expect("argb8888 or xrgb8888 must be offered");
+
+    let short = capture
+        .capture(shape.without_last_row())
+        .expect("run the short capture");
+
+    assert_eq!(
+        short.failure(),
+        Some(FailureReason::BufferConstraints),
+        "a buffer one row short must fail with buffer_constraints"
+    );
+    assert!(
+        running.render_frame().is_ok(),
+        "the compositor must keep running after a failed frame"
+    );
+    let retry = capture.capture(shape).expect("run the retry");
+    assert_matches_render(&running, &retry, shape.format);
+}

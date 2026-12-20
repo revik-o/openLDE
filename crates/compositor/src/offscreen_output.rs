@@ -54,15 +54,23 @@ impl OffscreenOutput {
         }
     }
 
+    pub(crate) fn size(&self, advertised: Option<Rectangle>) -> (u32, u32) {
+        let output = self.target(advertised);
+        (output.width, output.height)
+    }
+
+    fn target(&self, advertised: Option<Rectangle>) -> HeadlessOutput {
+        self.output
+            .or_else(|| advertised.map(covering))
+            .unwrap_or_default()
+    }
+
     pub(crate) fn render(
         &mut self,
         scene: &Scene,
         advertised: Option<Rectangle>,
     ) -> Result<RenderedFrame, CompositorError> {
-        let output = self
-            .output
-            .or_else(|| advertised.map(covering))
-            .unwrap_or_default();
+        let output = self.target(advertised);
         let size = physical_size(output)?;
         let kept = self
             .canvas
