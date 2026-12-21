@@ -12572,6 +12572,55 @@
         "docs/architecture/crates/compositor.md"
       ],
       "notes": "From docs/roadmap/reviews/T-1045-round-1.md follow-up 2: report_presented (frame_feedback.rs:68) uses clock.now() and sequence 0; use the DRM event metadata time and sequence and set Vsync|HwClock|HwCompletion as anvil udev.rs does. Headless keeps its current behaviour; only the existing test can run in CI."
+    },
+    {
+      "milestone": "M1",
+      "crate": "compositor",
+      "tier": "small",
+      "status": "todo",
+      "routing": {},
+      "id": "T-1162",
+      "title": "Syncobj blockers only for dmabuf buffers and released when their client disconnects",
+      "type": "bug",
+      "dependencies": [
+        "T-1047"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/syncobj.rs::syncobj_global_is_advertised_when_the_device_supports_it"
+      ],
+      "files": [
+        "crates/compositor/src/drm_syncobj.rs",
+        "crates/compositor/src/client_release.rs",
+        "crates/compositor/src/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "notes": "From docs/roadmap/reviews/T-1047-round-1.md follow-ups 1 and 2: pending_acquire_point (drm_syncobj.rs:68) should skip buffers that are not dmabufs (anvil checks get_dmabuf); event sources of blocked commits (drm_syncobj.rs:56) should be tracked per client and removed on client_disconnected. DRM only; reviewer checks by reading."
+    },
+    {
+      "milestone": "M1",
+      "crate": "compositor",
+      "tier": "small",
+      "status": "todo",
+      "routing": {},
+      "id": "T-1163",
+      "title": "A dmabuf commit without an acquire point waits until its buffer is readable",
+      "type": "feature",
+      "dependencies": [
+        "T-1047"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/dmabuf.rs::dmabuf_window_is_shown_after_its_buffer_is_readable"
+      ],
+      "files": [
+        "crates/compositor/src/surface_handlers.rs",
+        "crates/compositor/src/drm_syncobj.rs",
+        "crates/compositor/src/",
+        "crates/compositor/tests/dmabuf.rs",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": "In a DRM session a GPU client without explicit sync (glxgears under Xwayland, or an older Mesa) does not stall other windows",
+      "notes": "From docs/roadmap/reviews/T-1047-round-1.md follow-up 3: anvil adds dmabuf.generate_blocker(Interest::READ) for commits without an acquire point (anvil/src/shell/mod.rs). A memfd-backed test dmabuf is always readable, so the test shows the window still appears and frame callbacks arrive; the blocking half is checked by reading and manually."
     }
   ]
 }
