@@ -12510,6 +12510,52 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1158-round-1.md follow-up 1: output_events.rs:66 bind takes a second registry_watch.globals() snapshot and repeats the wl_output filter; build each description in the same map that binds the output (one snapshot, one filter). Low priority; batch with other end_to_end_testing work."
+    },
+    {
+      "milestone": "M1",
+      "crate": "compositor",
+      "tier": "small",
+      "dependencies": [
+        "T-1045"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "id": "T-1160",
+      "title": "An output that has not finished a frame stops holding back fallback frame callbacks",
+      "type": "bug",
+      "acceptance_tests": [
+        "crates/compositor/tests/frame_feedback.rs::frame_callbacks_come_from_the_screen_showing_a_window_whose_larger_side_is_covered"
+      ],
+      "files": [
+        "crates/compositor/src/shown_states.rs",
+        "crates/compositor/src/surface_outputs.rs",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "notes": "From docs/roadmap/reviews/T-1045-round-1.md follow-up 1: shown_states.rs:25 is_none_or makes a placed output that has never finished a frame count as possibly showing every surface (may_show_elsewhere, surface_outputs.rs:76), so a window no output draws gets no fallback callbacks until that output presents. The test author adds a test with a placed but never-presented output. Low priority."
+    },
+    {
+      "milestone": "M1",
+      "crate": "compositor",
+      "tier": "small",
+      "dependencies": [
+        "T-1045"
+      ],
+      "manual_check": "On DRM, a presentation-time client (weston-presentation-shm) reports Vsync and HwClock flags with steady intervals",
+      "status": "todo",
+      "routing": {},
+      "id": "T-1161",
+      "title": "DRM presentation feedback carries the vblank time and sequence",
+      "type": "feature",
+      "acceptance_tests": [
+        "crates/compositor/tests/frame_feedback.rs::frame_callbacks_come_from_the_screen_showing_a_window_whose_larger_side_is_covered"
+      ],
+      "files": [
+        "crates/compositor/src/frame_feedback.rs",
+        "crates/compositor/src/backend/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "notes": "From docs/roadmap/reviews/T-1045-round-1.md follow-up 2: report_presented (frame_feedback.rs:68) uses clock.now() and sequence 0; use the DRM event metadata time and sequence and set Vsync|HwClock|HwCompletion as anvil udev.rs does. Headless keeps its current behaviour; only the existing test can run in CI."
     }
   ]
 }
