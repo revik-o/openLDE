@@ -63,9 +63,11 @@ impl OutputEvents {
                 (output, logical)
             })
             .collect();
-        self.descriptions = outputs
+        self.descriptions = registry_watch
+            .globals()
             .iter()
-            .map(|_| OutputDescription::builder().build())
+            .filter(|global| global.interface == "wl_output")
+            .map(|global| OutputDescription::builder().global(global.name).build())
             .collect();
         Ok((manager, outputs))
     }

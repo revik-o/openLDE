@@ -32,7 +32,7 @@ pub(crate) fn capture_output(
     let handle = queue.handle();
     let output: WlOutput = registry_watch
         .registry()
-        .bind(output_global, 1, &handle, ());
+        .bind(output_global, 3, &handle, ());
     let shared_memory: WlShm = registry_watch
         .bind(&handle, 1..=1)
         .map_err(TestClientError::Binding)?;
@@ -51,6 +51,7 @@ pub(crate) fn capture_output(
     source.destroy();
     sources.destroy();
     copier.destroy();
+    output.release();
     image
 }
 
@@ -75,15 +76,11 @@ fn copy_frame(
     frame.destroy();
     buffer.destroy();
     finished?;
-    queue
-        .state()
-        .finish
-        .ok_or(TestClientError::InvalidDimensions)?
-        .map_err(|reason| {
-            TestClientError::InputOutput(InputOutputError::other(format!(
-                "the compositor failed the capture: {reason:?}"
-            )))
-        })?;
+    if let Some(Err(reason)) = queue.state().finish {
+        return Err(TestClientError::InputOutput(InputOutputError::other(
+            format!("the compositor failed the capture: {reason:?}"),
+        )));
+    }
     read_image(&memory, (width, height, format))
 }
 
@@ -112,7 +109,7 @@ fn read_image(
 ) -> Result<ImageBuffer, TestClientError> {
     let length = u64::from(width)
         .checked_mul(u64::from(height))
-        .and_then(|pixels| pixels.checked_mul(4))
+        .and_then(|pixels| pixels.checked_mul(u64::from(BYTES_PER_PIXEL.unsigned_abs())))
         .and_then(|bytes| usize::try_from(bytes).ok())
         .ok_or(TestClientError::InvalidDimensions)?;
     let mut bytes = vec![0; length];

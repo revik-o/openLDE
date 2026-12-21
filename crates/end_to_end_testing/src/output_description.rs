@@ -4,6 +4,8 @@ use bon::Builder;
 #[builder(builder_type(vis = "pub(crate)"), start_fn(vis = "pub(crate)"))]
 pub struct OutputDescription {
     #[builder(default)]
+    pub(crate) global: u32,
+    #[builder(default)]
     pub(crate) name: String,
     #[builder(default)]
     pub(crate) mode: (i32, i32, i32),
