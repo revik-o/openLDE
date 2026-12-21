@@ -12703,7 +12703,10 @@
         "crates/compositor/tests/scanout.rs::fullscreen_dmabuf_window_is_assigned_to_the_primary_plane"
       ],
       "files": [
+        "crates/compositor/src/render_list.rs",
+        "crates/compositor/src/offscreen_output.rs",
         "crates/compositor/src/",
+        "crates/compositor/src/lib.rs",
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
