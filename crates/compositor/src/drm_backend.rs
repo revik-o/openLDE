@@ -17,6 +17,7 @@ impl DrmBackend {
             let loop_handle = event_loop.handle();
             let mut graphics = DrmGraphics::open(&loop_handle, &sender)?;
             graphics.advertise_dmabuf(state)?;
+            graphics.advertise_syncobj(state, loop_handle.clone());
             let mut display =
                 DrmDisplay::light(graphics, state, ((loop_handle, sender), background))?;
             display.redraw_all(state)?;

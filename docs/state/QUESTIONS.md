@@ -2059,3 +2059,19 @@ nested mode, samples edges with clamp-to-edge and does not blend. Before the fix
 - C: keep the test as written and leave T-1145 unmerged until the renderer is changed.
 
 Answer: (Human answer) A.
+
+## 2026-12-21 T-1047 acceptance test cannot fail before the implementation
+
+The brief's only acceptance test, `syncobj_global_is_advertised_when_the_device_supports_it`,
+checks that a headless compositor does not advertise `wp_linux_drm_syncobj_manager_v1` and that
+a committing client still gets frame callbacks. That is how headless behaves today, so the test
+passes with `-- --ignored` before any implementation exists. No stub can make it fail without a
+contrived assertion.
+
+- A (recommended): keep the test as written, ignored with T-1047. It guards the headless
+  regression once the implementer adds the DRM-only state; the DRM half stays with the reviewer
+  and the manual check, as the brief says.
+- B: add a second acceptance test in a later brief revision that needs a seam, for example a
+  public `Compositor` option that injects a fake syncobj-capable device.
+
+Answer:

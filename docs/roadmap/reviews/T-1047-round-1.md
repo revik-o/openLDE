@@ -1,0 +1,6 @@
+approve
+
+follow-up:
+1. crates/compositor/src/drm_syncobj.rs:68: `pending_acquire_point` does not check that the new buffer is a dmabuf, which anvil checks with `get_dmabuf`. A buggy client that sets an acquire point on an shm buffer gets a blocker and a calloop source from this hook first, and only then does Smithay's own syncobj hook post the protocol error. The source holds an eventfd until that point signals, which may never happen once the client is gone.
+2. crates/compositor/src/drm_syncobj.rs:56: the event sources of blocked commits are not tracked per client and stay in the loop when the client disconnects. A client that commits acquire points it never signals leaves one eventfd per commit in the compositor until the timeline point signals. This is the anvil and niri shape the brief asks for; removing a client's sources in `client_disconnected` would bound it.
+3. crates/compositor/src/surface_handlers.rs:45: nothing blocks a dmabuf commit that has no acquire point (implicit sync) until its buffer is readable. Anvil uses `dmabuf.generate_blocker(Interest::READ)` beside the syncobj blocker. Without it, a GPU client that does not use explicit sync can make the renderer wait on the client's implicit fence. This is outside T-1047's explicit-sync scope.

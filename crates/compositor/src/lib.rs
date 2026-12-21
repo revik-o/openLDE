@@ -26,6 +26,7 @@ mod drm_graphics;
 mod drm_input;
 mod drm_message;
 mod drm_screen;
+mod drm_syncobj;
 mod fallback_cursor;
 mod frame_bounds;
 mod frame_failures;

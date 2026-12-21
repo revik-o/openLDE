@@ -31,6 +31,7 @@ use smithay::wayland::single_pixel_buffer::SinglePixelBufferState;
 use smithay::wayland::viewporter::ViewporterState;
 
 use crate::capture::ImageCapture;
+use crate::drm_syncobj::DrmSyncobj;
 use crate::headless_screens::HeadlessScreens;
 use crate::host_following::HostChange;
 use crate::input_action::InputAction;
@@ -82,6 +83,8 @@ pub(crate) struct HeadlessState {
     pub(crate) shared_memory: ShmState,
     #[builder(default)]
     pub(crate) linux_dmabuf: LinuxDmabuf,
+    #[builder(default)]
+    pub(crate) syncobj: DrmSyncobj,
     pub(crate) image_capture: ImageCapture,
     pub(crate) data_device: DataDeviceState,
     pub(crate) primary_selection: PrimarySelectionState,

@@ -68,15 +68,17 @@ impl HeadlessState {
     }
 
     pub(crate) fn answer_dmabuf_imports(&mut self, mut import: impl FnMut(&Dmabuf) -> bool) {
-        take(&mut self.linux_dmabuf.waiting)
-            .into_iter()
-            .for_each(|(dmabuf, notifier)| {
-                if import(&dmabuf) {
-                    let _ = notifier.successful::<Self>();
-                } else {
-                    notifier.failed();
-                }
-            });
+        let answered = take(&mut self.linux_dmabuf.waiting);
+        if answered.is_empty() {
+            return;
+        }
+        answered.into_iter().for_each(|(dmabuf, notifier)| {
+            if import(&dmabuf) {
+                let _ = notifier.successful::<Self>();
+            } else {
+                notifier.failed();
+            }
+        });
         let _ = self.display.flush_clients();
     }
 }

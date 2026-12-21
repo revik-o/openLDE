@@ -106,6 +106,14 @@ impl DrmGraphics {
         state.advertise_dmabuf(Some(self.render_node.dev_id()), formats)
     }
 
+    pub(crate) fn advertise_syncobj(
+        &self,
+        state: &mut HeadlessState,
+        loop_handle: LoopHandle<'static, HeadlessState>,
+    ) {
+        state.advertise_syncobj((self.device.device_fd().clone(), loop_handle));
+    }
+
     pub(crate) fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool {
         let render_node = self.render_node;
         let imported = self

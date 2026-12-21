@@ -16,6 +16,7 @@ use smithay::wayland::presentation::{
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
 use crate::compositor_state::{HeadlessClient, HeadlessState};
+use crate::drm_syncobj::wait_for_acquire_point;
 use crate::popup_placement::popup_parent;
 use crate::{SurfaceIdentifier, SurfaceSnapshot};
 
@@ -41,6 +42,7 @@ impl CompositorHandler for HeadlessState {
         self.next_identifier += 1;
         self.surfaces.insert(surface.clone(), identifier);
         add_pre_commit_hook::<Self, _>(surface, discard_superseded_feedback);
+        add_pre_commit_hook::<Self, _>(surface, wait_for_acquire_point);
     }
 
     fn commit(&mut self, surface: &WlSurface) {
