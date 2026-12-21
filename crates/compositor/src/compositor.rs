@@ -18,10 +18,11 @@ use smithay::reexports::wayland_server::{Display, DisplayHandle, ListeningSocket
 
 use crate::backend_loop::{BackendStart, Callbacks, MessageHandler};
 use crate::client_insertion::accept_inserted_client;
-use crate::compositor_state::{CompositorRequest, HeadlessClient, HeadlessState};
+use crate::compositor_state::{CompositorRequest, HeadlessState};
 use crate::compositor_thread::CompositorThread;
 use crate::default_output::default_output;
 use crate::drm_backend::DrmBackend;
+use crate::headless_client::HeadlessClient;
 use crate::nested_backend::NestedBackend;
 use crate::offscreen_output::OffscreenOutput;
 use crate::parked_backend::ParkedBackend;
@@ -219,6 +220,7 @@ fn serve_pending_clients(
     state: &mut HeadlessState,
 ) -> InputOutputResult<()> {
     with_display(display, |display| display.dispatch_clients(state))?;
+    state.release_syncobj_sources();
     state.popups.cleanup();
     state.follow_ended_popup_grab();
     state.refresh_title_bars(None);
@@ -247,10 +249,12 @@ fn client_listener(
     loop_handle
         .insert_source(
             Generic::new(socket, Interest::READ, Mode::Level),
-            move |_, socket, _state| -> InputOutputResult<PostAction> {
+            move |_, socket, state| -> InputOutputResult<PostAction> {
                 let mut streams = from_fn(|| socket.accept().transpose());
                 streams.try_fold(PostAction::Continue, |_, stream| {
-                    let data = Arc::new(HeadlessClient::default());
+                    let data = Arc::new(HeadlessClient::reporting_to(
+                        state.syncobj.disconnect_reporter(),
+                    ));
                     Ok(accept_inserted_client(display.insert_client(stream?, data)))
                 })
             },

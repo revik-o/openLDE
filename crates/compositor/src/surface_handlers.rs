@@ -15,8 +15,9 @@ use smithay::wayland::presentation::{
 };
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
-use crate::compositor_state::{HeadlessClient, HeadlessState};
+use crate::compositor_state::HeadlessState;
 use crate::drm_syncobj::wait_for_acquire_point;
+use crate::headless_client::HeadlessClient;
 use crate::popup_placement::popup_parent;
 use crate::{SurfaceIdentifier, SurfaceSnapshot};
 

@@ -12,11 +12,11 @@ use smithay::input::keyboard::Keycode;
 use smithay::input::{Seat, SeatState};
 use smithay::reexports::calloop::LoopSignal;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmCapabilities;
-use smithay::reexports::wayland_server::backend::{ClientData, ObjectId};
+use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, DisplayHandle};
 use smithay::utils::{Clock, ClockSource, Logical, Monotonic, Point, Serial};
-use smithay::wayland::compositor::{CompositorClientState, CompositorState};
+use smithay::wayland::compositor::CompositorState;
 use smithay::wayland::cursor_shape::CursorShapeManagerState;
 use smithay::wayland::output::OutputManagerState;
 use smithay::wayland::presentation::PresentationState;
@@ -290,11 +290,4 @@ impl HeadlessState {
 fn respond<Reply>(reply: &Sender<Reply>, value: Reply) {
     let _ = reply.send(value);
 }
-
-#[derive(Default)]
-pub(crate) struct HeadlessClient {
-    pub(crate) compositor: CompositorClientState,
-}
-
-impl ClientData for HeadlessClient {}
 delegate_dispatch2!(HeadlessState);
