@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use openlde_end_to_end_testing::TestClient;
+use openlde_end_to_end_testing::{ComparisonOutcome, OutputCapture, TestClient};
 
 #[expect(
     dead_code,
@@ -32,13 +32,13 @@ use cursor_support::{
     start_cursor_compositor,
 };
 use image_copy_capture_support::{
-    BACKGROUND_COLOUR, BufferShape, CaptureClient, FrameOutcome, LOWER_COLOUR, OwnDamage,
-    PADDING_SENTINEL, PRIMARY_WINDOW_COLOUR, SECOND_SIZE, SECOND_WINDOW_COLOUR,
+    BACKGROUND_COLOUR, BufferShape, CaptureClient, FrameOutcome, HEADLESS_OUTPUT, LOWER_COLOUR,
+    OwnDamage, PADDING_SENTINEL, PRIMARY_WINDOW_COLOUR, SECOND_SIZE, SECOND_WINDOW_COLOUR,
     assert_capture_globals_advertised, assert_matches_render,
     assert_wrong_shape_fails_then_full_capture_succeeds, captured_pointer_pixels, captured_rgb,
     count_rgb, damage_covers, damaged_area, first_difference, grow_window, observe_own_damage,
-    padding_bytes, pixel_bytes, rgb, second_output_point, start_counted_compositor, start_scene,
-    start_second_output_scene, top_window_geometry,
+    padding_bytes, pixel_bytes, rgb, save_capture_and_compare_with_render, second_output_point,
+    start_counted_compositor, start_scene, start_second_output_scene, top_window_geometry,
 };
 use render_windows_support::open_coloured_window;
 use title_bar_actions_support::dispatch_until;
@@ -277,5 +277,20 @@ fn a_session_without_cursor_does_not_show_the_pointer() {
         (hidden, shown > Some(0)),
         ((area, Some(0)), true),
         "a session without paint_cursors must show only the scene colour where the pointer rests, and a session with paint_cursors must show pointer pixels there"
+    );
+}
+
+#[test]
+fn test_client_saves_png_of_output() {
+    let (running, _probe, _windows) = start_scene("capture-png").expect("start the scene");
+    let capture = OutputCapture::connect(running.socket_path()).expect("connect a capture client");
+
+    let outcome = save_capture_and_compare_with_render(&running, &capture, "capture-png")
+        .expect("capture and save the output");
+
+    assert_eq!(
+        (capture.output_names(), outcome),
+        (vec![HEADLESS_OUTPUT.to_owned()], ComparisonOutcome::Match),
+        "the saved PNG must have the output's pixel size and equal the rendered frame"
     );
 }

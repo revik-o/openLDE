@@ -245,6 +245,8 @@ when an output is released.
 
 `TestClient` connects to a Wayland socket and reads advertised global names after a registry roundtrip. `SharedMemoryBuffer` validates its dimensions, allocates a memfd, fills it with the selected `Colour`, and exposes pixel reads for assertions. Connection, registry, I/O and invalid-dimension failures are returned as `TestClientError`.
 
+`OutputCapture` takes a screenshot of an output the way a real client does, through `ext-image-copy-capture` (T-1056). `connect` opens its own connection, reads the `wl_output` globals and their names, and `output_names` returns those names. `capture` binds the output source manager, the copy manager and `wl_shm` on a queue of its own, creates a source and a session for the named output, waits for the buffer size and shm formats, attaches a memfd `SharedMemoryBuffer` of that size in `argb8888` (or `xrgb8888` when that is all the output offers), asks for one frame with the whole buffer as damage and waits for `ready` or `failed`. The pixels are converted from little-endian BGRA to RGBA, `xrgb8888` getting alpha 255, and returned as an `ImageBuffer` the size of the output with no cursor drawn. A `failed` frame becomes an `InputOutput` error that names the reason; an unknown output name becomes a `NotFound` one. `OUTPUT_CAPTURE_DEADLINE`, 8 s, bounds the whole capture. `ImageBuffer::write_png` is public so a test can save the capture.
+
 `ImageComparison` compares validated RGBA buffers by dimensions and per-channel
 tolerance. It counts pixels that exceed the tolerance in any channel and
 returns the smallest region containing those pixels if their count exceeds the
@@ -400,7 +402,7 @@ twice the maximum measured under load, rounded up
 `openlde` to exit after SIGTERM: the session tests pass it to `wait_for_exit`, and
 `NestedSession::terminate` uses it. `OPEN_WINDOW_DEADLINE`, 4 s, bounds `open_window`;
 `tests/window_timeouts.rs` expects it to give up there, plus a margin of 500 ms. The crate-private
-commit, popup and release deadlines take the same value. The crate-private
+commit, popup and release deadlines take the same value. The crate-private `OUTPUT_CAPTURE_DEADLINE`, 8 s, bounds a whole `OutputCapture::capture` (T-1056). The crate-private
 `STANDARD_ERROR_DEADLINE`, 250 ms, is not such a measured bound: `CapturedProcess` waits it at
 most twice when the pipe stays open, after the child is already reaped, so that dropping stays
 under one second (T-1121). Once `POLLHUP` shows the pipe is closed, the drop waits up to
@@ -438,6 +440,7 @@ decoration_mode.rs: enum DecorationMode { ServerSide, ClientSide }
 decoration_preference.rs: enum DecorationPreference { ServerSide, ClientSide, NoPreference, NotNegotiated }
 gravity.rs: enum Gravity { None, Top, Bottom, Left, Right, TopLeft, BottomLeft, TopRight, BottomRight }
 image_buffer.rs: impl ImageBuffer: fn from_rgba(width: u32, height: u32, rgba_bytes: Vec<u8>,) -> Result<Self, ImageComparisonError>
+image_buffer.rs: impl ImageBuffer: fn write_png(&self, path: &Path) -> Result<(), ImageComparisonError>
 image_buffer.rs: struct ImageBuffer
 image_comparison.rs: impl ImageComparison: fn compare(&self, actual: &ImageBuffer, approved: &ImageBuffer) -> ComparisonOutcome
 image_comparison.rs: impl ImageComparison: fn compare_with_file(&self, actual: &ImageBuffer, approved_path: &Path,) -> Result<ComparisonOutcome, ImageComparisonError>
@@ -461,6 +464,7 @@ lib.rs: use image_comparison::ImageComparison
 lib.rs: use image_comparison_error::ImageComparisonError
 lib.rs: use nested_session::NestedSession
 lib.rs: use nested_session_error::NestedSessionError
+lib.rs: use output_capture::OutputCapture
 lib.rs: use output_description::OutputDescription
 lib.rs: use pointer_event::PointerEvent
 lib.rs: use popup_request::PopupRequest
@@ -487,6 +491,10 @@ nested_session.rs: impl NestedSession: fn terminate(&mut self) -> Result<ExitSta
 nested_session.rs: impl NestedSession: fn wait_for_exit(&mut self, deadline: Duration) -> Result<ExitStatus, NestedSessionError>
 nested_session.rs: struct NestedSession
 nested_session_error.rs: enum NestedSessionError { InputOutput(InputOutputError), NotRunning, NoAnnouncement, TimedOut }
+output_capture.rs: impl OutputCapture: fn capture(&self, output_name: &str) -> Result<ImageBuffer, TestClientError>
+output_capture.rs: impl OutputCapture: fn connect(socket_path: &Path) -> Result<Self, TestClientError>
+output_capture.rs: impl OutputCapture: fn output_names(&self) -> Vec<String>
+output_capture.rs: struct OutputCapture
 output_description.rs: impl OutputDescription: fn logical_position(&self) ->(i32, i32)
 output_description.rs: impl OutputDescription: fn logical_size(&self) ->(i32, i32)
 output_description.rs: impl OutputDescription: fn mode(&self) ->(i32, i32, i32)

@@ -71,7 +71,7 @@ impl ImageBuffer {
         Self::from_rgba(frame.width, frame.height, bytes)
     }
 
-    pub(crate) fn write_png(&self, path: &Path) -> Result<(), ImageComparisonError> {
+    pub fn write_png(&self, path: &Path) -> Result<(), ImageComparisonError> {
         let mut encoder =
             Encoder::new(BufWriter::new(File::create(path)?), self.width, self.height);
         encoder.set_color(ColorType::Rgba);

@@ -12,6 +12,7 @@ mod frame_outcome;
 mod own_damage;
 mod pixels;
 mod pointer_area;
+mod saved_png;
 mod scene;
 mod second_output;
 
@@ -30,6 +31,7 @@ pub use pixels::{
     PADDING_SENTINEL, captured_rgb, count_rgb, count_rgb_in_area, padding_bytes, pixel_bytes, rgb,
 };
 pub use pointer_area::captured_pointer_pixels;
+pub use saved_png::{HEADLESS_OUTPUT, save_capture_and_compare_with_render};
 pub use scene::{LOWER_COLOUR, assert_wrong_shape_fails_then_full_capture_succeeds, start_scene};
 pub use second_output::{
     BACKGROUND_COLOUR, PRIMARY_WINDOW_COLOUR, SECOND_SIZE, SECOND_WINDOW_COLOUR, grow_window,
