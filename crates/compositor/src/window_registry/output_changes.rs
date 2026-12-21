@@ -183,6 +183,13 @@ impl WindowRegistry {
             .map(|record| record.identifier)
     }
 
+    pub(crate) fn title_of(&self, identifier: WindowIdentifier) -> Option<String> {
+        self.windows
+            .bottom_to_top()
+            .find(|record| record.identifier == identifier)
+            .map(|record| record.title.clone())
+    }
+
     pub(crate) fn resizable_frame(&self, identifier: WindowIdentifier) -> Option<Rectangle> {
         self.windows
             .geometry(identifier)

@@ -8,7 +8,9 @@ use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::SurfaceCachedState;
 
 use crate::corner_mask::Outline;
+use crate::fullscreen_render::surface_size;
 use crate::popup_placement::{PlacedSurface, popup_placements};
+use crate::shadow_extent::shadow_extent;
 use crate::window_registry::WindowRegistry;
 
 pub(crate) enum WindowLayer {
@@ -36,6 +38,32 @@ impl WindowLayer {
             .into_iter()
             .map(move |popup| layer(popup, None))
             .chain(once(layer((surface, origin), content)))
+    }
+
+    pub(crate) fn area(&self) -> Option<Rectangle> {
+        match self {
+            Self::Surface((surface, origin), _) => {
+                let (width, height) = surface_size(surface)?;
+                Some(Rectangle {
+                    x: origin.0,
+                    y: origin.1,
+                    width,
+                    height,
+                })
+            }
+            Self::TitleBar(_, (bar, _)) => Some(*bar),
+            Self::Fullscreen(_, frame) | Self::Backdrop(_, frame) => Some(*frame),
+            Self::Shadow { frame, focused, .. } => Some(shadow_extent(*frame, *focused)),
+        }
+    }
+
+    pub(crate) fn fullscreen(self) -> Option<(PlacedSurface, Rectangle)> {
+        match self {
+            Self::Fullscreen(placed, frame) => Some((placed, frame)),
+            Self::Surface(..) | Self::TitleBar(..) | Self::Backdrop(..) | Self::Shadow { .. } => {
+                None
+            }
+        }
     }
 
     pub(crate) fn surface(self) -> Option<PlacedSurface> {

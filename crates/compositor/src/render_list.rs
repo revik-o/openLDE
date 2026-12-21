@@ -17,9 +17,10 @@ use smithay::utils::{Logical, Physical, Point, Rectangle as SmithayRectangle};
 use smithay::wayland::compositor::with_states;
 
 use crate::corner_mask::{CornerMask, Outline};
-use crate::fullscreen_render::{fullscreen_backdrop, fullscreen_elements};
+use crate::fullscreen_render::{direct_elements, fullscreen_backdrop, fullscreen_elements};
 use crate::physical_area::physical_area;
 use crate::popup_placement::PlacedSurface;
+use crate::scanout_candidate::scanout_candidate;
 use crate::scene::Scene;
 use crate::scene_element::SceneElement;
 use crate::screen_bounds::ScreenBounds;
@@ -78,40 +79,59 @@ where
     Backend: Renderer + ImportAll + ImportMem,
     Backend::TextureId: Send + Clone + 'static,
 {
-    let scale = bounds.scale;
+    let direct = scanout_candidate(scene.windows, bounds);
     scene
         .windows
         .layers_top_to_bottom()
-        .flat_map(|layer| match layer {
-            WindowLayer::Surface(placed, None) => surface_elements(renderer, &placed, (scale, 1.0))
-                .into_iter()
-                .map(SceneElement::from)
-                .collect(),
-            WindowLayer::Surface(placed, Some(content)) => {
-                clipped_elements(renderer, &placed, (content, scale))
-            }
-            WindowLayer::Fullscreen(placed, frame) => {
-                fullscreen_elements(renderer, &placed, (frame, bounds))
-            }
-            WindowLayer::TitleBar(identifier, outline) => {
-                title_bar_elements(renderer, scene, (identifier, outline, scale))
-            }
-            WindowLayer::Backdrop(identifier, frame) => {
-                fullscreen_backdrop(scene.windows, (identifier, frame), bounds)
-                    .map(SceneElement::from)
-                    .into_iter()
-                    .collect()
-            }
-            WindowLayer::Shadow {
-                frame,
-                focused,
-                rounded,
-            } => {
-                let window = CornerMask::covering((frame, rounded), scale);
-                shadow_elements(renderer, scene.shadows, (&window, focused, scale))
-            }
-        })
+        .flat_map(|layer| layer_elements(renderer, scene, (layer, bounds, direct)))
         .collect()
+}
+
+fn layer_elements<Backend>(
+    renderer: &mut Backend,
+    scene: &Scene,
+    (layer, bounds, direct): (WindowLayer, ScreenBounds, Option<WindowIdentifier>),
+) -> Vec<SceneElement<Backend>>
+where
+    Backend: Renderer + ImportAll + ImportMem,
+    Backend::TextureId: Send + Clone + 'static,
+{
+    let scale = bounds.scale;
+    match layer {
+        WindowLayer::Surface(placed, None) => surface_elements(renderer, &placed, (scale, 1.0))
+            .into_iter()
+            .map(SceneElement::from)
+            .collect(),
+        WindowLayer::Surface(placed, Some(content)) => {
+            clipped_elements(renderer, &placed, (content, scale))
+        }
+        WindowLayer::Fullscreen(placed, _)
+            if direct.is_some() && scene.windows.identifier_of(&placed.0) == direct =>
+        {
+            direct_elements(renderer, &placed, scale)
+        }
+        WindowLayer::Fullscreen(placed, frame) => {
+            fullscreen_elements(renderer, &placed, (frame, bounds))
+        }
+        WindowLayer::TitleBar(identifier, outline) => {
+            title_bar_elements(renderer, scene, (identifier, outline, scale))
+        }
+        WindowLayer::Backdrop(identifier, _) if direct == Some(identifier) => Vec::new(),
+        WindowLayer::Backdrop(identifier, frame) => {
+            fullscreen_backdrop(scene.windows, (identifier, frame), bounds)
+                .map(SceneElement::from)
+                .into_iter()
+                .collect()
+        }
+        WindowLayer::Shadow {
+            frame,
+            focused,
+            rounded,
+        } => {
+            let window = CornerMask::covering((frame, rounded), scale);
+            shadow_elements(renderer, scene.shadows, (&window, focused, scale))
+        }
+    }
 }
 
 fn title_bar_elements<Backend>(
@@ -188,8 +208,20 @@ pub(crate) fn solid_backing<Purpose: Default + Send + Sync + 'static>(
 
 pub(crate) fn surface_elements<Backend>(
     renderer: &mut Backend,
-    (surface, origin): &PlacedSurface,
+    placed: &PlacedSurface,
     (scale, alpha): (f64, f32),
+) -> Vec<WaylandSurfaceRenderElement<Backend>>
+where
+    Backend: Renderer + ImportAll + ImportMem,
+    Backend::TextureId: Send + Clone + 'static,
+{
+    kinded_elements(renderer, placed, (scale, alpha, Kind::Unspecified))
+}
+
+pub(crate) fn kinded_elements<Backend>(
+    renderer: &mut Backend,
+    (surface, origin): &PlacedSurface,
+    (scale, alpha, kind): (f64, f32, Kind),
 ) -> Vec<WaylandSurfaceRenderElement<Backend>>
 where
     Backend: Renderer + ImportAll + ImportMem,
@@ -199,5 +231,5 @@ where
         .to_f64()
         .to_physical(scale)
         .to_i32_round::<i32>();
-    render_elements_from_surface_tree(renderer, surface, location, scale, alpha, Kind::Unspecified)
+    render_elements_from_surface_tree(renderer, surface, location, scale, alpha, kind)
 }

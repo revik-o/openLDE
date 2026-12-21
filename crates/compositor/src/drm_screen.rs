@@ -2,7 +2,7 @@ use std::fmt::Debug;
 use std::mem::take;
 
 use bon::Builder;
-use openlde_window_management::{OutputIdentifier, OutputRecord};
+use openlde_window_management::{OutputIdentifier, OutputRecord, WindowIdentifier};
 use smithay::backend::drm::compositor::{FrameFlags, RenderFrameResult};
 use smithay::backend::renderer::Color32F;
 use smithay::backend::renderer::element::RenderElementStates;
@@ -17,6 +17,7 @@ use crate::drm_connectors::ConnectedConnector;
 use crate::drm_graphics::DrmGraphics;
 use crate::frame_retry::FrameRetry;
 use crate::render_list::screen_list;
+use crate::scanout_candidate::scanout_flags;
 use crate::screen_bounds::ScreenBounds;
 use crate::screen_compositor::{ScreenCompositor, scale_of_mode, screen_compositor};
 
@@ -52,6 +53,7 @@ pub(crate) struct DrmScreen {
     #[builder(default)]
     feedback_queued: bool,
     shown_states: Option<RenderElementStates>,
+    scanout: Option<WindowIdentifier>,
     #[builder(default)]
     retry: FrameRetry,
 }
@@ -239,38 +241,38 @@ impl DrmScreen {
         Ok(Drawn::Queued)
     }
 
+    fn screen_bounds(&self, state: &HeadlessState) -> ScreenBounds {
+        let origin = state
+            .outputs
+            .logical_origin(self.identifier)
+            .unwrap_or_default();
+        let (width, height) = self.compositor.pending_mode().size();
+        ScreenBounds::builder()
+            .origin(origin)
+            .size((i32::from(width), i32::from(height)).into())
+            .scale(self.scale)
+            .build()
+    }
+
     fn render(
         &mut self,
         graphics: &mut DrmGraphics,
         state: Option<&HeadlessState>,
     ) -> Result<(bool, RenderElementStates), CompositorError> {
         let mut renderer = graphics.renderer()?;
-        let elements: Vec<_> = state
+        let scene = state.map(|state| (state, self.screen_bounds(state)));
+        let elements: Vec<_> = scene
             .into_iter()
-            .flat_map(|state| {
-                let origin = state
-                    .outputs
-                    .logical_origin(self.identifier)
-                    .unwrap_or_default();
-                let (width, height) = self.compositor.pending_mode().size();
-                let bounds = ScreenBounds::builder()
-                    .origin(origin)
-                    .size((i32::from(width), i32::from(height)).into())
-                    .scale(self.scale)
-                    .build();
-                screen_list(&mut renderer, &state.scene(), bounds)
-            })
+            .flat_map(|(state, bounds)| screen_list(&mut renderer, &state.scene(), bounds))
             .collect();
+        let flags = scene.map_or(FrameFlags::DEFAULT, |(state, bounds)| {
+            scanout_flags(&state.windows, bounds, &mut self.scanout)
+        });
         let RenderFrameResult {
             is_empty, states, ..
         } = self
             .compositor
-            .render_frame(
-                &mut renderer,
-                &elements,
-                self.background,
-                FrameFlags::DEFAULT,
-            )
+            .render_frame(&mut renderer, &elements, self.background, flags)
             .map_err(reported)?;
         Ok((is_empty, states))
     }

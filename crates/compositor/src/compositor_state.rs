@@ -15,8 +15,7 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::WmC
 use smithay::reexports::wayland_server::backend::{ClientData, ObjectId};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, DisplayHandle};
-use smithay::utils::{Clock, ClockSource, Monotonic};
-use smithay::utils::{Logical, Point, Serial};
+use smithay::utils::{Clock, ClockSource, Logical, Monotonic, Point, Serial};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::cursor_shape::CursorShapeManagerState;
 use smithay::wayland::output::OutputManagerState;
@@ -67,6 +66,7 @@ pub(crate) enum CompositorRequest {
     WindowListSnapshot(Sender<Vec<WindowRecord>>),
     WindowGeometry(WindowIdentifier, Sender<Option<Rectangle>>),
     WindowFrame(String, Sender<Option<Rectangle>>),
+    ScanoutCandidate(OutputIdentifier, Sender<Option<String>>),
     ResizeToplevel(String, (i32, i32), Sender<Result<(), CompositorError>>),
     ChangeHost(HostChange, Sender<Result<(), CompositorError>>),
     PauseSession(Sender<Result<(), CompositorError>>),
@@ -239,6 +239,9 @@ impl HeadlessState {
             }
             CompositorRequest::WindowFrame(title, reply) => {
                 respond(&reply, self.windows.frame_titled(&title));
+            }
+            CompositorRequest::ScanoutCandidate(identifier, reply) => {
+                respond(&reply, self.scanout_candidate_title(identifier));
             }
             CompositorRequest::ResizeToplevel(title, size, reply) => {
                 respond(&reply, self.resize_toplevel(&title, size));

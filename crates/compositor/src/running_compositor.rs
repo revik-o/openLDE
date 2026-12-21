@@ -158,6 +158,14 @@ impl RunningCompositor {
         self.request(|reply| CompositorRequest::WindowFrame(title.to_owned(), reply))
     }
 
+    pub fn scanout_candidate(
+        &self,
+        identifier: OutputIdentifier,
+    ) -> Result<Option<String>, CompositorError> {
+        let ask = |reply| CompositorRequest::ScanoutCandidate(identifier, reply);
+        self.request(ask)
+    }
+
     pub fn resize_toplevel(&self, title: &str, size: (i32, i32)) -> Result<(), CompositorError> {
         self.request(|reply| CompositorRequest::ResizeToplevel(title.to_owned(), size, reply))?
     }

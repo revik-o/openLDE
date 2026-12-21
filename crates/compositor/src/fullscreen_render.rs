@@ -1,4 +1,5 @@
 use openlde_window_management::Rectangle;
+use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::solid::SolidColorRenderElement;
 use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRenderElement};
 use smithay::backend::renderer::utils::with_renderer_surface_state;
@@ -7,7 +8,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::Scale;
 
 use crate::popup_placement::PlacedSurface;
-use crate::render_list::{solid_backing, surface_elements};
+use crate::render_list::{kinded_elements, solid_backing, surface_elements};
 use crate::scene_element::SceneElement;
 use crate::screen_bounds::ScreenBounds;
 use crate::window_registry::WindowRegistry;
@@ -39,6 +40,21 @@ where
         .collect()
 }
 
+pub(crate) fn direct_elements<Backend>(
+    renderer: &mut Backend,
+    placed: &PlacedSurface,
+    scale: f64,
+) -> Vec<SceneElement<Backend>>
+where
+    Backend: Renderer + ImportAll + ImportMem,
+    Backend::TextureId: Send + Clone + 'static,
+{
+    kinded_elements(renderer, placed, (scale, 1.0, Kind::ScanoutCandidate))
+        .into_iter()
+        .map(SceneElement::from)
+        .collect()
+}
+
 pub(crate) fn fullscreen_backdrop(
     windows: &WindowRegistry,
     (identifier, frame): (WindowIdentifier, Rectangle),
@@ -53,7 +69,7 @@ fn fills((surface, origin): &PlacedSurface, frame: Rectangle) -> bool {
     *origin == (frame.x, frame.y) && surface_size(surface) == Some((frame.width, frame.height))
 }
 
-fn surface_size(surface: &WlSurface) -> Option<(i32, i32)> {
+pub(crate) fn surface_size(surface: &WlSurface) -> Option<(i32, i32)> {
     with_renderer_surface_state(surface, |state| state.surface_size())
         .flatten()
         .map(|size| (size.w, size.h))

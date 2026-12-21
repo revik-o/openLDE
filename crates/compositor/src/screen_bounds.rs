@@ -35,6 +35,20 @@ impl ScreenBounds {
         }
     }
 
+    pub(crate) fn logical_frame(&self) -> Rectangle {
+        let logical = self
+            .size
+            .to_f64()
+            .to_logical(self.scale)
+            .to_i32_round::<i32>();
+        Rectangle {
+            x: self.origin.0,
+            y: self.origin.1,
+            width: logical.w,
+            height: logical.h,
+        }
+    }
+
     pub(crate) fn stretch(&self, frame: Rectangle) -> Scale<f64> {
         let rounded = physical_area(frame, self.scale).size;
         let covered = self.covering(frame).size;

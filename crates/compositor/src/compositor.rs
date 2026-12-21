@@ -151,7 +151,7 @@ fn run(
         .map_err(|_| CompositorError::Unavailable)?;
     event_loop
         .run(None, &mut state, |state| {
-            state.answer_dmabuf_imports(|_| false);
+            state.answer_dmabuf_imports(|_| true);
             state.schedule_timers(&loop_handle);
         })
         .map_err(|_| CompositorError::Unavailable)?;

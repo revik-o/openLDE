@@ -2075,3 +2075,29 @@ contrived assertion.
   public `Compositor` option that injects a fake syncobj-capable device.
 
 Answer:
+
+## 2026-12-21 T-1048 headless compositor refuses every dmabuf import
+
+The brief's test needs a client that commits a linear dmabuf buffer to a toplevel on a headless
+compositor. `crates/compositor/src/compositor.rs` answers every import with
+`state.answer_dmabuf_imports(|_| false)`, so the client always receives `failed` and never has a
+buffer; `dmabuf.rs` only tests rejections, so this was not visible before. The test therefore
+asserts `buffer_created == true` first, and the implementer must make headless imports succeed
+(import through the `PixmanRenderer` that already supplies the advertised formats) before the
+candidate query can name any window.
+
+- A (recommended): the implementer changes the headless import closure to import into a
+  `PixmanRenderer`, as the brief's "Files that may change" already covers `compositor.rs` loosely;
+  the brief gets one added line. Existing rejection tests in `dmabuf.rs` use invalid parameters
+  and stay valid.
+- B: the brief is revised so the test uses a shared-memory buffer and the candidate rule ignores
+  the storage kind in headless mode; this tests less of what the manual check needs.
+
+Answer: lead (2026-12-21): superseded by the next question; pixman cannot import the test's memory file, so the headless loop answers `created` after Smithay's parameter check.
+
+## 2026-12-21 T-1048 headless dmabuf imports are answered without a renderer
+
+The question above recommended importing through a `PixmanRenderer`. `PixmanRenderer::import_dmabuf` fails with `Sync(Io(ENOTTY))` on the test client's buffer, a tempfile standing in for a dmabuf. The headless loop therefore answers every import `created` once Smithay's parameter check passed (`answer_dmabuf_imports(|_| true)`); `dmabuf.rs` still passes. Recorded on the crate page. Decision wanted only if a headless test must draw such a buffer.
+
+Answer: lead (2026-12-21): keep `answer_dmabuf_imports(|_| true)` in headless. The crate page states what a headless draw does with a real dmabuf: pixman maps a linear buffer at draw time; one it cannot import is skipped for that frame. Remembering failed imports is filed as a follow-up task, not part of T-1048.
+
