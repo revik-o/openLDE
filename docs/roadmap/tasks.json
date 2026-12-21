@@ -12596,8 +12596,19 @@
         "T-1045"
       ],
       "manual_check": "On DRM, a presentation-time client (weston-presentation-shm) reports Vsync and HwClock flags with steady intervals",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
       "id": "T-1161",
       "title": "DRM presentation feedback carries the vblank time and sequence",
       "type": "feature",

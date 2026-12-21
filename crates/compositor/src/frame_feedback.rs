@@ -17,6 +17,7 @@ use smithay::wayland::presentation::Refresh;
 
 use crate::compositor_state::HeadlessState;
 use crate::popup_placement::PlacedSurface;
+use crate::presentation_timing::PresentationTiming;
 
 const NANOSECONDS_PER_MILLIHERTZ_SECOND: u64 = 1_000_000_000_000;
 
@@ -34,9 +35,9 @@ impl HeadlessState {
     ) {
         let feedback = self.take_presentation_feedback(states, identifier);
         self.finish_frame(states, identifier);
-        feedback
-            .into_iter()
-            .for_each(|feedback| self.report_presented(identifier, feedback));
+        feedback.into_iter().for_each(|feedback| {
+            self.report_presented((identifier, feedback), PresentationTiming::software());
+        });
     }
 
     pub(crate) fn take_presentation_feedback(
@@ -58,16 +59,12 @@ impl HeadlessState {
 
     pub(crate) fn report_presented(
         &self,
-        identifier: OutputIdentifier,
-        mut feedback: OutputPresentationFeedback,
+        (identifier, mut feedback): (OutputIdentifier, OutputPresentationFeedback),
+        timing: PresentationTiming,
     ) {
         if let Some(output) = self.outputs.output_of(identifier) {
-            feedback.presented::<_, Monotonic>(
-                self.clock.now(),
-                refresh_of(output),
-                0,
-                Kind::empty(),
-            );
+            let (time, sequence, kind) = timing.resolve(self.clock.now());
+            feedback.presented::<_, Monotonic>(time, refresh_of(output), sequence, kind);
         }
     }
 

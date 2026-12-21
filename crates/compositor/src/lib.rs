@@ -61,6 +61,7 @@ mod pointer_visibility;
 mod popup_grab;
 mod popup_placement;
 mod preferred_mode;
+mod presentation_timing;
 mod pressed_surface;
 mod recent_press;
 mod refused_buffers;

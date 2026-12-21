@@ -16,6 +16,7 @@ use crate::drm_graphics::DrmGraphics;
 use crate::drm_message::DrmMessage;
 use crate::drm_screen::{DrmScreen, FollowUp};
 use crate::frame_retry::{RETRY_INTERVAL, schedule_after};
+use crate::presentation_timing::PresentationTiming;
 use crate::stale_flips::StaleFlips;
 use crate::{CompositorError, connector_changes};
 
@@ -88,14 +89,14 @@ impl DrmDisplay {
 
     fn frame_shown(
         &mut self,
-        crtc: CrtcHandle,
+        (crtc, timing): (CrtcHandle, PresentationTiming),
         state: &mut HeadlessState,
     ) -> Result<(), CompositorError> {
         if self.stale_flips.absorb(crtc) {
             return self.follow_connectors(state);
         }
         let follow_up = match self.screen(crtc) {
-            Some(screen) => screen.frame_shown(state)?,
+            Some(screen) => screen.frame_shown(state, timing)?,
             None => FollowUp::Idle,
         };
         self.follow_up((crtc, follow_up), state)
@@ -263,7 +264,7 @@ impl MessageHandler for DrmDisplay {
     ) -> Result<(), CompositorError> {
         let handled = match message {
             DrmMessage::ContentChanged => self.redraw_all(state),
-            DrmMessage::FrameShown(crtc) => self.frame_shown(crtc, state),
+            DrmMessage::FrameShown(crtc, timing) => self.frame_shown((crtc, timing), state),
             DrmMessage::FrameDue(crtc) => {
                 self.screen(crtc)
                     .into_iter()

@@ -26,6 +26,7 @@ use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
 use crate::drm_input::listen_to_devices;
 use crate::drm_message::DrmMessage;
+use crate::presentation_timing::PresentationTiming;
 
 type GraphicsApi = GbmGlesBackend<GlesRenderer, DrmDeviceFd>;
 pub(crate) type DrmRenderer<'graphics> =
@@ -210,9 +211,10 @@ fn forward_device_events(
     messages: Sender<DrmMessage>,
 ) -> Result<(), CompositorError> {
     loop_handle
-        .insert_source(device_events, move |event, _, _state| {
+        .insert_source(device_events, move |event, metadata, _state| {
             if let DrmEvent::VBlank(crtc) = event {
-                let _ = messages.send(DrmMessage::FrameShown(crtc));
+                let timing = PresentationTiming::vblank(metadata.as_ref());
+                let _ = messages.send(DrmMessage::FrameShown(crtc, timing));
             }
         })
         .map(drop)

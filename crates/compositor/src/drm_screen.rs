@@ -16,6 +16,7 @@ use crate::compositor_state::HeadlessState;
 use crate::drm_connectors::ConnectedConnector;
 use crate::drm_graphics::DrmGraphics;
 use crate::frame_retry::FrameRetry;
+use crate::presentation_timing::PresentationTiming;
 use crate::render_list::screen_list;
 use crate::scanout_candidate::scanout_flags;
 use crate::screen_bounds::ScreenBounds;
@@ -161,13 +162,13 @@ impl DrmScreen {
     pub(crate) fn frame_shown(
         &mut self,
         state: &mut HeadlessState,
+        timing: PresentationTiming,
     ) -> Result<FollowUp, CompositorError> {
         if take(&mut self.flip_pending) {
             match self.compositor.frame_submitted() {
-                Ok(feedback) => feedback
-                    .flatten()
-                    .into_iter()
-                    .for_each(|feedback| state.report_presented(self.identifier, feedback)),
+                Ok(feedback) => feedback.flatten().into_iter().for_each(|feedback| {
+                    state.report_presented((self.identifier, feedback), timing);
+                }),
                 Err(error) => return self.retry_after(reported(error)),
             }
             self.retry.succeeded();
