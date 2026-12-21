@@ -12634,16 +12634,20 @@
       "title": "A dmabuf commit without an acquire point waits until its buffer is readable",
       "type": "feature",
       "dependencies": [
-        "T-1047"
+        "T-1047",
+        "T-1162"
       ],
       "acceptance_tests": [
         "crates/compositor/tests/dmabuf.rs::dmabuf_window_is_shown_after_its_buffer_is_readable"
       ],
       "files": [
-        "crates/compositor/src/surface_handlers.rs",
         "crates/compositor/src/drm_syncobj.rs",
+        "crates/compositor/src/surface_handlers.rs",
+        "crates/compositor/src/syncobj_sources.rs",
         "crates/compositor/src/",
         "crates/compositor/tests/dmabuf.rs",
+        "crates/compositor/tests/dmabuf_support/",
+        "crates/compositor/tests/scanout_support/",
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "In a DRM session a GPU client without explicit sync (glxgears under Xwayland, or an older Mesa) does not stall other windows",
@@ -12693,6 +12697,30 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1048-round-2.md follow-up 1: shadow_extent.rs:5 repeats shadow_textures.rs:39-44 (ShadowTokens::for_scheme(ColourScheme::DEFAULT) and the focused branch); one shadow_for(focused) -> Shadow helper used by both. Low priority."
+    },
+    {
+      "id": "T-1166",
+      "title": "Unit tests and a key type for per-client syncobj source tracking",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1162"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/src/syncobj_sources.rs::tests::sources_of_a_disconnected_client_are_taken"
+      ],
+      "files": [
+        "crates/compositor/src/syncobj_sources.rs",
+        "crates/compositor/src/disconnected_clients.rs",
+        "crates/compositor/src/drm_syncobj.rs",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1162-round-1.md follow-ups 1 and 2: replace the (ClientId, u64) tuple parameter of record with a SyncobjSourceKey returned by reserve_key; unit-test record, forget, take_client and draining DisconnectedClients headless. Follow-up 3 (journal wording) is corrected by a journal line."
     }
   ]
 }
