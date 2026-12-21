@@ -179,6 +179,7 @@ pub(crate) fn serve_clients(
     let title_bars = title_bar_channel(&loop_handle, after_dispatch.clone())?;
     let mut state = HeadlessState::new(&display.handle(), offscreen, title_bars);
     state.loop_signal = Some(event_loop.get_signal());
+    state.use_loop_handle(loop_handle.clone());
     client_listener(&loop_handle, socket, display.handle())?;
     let descriptor = display
         .as_fd()

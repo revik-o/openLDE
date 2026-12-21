@@ -1,4 +1,5 @@
 mod registry_support;
+#[expect(dead_code, reason = "this test binary never waits for frame callbacks")]
 mod scanout_support;
 mod screens_support;
 mod temporary_compositor;

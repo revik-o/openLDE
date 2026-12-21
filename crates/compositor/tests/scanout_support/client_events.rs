@@ -1,4 +1,5 @@
 use wayland_client::protocol::wl_buffer::WlBuffer;
+use wayland_client::protocol::wl_callback::{Event as CallbackEvent, WlCallback};
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop, event_created_child};
@@ -17,6 +18,22 @@ use wayland_protocols::xdg::shell::client::{
 #[derive(Default)]
 pub struct ClientEvents {
     pub buffer: Option<WlBuffer>,
+    pub frame_done: bool,
+}
+
+impl Dispatch<WlCallback, ()> for ClientEvents {
+    fn event(
+        events: &mut Self,
+        _callback: &WlCallback,
+        event: CallbackEvent,
+        (): &(),
+        _connection: &Connection,
+        _handle: &QueueHandle<Self>,
+    ) {
+        if matches!(event, CallbackEvent::Done { .. }) {
+            events.frame_done = true;
+        }
+    }
 }
 
 delegate_noop!(ClientEvents: ignore WlCompositor);

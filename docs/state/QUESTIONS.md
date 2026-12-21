@@ -2100,3 +2100,13 @@ Answer: lead (2026-12-21): superseded by the next question; pixman cannot import
 The question above recommended importing through a `PixmanRenderer`. `PixmanRenderer::import_dmabuf` fails with `Sync(Io(ENOTTY))` on the test client's buffer, a tempfile standing in for a dmabuf. The headless loop therefore answers every import `created` once Smithay's parameter check passed (`answer_dmabuf_imports(|_| true)`); `dmabuf.rs` still passes. Recorded on the crate page. Decision wanted only if a headless test must draw such a buffer.
 
 Answer: lead (2026-12-21): keep `answer_dmabuf_imports(|_| true)` in headless. The crate page states what a headless draw does with a real dmabuf: pixman maps a linear buffer at draw time; one it cannot import is skipped for that frame. Remembering failed imports is filed as a follow-up task, not part of T-1048.
+
+## 2026-12-21 T-1163 the acceptance test cannot fail before the implementation
+
+The brief's one acceptance test (`dmabuf_window_is_shown_after_its_buffer_is_readable`) guards that the readiness blocker clears. A dmabuf commit without a blocker also maps the window and delivers the frame callback, so the test passes today; run with `--ignored` it reports `1 passed`. A red test would need an observable such as a count of pending dmabuf blockers, which is a new `pub` item and the brief says no public item changes.
+
+Options:
+- A (recommended): keep the test as written, ignored under the task id as the pipeline requires. The implementer's gate is `scripts/check` plus the reviewer reading that `generate_blocker(Interest::READ)` is inserted on every backend.
+- B: the lead amends the brief with a `pub` test-visible counter of pending readiness blockers and adds a second acceptance test that asserts it is zero after a readable commit and positive while a commit is held.
+
+Answer:

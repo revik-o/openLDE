@@ -1,20 +1,20 @@
 use std::sync::mpsc::Sender;
 
 use bon::Builder;
+use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::drm::DrmDeviceFd;
 use smithay::reexports::calloop::LoopHandle;
+use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::ClientId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{DisplayHandle, Resource};
-use smithay::wayland::compositor::{
-    BufferAssignment, CompositorHandler, SurfaceAttributes, add_blocker, with_states,
-};
+use smithay::wayland::compositor::{BufferAssignment, SurfaceAttributes, with_states};
 use smithay::wayland::dmabuf::get_dmabuf;
 use smithay::wayland::drm_syncobj::{
     DrmSyncPoint, DrmSyncobjCachedState, DrmSyncobjHandler, DrmSyncobjState,
     supports_syncobj_eventfd,
 };
 
+use crate::commit_blockers::hold_commit;
 use crate::compositor_state::HeadlessState;
 use crate::disconnected_clients::DisconnectedClients;
 use crate::syncobj_sources::SyncobjSources;
@@ -24,7 +24,7 @@ pub(crate) struct DrmSyncobj {
     state: Option<DrmSyncobjState>,
     loop_handle: Option<LoopHandle<'static, HeadlessState>>,
     #[builder(default)]
-    sources: SyncobjSources,
+    pub(crate) sources: SyncobjSources,
     #[builder(default)]
     disconnected: DisconnectedClients,
 }
@@ -42,6 +42,10 @@ impl DrmSyncobjHandler for HeadlessState {
 }
 
 impl DrmSyncobj {
+    pub(crate) fn loop_handle(&self) -> Option<LoopHandle<'static, HeadlessState>> {
+        self.loop_handle.clone()
+    }
+
     pub(crate) fn disconnect_reporter(&self) -> Sender<ClientId> {
         self.disconnected.reporter()
     }
@@ -54,13 +58,17 @@ impl HeadlessState {
     ) {
         if supports_syncobj_eventfd(&device) {
             self.syncobj.state = Some(DrmSyncobjState::new::<Self>(&self.display, device));
-            self.syncobj.loop_handle = Some(loop_handle);
+            self.use_loop_handle(loop_handle);
         }
+    }
+
+    pub(crate) fn use_loop_handle(&mut self, loop_handle: LoopHandle<'static, Self>) {
+        self.syncobj.loop_handle = Some(loop_handle);
     }
 
     pub(crate) fn release_syncobj_sources(&mut self) {
         let disconnected = self.syncobj.disconnected.drain();
-        let Some(loop_handle) = self.syncobj.loop_handle.clone() else {
+        let Some(loop_handle) = self.syncobj.loop_handle() else {
             return;
         };
         disconnected
@@ -75,56 +83,35 @@ pub(crate) fn wait_for_acquire_point(
     _display: &DisplayHandle,
     surface: &WlSurface,
 ) {
-    let Some(loop_handle) = state.syncobj.loop_handle.clone() else {
-        return;
-    };
-    let Some(acquire_point) = pending_acquire_point(surface) else {
-        return;
-    };
-    let Some(client) = surface.client() else {
-        return;
-    };
-    let Ok((blocker, source)) = acquire_point.generate_blocker() else {
-        return;
-    };
-    let key = state.syncobj.sources.reserve_key();
-    let client_identifier = client.id();
-    let inserted = loop_handle.insert_source(source, move |(), (), state| {
-        state.syncobj.sources.forget(&client.id(), key);
-        let display = state.display.clone();
-        state
-            .client_compositor_state(&client)
-            .blocker_cleared(state, &display);
-        Ok(())
-    });
-    if let Ok(token) = inserted {
-        state
-            .syncobj
-            .sources
-            .record((client_identifier, key), token);
-        add_blocker(surface, blocker);
+    if let Some(blocker) =
+        pending_acquire_point(surface).and_then(|point| point.generate_blocker().ok())
+    {
+        hold_commit(state, surface, blocker);
     }
 }
 
-fn pending_acquire_point(surface: &WlSurface) -> Option<DrmSyncPoint> {
+pub(crate) fn pending_dmabuf(surface: &WlSurface) -> Option<Dmabuf> {
     with_states(surface, |states| {
-        let has_new_dmabuf = matches!(
-            &states
-                .cached_state
-                .get::<SurfaceAttributes>()
-                .pending()
-                .buffer,
-            Some(BufferAssignment::NewBuffer(buffer)) if get_dmabuf(buffer).is_ok()
-        );
-        has_new_dmabuf
-            .then(|| {
-                states
-                    .cached_state
-                    .get::<DrmSyncobjCachedState>()
-                    .pending()
-                    .acquire_point
-                    .clone()
-            })
-            .flatten()
+        match &states
+            .cached_state
+            .get::<SurfaceAttributes>()
+            .pending()
+            .buffer
+        {
+            Some(BufferAssignment::NewBuffer(buffer)) => get_dmabuf(buffer).ok().cloned(),
+            _ => None,
+        }
+    })
+}
+
+pub(crate) fn pending_acquire_point(surface: &WlSurface) -> Option<DrmSyncPoint> {
+    pending_dmabuf(surface)?;
+    with_states(surface, |states| {
+        states
+            .cached_state
+            .get::<DrmSyncobjCachedState>()
+            .pending()
+            .acquire_point
+            .clone()
     })
 }

@@ -1,24 +1,34 @@
 mod dmabuf_support;
 mod registry_support;
+#[expect(dead_code, reason = "this test binary never leaves fullscreen")]
+mod scanout_support;
+mod screens_support;
 mod support;
 mod temporary_compositor;
 mod temporary_compositor_stop;
 
 use std::collections::BTreeSet;
+use std::thread::sleep;
+use std::time::Duration;
 
-use openlde_compositor::RunningCompositor;
+use openlde_compositor::{RunningCompositor, SurfaceSnapshot};
 use openlde_end_to_end_testing::TestClient;
 use smithay::backend::allocator::{Fourcc, Modifier};
 use smithay::backend::renderer::ImportDma;
 use smithay::backend::renderer::pixman::PixmanRenderer;
 
 use dmabuf_support::{BufferRequest, ClientResult, DmabufClient};
+use scanout_support::{ScanoutClient, screen_identifier, start_one_screen};
 use support::start_compositor;
 
 const EDGE: i32 = 64;
 const STRIDE: u32 = 256;
 const PLANE_LENGTH: u64 = 16_384;
 const TOO_SHORT_PLANE_LENGTH: u64 = 1_024;
+const READABLE_TITLE: &str = "Readable";
+const SCREEN_SIZE: (i32, i32) = (640, 480);
+const ROUND_LIMIT: usize = 60;
+const ROUND_PAUSE: Duration = Duration::from_millis(16);
 
 fn advertises_dmabuf(running: &RunningCompositor) -> bool {
     TestClient::connect(running.socket_path())
@@ -48,6 +58,14 @@ fn request(code: Fourcc, file_length: u64) -> BufferRequest {
         .stride(STRIDE)
         .file_length(file_length)
         .build()
+}
+
+fn frame_callback_arrives(running: &RunningCompositor, client: &mut ScanoutClient) -> bool {
+    (0..ROUND_LIMIT).any(|_| {
+        let presented = running.present_output(screen_identifier()).is_ok();
+        sleep(ROUND_PAUSE);
+        presented && client.frame_callback_done()
+    })
 }
 
 #[test]
@@ -111,6 +129,39 @@ fn invalid_dmabuf_parameters_are_rejected() {
     assert!(
         feedback.is_done(),
         "the compositor must keep serving the other clients"
+    );
+    running.stop().expect("stop compositor");
+}
+
+#[test]
+fn dmabuf_window_is_shown_after_its_buffer_is_readable() {
+    let running = start_one_screen("dmabuf-readable").expect("start one screen");
+    let mut client = ScanoutClient::open(running.socket_path(), READABLE_TITLE)
+        .expect("map a window with a dmabuf and no acquire point");
+    client
+        .request_frame_callback()
+        .expect("commit the dmabuf with a frame callback");
+
+    let arrived = frame_callback_arrives(&running, &mut client);
+
+    let buffer_sizes: Vec<_> = running
+        .surface_snapshots()
+        .expect("read snapshots")
+        .iter()
+        .map(SurfaceSnapshot::buffer_size)
+        .collect();
+    assert_eq!(
+        (
+            client.has_buffer(),
+            running
+                .window_frame(READABLE_TITLE)
+                .expect("read the window frame")
+                .is_some(),
+            buffer_sizes,
+            arrived
+        ),
+        (true, true, vec![Some(SCREEN_SIZE)], true),
+        "(the client got a linear dmabuf, the window is mapped, buffer sizes of the surfaces, a frame callback arrived after rendered frames): a dmabuf that is readable must be applied once its blocker clears"
     );
     running.stop().expect("stop compositor");
 }

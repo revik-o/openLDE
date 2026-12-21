@@ -79,6 +79,16 @@ impl ScanoutClient {
         self.buffer.is_some()
     }
 
+    pub fn request_frame_callback(&mut self) -> Result<(), Box<dyn Error>> {
+        self.events.frame_done = false;
+        self.surface.frame(&self.queue.handle(), ());
+        self.commit_buffer()
+    }
+
+    pub fn frame_callback_done(&mut self) -> bool {
+        self.queue.roundtrip(&mut self.events).is_ok() && self.events.frame_done
+    }
+
     pub fn set_fullscreen(&mut self, wanted: bool) -> Result<(), Box<dyn Error>> {
         if wanted {
             self.toplevel.set_fullscreen(None);
