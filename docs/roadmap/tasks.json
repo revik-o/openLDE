@@ -12817,22 +12817,30 @@
       "type": "refactor",
       "tier": "small",
       "dependencies": [
-        "T-1163"
+        "T-1163",
+        "T-1166"
       ],
       "acceptance_tests": [
         "crates/compositor/tests/dmabuf.rs::dmabuf_window_is_shown_after_its_buffer_is_readable",
-        "crates/compositor/tests/syncobj.rs::syncobj_global_is_advertised_when_the_device_supports_it"
+        "crates/compositor/tests/syncobj.rs::syncobj_global_is_advertised_when_the_device_supports_it",
+        "crates/compositor/src/syncobj_sources/tests.rs::sources_of_a_disconnected_client_are_taken",
+        "crates/compositor/src/disconnected_clients/tests.rs::reported_clients_are_drained_once"
       ],
       "files": [
-        "crates/compositor/src/dmabuf_readiness.rs",
         "crates/compositor/src/drm_syncobj.rs",
+        "crates/compositor/src/dmabuf_readiness.rs",
         "crates/compositor/src/commit_blockers.rs",
+        "crates/compositor/src/surface_handlers.rs",
+        "crates/compositor/src/lib.rs",
+        "crates/compositor/src/test_clients.rs",
+        "crates/compositor/src/syncobj_sources/",
+        "crates/compositor/src/disconnected_clients/",
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
       "status": "todo",
       "routing": {},
-      "notes": "From docs/roadmap/reviews/T-1163-round-1.md follow-up 1: wait_for_readable_buffer and wait_for_acquire_point take four with_states lookups of the pending buffer per dmabuf commit; one helper returning (Dmabuf, Option<DrmSyncPoint>) does it once. Low priority."
+      "notes": "From docs/roadmap/reviews/T-1163-round-1.md follow-up 1: wait_for_readable_buffer and wait_for_acquire_point take four with_states lookups of the pending buffer per dmabuf commit; one helper returning (Dmabuf, Option<DrmSyncPoint>) does it once. Low priority. Also T-1166-round-1 follow-up 1 (shared test client helper, moved by the test author). Brief docs/roadmap/briefs/T-1167.md."
     },
     {
       "id": "T-2058",
