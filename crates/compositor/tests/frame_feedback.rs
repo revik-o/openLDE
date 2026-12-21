@@ -1,24 +1,18 @@
 mod client_support;
+mod frame_feedback_support;
 mod screens_support;
 mod temporary_compositor;
 
 use client_support::exchange_with_compositor;
-use openlde_compositor::{CompositorError, RunningCompositor};
-use openlde_end_to_end_testing::{
-    Colour, DecorationPreference, PresentationFeedback, TestClient, TestClientError, TestWindow,
-    WindowRequest,
+use frame_feedback_support::{
+    LEFT_SCREEN, RIGHT_SCREEN, SCREEN_WIDTH, drag_frame_to, frame_of, open_sized_window,
+    open_window, present, start_two_screens,
 };
-use openlde_window_management::{OutputIdentifier, OutputRecord, Rectangle};
-use screens_support::start_with_outputs;
-use temporary_compositor::TemporaryCompositor;
+use openlde_compositor::{CompositorError, RunningCompositor};
+use openlde_end_to_end_testing::{PresentationFeedback, TestClient, TestWindow};
 
-const SCREEN_WIDTH: i32 = 1280;
-const LEFT_SCREEN: u64 = 1;
-const RIGHT_SCREEN: u64 = 2;
 const LEFT_TITLE: &str = "Staying";
 const RIGHT_TITLE: &str = "Dragged";
-const LEFT_BUTTON: u32 = 0x110;
-const GRIP: (i32, i32) = (20, 14);
 const STRADDLING_TITLE: &str = "Straddling";
 const COVER_TITLE: &str = "Covering";
 const STRADDLING_WIDTH: i32 = 200;
@@ -28,68 +22,9 @@ const COVER_OVERHANG: i32 = 10;
 
 type TwoWindows = (TestWindow, TestWindow);
 
-fn screen(identifier: u64, name: &str, refresh_millihertz: u32) -> OutputRecord {
-    OutputRecord::builder()
-        .identifier(OutputIdentifier::new(identifier))
-        .name(name)
-        .pixel_width(SCREEN_WIDTH.unsigned_abs())
-        .pixel_height(720)
-        .refresh_millihertz(refresh_millihertz)
-        .scale(1.0)
-        .build()
-}
-
-fn start_two_screens(name: &str) -> Result<TemporaryCompositor, CompositorError> {
-    let screens = vec![
-        screen(LEFT_SCREEN, "LEFT-1", 60_000),
-        screen(RIGHT_SCREEN, "RIGHT-1", 144_000),
-    ];
-    start_with_outputs(name, screens)
-}
-
-fn open_window(client: &mut TestClient, title: &str) -> Result<TestWindow, TestClientError> {
-    open_sized_window(client, title, (200, 100))
-}
-
-fn open_sized_window(
-    client: &mut TestClient,
-    title: &str,
-    (width, height): (u32, u32),
-) -> Result<TestWindow, TestClientError> {
-    let request = WindowRequest::builder()
-        .title(title)
-        .application_identifier("org.openlde.Screens")
-        .width(width)
-        .height(height)
-        .colour(Colour::opaque(40, 80, 120))
-        .opaque_buffer(true)
-        .decoration(DecorationPreference::ServerSide)
-        .build();
-    client.open_window(&request)
-}
-
-fn frame_of(running: &RunningCompositor, title: &str) -> Result<Rectangle, CompositorError> {
-    running
-        .window_frame(title)?
-        .ok_or(CompositorError::Unavailable)
-}
-
 fn drag_to_right_screen(running: &RunningCompositor, title: &str) -> Result<(), CompositorError> {
     let frame = frame_of(running, title)?;
     drag_frame_to(running, title, (frame.x + SCREEN_WIDTH, frame.y))
-}
-
-fn drag_frame_to(
-    running: &RunningCompositor,
-    title: &str,
-    (left, top): (i32, i32),
-) -> Result<(), CompositorError> {
-    let frame = frame_of(running, title)?;
-    let (x, y) = (frame.x + GRIP.0, frame.y + GRIP.1);
-    running.move_pointer_to(f64::from(x), f64::from(y))?;
-    running.press_pointer_button(LEFT_BUTTON)?;
-    running.move_pointer_to(f64::from(left + GRIP.0), f64::from(top + GRIP.1))?;
-    running.release_pointer_button(LEFT_BUTTON)
 }
 
 fn straddling_window_with_its_left_part_covered(
@@ -126,15 +61,6 @@ fn one_window_per_screen(
     let right = frame_of(running, RIGHT_TITLE)?;
     let apart = left.x + left.width <= SCREEN_WIDTH && right.x >= SCREEN_WIDTH;
     apart.then_some(windows).ok_or(CompositorError::Unavailable)
-}
-
-fn present(
-    running: &RunningCompositor,
-    client: &mut TestClient,
-    identifier: u64,
-) -> Result<(), CompositorError> {
-    running.present_output(OutputIdentifier::new(identifier))?;
-    exchange_with_compositor(client).map_err(|_| CompositorError::Unavailable)
 }
 
 #[test]

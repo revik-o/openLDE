@@ -17,11 +17,15 @@ impl ShownStates {
         self.by_output.retain(|(known, _)| *known != identifier);
     }
 
-    pub(crate) fn may_show(&self, identifier: OutputIdentifier, surfaces: &[WlSurface]) -> bool {
+    pub(crate) fn may_show(
+        &self,
+        identifier: OutputIdentifier,
+        surfaces: &[WlSurface],
+    ) -> Option<bool> {
         self.by_output
             .iter()
             .find(|(known, _)| *known == identifier)
-            .is_none_or(|(_, states)| {
+            .map(|(_, states)| {
                 surfaces
                     .iter()
                     .any(|surface| states.element_was_presented(surface))

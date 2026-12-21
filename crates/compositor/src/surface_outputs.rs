@@ -78,8 +78,13 @@ impl HeadlessState {
         self.outputs
             .placed()
             .filter(|(other, _)| *other != output)
-            .filter_map(|(other, _)| self.outputs.identifier_of(other))
-            .any(|identifier| self.headless_screens.shown.may_show(identifier, &surfaces))
+            .filter_map(|(other, area)| Some((self.outputs.identifier_of(other)?, area)))
+            .any(|(identifier, area)| {
+                self.headless_screens
+                    .shown
+                    .may_show(identifier, &surfaces)
+                    .unwrap_or_else(|| window_area_on(placed, area).is_some())
+            })
     }
 
     fn pointer_output(&self) -> Option<&Output> {
