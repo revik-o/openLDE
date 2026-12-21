@@ -12621,6 +12621,28 @@
       ],
       "manual_check": "In a DRM session a GPU client without explicit sync (glxgears under Xwayland, or an older Mesa) does not stall other windows",
       "notes": "From docs/roadmap/reviews/T-1047-round-1.md follow-up 3: anvil adds dmabuf.generate_blocker(Interest::READ) for commits without an acquire point (anvil/src/shell/mod.rs). A memfd-backed test dmabuf is always readable, so the test shows the window still appears and frame callbacks arrive; the blocking half is checked by reading and manually."
+    },
+    {
+      "id": "T-1164",
+      "title": "Headless draws remember a dmabuf that failed to import and stop retrying it",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1048"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/scanout.rs::fullscreen_dmabuf_window_is_assigned_to_the_primary_plane"
+      ],
+      "files": [
+        "crates/compositor/src/",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1048-round-1.md follow-up 2 and the lead's answer in QUESTIONS.md: headless answers dmabuf imports created after Smithay's parameter check; a buffer pixman cannot import fails on every draw. Remember the failure per buffer (until the buffer is destroyed) and skip it."
     }
   ]
 }
