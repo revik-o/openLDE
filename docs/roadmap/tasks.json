@@ -12557,11 +12557,15 @@
       "title": "An output that has not finished a frame stops holding back fallback frame callbacks",
       "type": "bug",
       "acceptance_tests": [
-        "crates/compositor/tests/frame_feedback.rs::frame_callbacks_come_from_the_screen_showing_a_window_whose_larger_side_is_covered"
+        "crates/compositor/tests/frame_callback_fallback.rs::covered_window_gets_frame_callbacks_while_another_screen_has_not_presented"
       ],
       "files": [
         "crates/compositor/src/shown_states.rs",
         "crates/compositor/src/surface_outputs.rs",
+        "crates/compositor/src/frame_feedback.rs",
+        "crates/compositor/tests/frame_callback_fallback.rs",
+        "crates/compositor/tests/frame_feedback.rs",
+        "crates/compositor/tests/",
         "docs/architecture/crates/compositor.md"
       ],
       "notes": "From docs/roadmap/reviews/T-1045-round-1.md follow-up 1: shown_states.rs:25 is_none_or makes a placed output that has never finished a frame count as possibly showing every surface (may_show_elsewhere, surface_outputs.rs:76), so a window no output draws gets no fallback callbacks until that output presents. The test author adds a test with a placed but never-presented output. Low priority."
@@ -12737,6 +12741,31 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1162-round-1.md follow-ups 1 and 2: replace the (ClientId, u64) tuple parameter of record with a SyncobjSourceKey returned by reserve_key; unit-test record, forget, take_client and draining DisconnectedClients headless. Follow-up 3 (journal wording) is corrected by a journal line."
+    },
+    {
+      "id": "T-1167",
+      "title": "One lookup of the pending dmabuf and acquire point per commit",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "refactor",
+      "tier": "small",
+      "dependencies": [
+        "T-1163"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/dmabuf.rs::dmabuf_window_is_shown_after_its_buffer_is_readable",
+        "crates/compositor/tests/syncobj.rs::syncobj_global_is_advertised_when_the_device_supports_it"
+      ],
+      "files": [
+        "crates/compositor/src/dmabuf_readiness.rs",
+        "crates/compositor/src/drm_syncobj.rs",
+        "crates/compositor/src/commit_blockers.rs",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1163-round-1.md follow-up 1: wait_for_readable_buffer and wait_for_acquire_point take four with_states lookups of the pending buffer per dmabuf commit; one helper returning (Dmabuf, Option<DrmSyncPoint>) does it once. Low priority."
     }
   ]
 }

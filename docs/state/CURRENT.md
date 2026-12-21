@@ -1,7 +1,7 @@
-Task: T-1163 A dmabuf commit without an acquire point waits until its buffer is readable
-Branch: main
-Step: 4 of 4, merged
-Last green commit: 3e641b9c
-Next action: pick the next task
-Blockers: none
-Updated: 2026-12-21 14:45 UTC by lead (claude-opus-5-5)
+Task: T-1160 (unpresented output no longer withholds fallback frame callbacks)
+Branch: task/T-1160-* (worktree target/worktrees/T-1160); lead on main
+Step: 17 tasks merged this session (last T-1163); T-1160 pipeline running
+Last green commit: 6ad039fd
+Next action: when T-1160 ends, read its review, merge on core 10; then T-1164, T-1161, T-1166, T-1167, T-1159, T-1165 (small follow-ups) or T-1059 (scenario runner). List wiring files (lib.rs, compositor.rs) in briefs. T-1150 manual check goes to the human. Start tasks with .tools/lead/start_warm.sh <T-ID>
+Blockers: T-1030 blocked (Q-0082 B). The human (2026-12-20): ONE CPU core (taskset -c 10, nice 19), one pipeline at a time; Claude agents only, no Codex, no agy
+Updated: 2026-12-21 15:06 UTC by lead (claude-opus-5-5)

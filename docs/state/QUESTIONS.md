@@ -2109,4 +2109,4 @@ Options:
 - A (recommended): keep the test as written, ignored under the task id as the pipeline requires. The implementer's gate is `scripts/check` plus the reviewer reading that `generate_blocker(Interest::READ)` is inserted on every backend.
 - B: the lead amends the brief with a `pub` test-visible counter of pending readiness blockers and adds a second acceptance test that asserts it is zero after a readable commit and positive while a commit is held.
 
-Answer:
+Answer: lead (2026-12-21): A, as the human answered the same question for T-1047.
