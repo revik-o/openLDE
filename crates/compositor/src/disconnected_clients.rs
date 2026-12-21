@@ -23,3 +23,6 @@ impl DisconnectedClients {
         self.reports.try_iter().collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

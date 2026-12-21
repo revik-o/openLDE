@@ -36,3 +36,6 @@ impl SyncobjSources {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

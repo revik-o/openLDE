@@ -36,3 +36,6 @@ impl PresentationTiming {
         (self.time.unwrap_or(now), self.sequence, self.kind)
     }
 }
+
+#[cfg(test)]
+mod tests;
