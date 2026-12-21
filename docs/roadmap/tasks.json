@@ -12763,27 +12763,35 @@
     },
     {
       "id": "T-1166",
-      "title": "Unit tests and a key type for per-client syncobj source tracking",
+      "title": "Unit tests for the DRM-only helpers: syncobj source tracking and vblank timing",
       "milestone": "M1",
       "crate": "compositor",
       "type": "quality",
       "tier": "small",
       "dependencies": [
-        "T-1162"
+        "T-1162",
+        "T-1161"
       ],
       "acceptance_tests": [
-        "crates/compositor/src/syncobj_sources.rs::tests::sources_of_a_disconnected_client_are_taken"
+        "crates/compositor/src/syncobj_sources/tests.rs::sources_of_a_disconnected_client_are_taken",
+        "crates/compositor/src/syncobj_sources/tests.rs::a_fired_source_is_forgotten",
+        "crates/compositor/src/disconnected_clients/tests.rs::reported_clients_are_drained_once",
+        "crates/compositor/src/presentation_timing/tests.rs::monotonic_vblank_time_is_a_hardware_clock",
+        "crates/compositor/src/presentation_timing/tests.rs::realtime_or_missing_metadata_falls_back_to_now"
       ],
       "files": [
         "crates/compositor/src/syncobj_sources.rs",
+        "crates/compositor/src/syncobj_sources/",
         "crates/compositor/src/disconnected_clients.rs",
-        "crates/compositor/src/drm_syncobj.rs",
+        "crates/compositor/src/disconnected_clients/",
+        "crates/compositor/src/presentation_timing.rs",
+        "crates/compositor/src/presentation_timing/",
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
       "status": "todo",
       "routing": {},
-      "notes": "From docs/roadmap/reviews/T-1162-round-1.md follow-ups 1 and 2: replace the (ClientId, u64) tuple parameter of record with a SyncobjSourceKey returned by reserve_key; unit-test record, forget, take_client and draining DisconnectedClients headless. Follow-up 3 (journal wording) is corrected by a journal line."
+      "notes": "From T-1162-round-1 follow-up 2 and T-1161-round-1 follow-ups 1 and 2; brief docs/roadmap/briefs/T-1166.md. The SyncobjSourceKey refactor is dropped (readability only)."
     },
     {
       "id": "T-1167",
