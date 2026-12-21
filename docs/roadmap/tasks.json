@@ -5373,7 +5373,8 @@
       "tier": "small",
       "dependencies": [
         "T-2025",
-        "T-2032"
+        "T-2032",
+        "T-2058"
       ],
       "acceptance_tests": [
         "crates/session/tests/start_menu_power.rs::power_button_requests_power_off_after_confirmation"
@@ -5385,7 +5386,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "Wires the Switch account button to T-2058 too; disabled when T-2058 reports unavailable."
     },
     {
       "id": "T-2034",
@@ -12796,6 +12798,56 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1163-round-1.md follow-up 1: wait_for_readable_buffer and wait_for_acquire_point take four with_states lookups of the pending buffer per dmabuf commit; one helper returning (Dmabuf, Option<DrmSyncPoint>) does it once. Low priority."
+    },
+    {
+      "id": "T-2058",
+      "title": "Switch account: lock the session and hand the seat to the login screen",
+      "milestone": "M2",
+      "crate": "system_services",
+      "type": "feature",
+      "tier": "mid",
+      "dependencies": [
+        "T-2032"
+      ],
+      "acceptance_tests": [
+        "crates/system_services/tests/power_actions.rs::switch_account_locks_then_asks_the_display_manager_for_a_greeter",
+        "crates/system_services/tests/power_actions.rs::switch_account_uses_gdm_when_no_seat_path_is_set",
+        "crates/system_services/tests/power_actions.rs::switch_account_is_unavailable_without_a_display_manager"
+      ],
+      "files": [
+        "crates/system_services/src/",
+        "crates/system_services/Cargo.toml",
+        "crates/system_services/tests/power_actions.rs",
+        "docs/architecture/crates/system_services.md",
+        "docs/research/"
+      ],
+      "manual_check": "Under SDDM and GDM: Switch account shows the login screen, a second user logs in, switching back returns to the first session locked with its windows intact",
+      "status": "todo",
+      "routing": {},
+      "notes": "Requested by the human 2026-12-21 (the Switch account button between Lock and Log out in app-refs/DE with start menu.png). Brief docs/roadmap/briefs/T-2058.md; a researcher confirms the display manager D-Bus methods first."
+    },
+    {
+      "id": "T-1168",
+      "title": "Headless cursor draws also skip a refused dmabuf",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1164"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/cursor.rs"
+      ],
+      "files": [
+        "crates/compositor/src/pointer_cursor.rs",
+        "crates/compositor/src/refused_buffers.rs",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1164-round-2.md follow-up 1: pointer_cursor.rs:122 still goes through render_elements_from_surface_tree, so a headless cursor surface with a refused dmabuf is imported on every draw. Rare. Lowest priority."
     }
   ]
 }
