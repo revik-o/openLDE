@@ -39,6 +39,7 @@ use crate::offscreen_output::OffscreenOutput;
 use crate::output_registry::OutputRegistry;
 use crate::pointer_cursor::PointerCursor;
 use crate::pointer_handling::Focus;
+use crate::pointer_visibility::PointerVisibility;
 use crate::recent_press::RecentPress;
 use crate::retired_outputs::RetiredOutputs;
 use crate::shadow_textures::ShadowTextures;
@@ -261,18 +262,18 @@ impl HeadlessState {
             take(&mut self.waiting_renders)
                 .into_iter()
                 .for_each(|reply| {
-                    let _ = reply.send(self.render_offscreen_with_cursor(true));
+                    let _ = reply.send(self.render_offscreen(PointerVisibility::Shown));
                 });
             self.answer_pending_captures();
         }
     }
 
-    pub(crate) fn render_offscreen_with_cursor(
+    pub(crate) fn render_offscreen(
         &mut self,
-        draw_cursor: bool,
+        pointer: PointerVisibility,
     ) -> Result<CapturedFrame, CompositorError> {
         let advertised = self.outputs.primary_area(OutputLayout::logical_geometry);
-        let (frame, states) = self.with_scene(draw_cursor, |offscreen, scene| {
+        let (frame, states) = self.with_scene(pointer, |offscreen, scene| {
             offscreen.render(scene, advertised)
         })?;
         self.send_primary_frame_feedback(&states);

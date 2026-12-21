@@ -52,6 +52,7 @@ mod parked_backend;
 mod physical_area;
 mod pointer_cursor;
 mod pointer_handling;
+mod pointer_visibility;
 mod popup_grab;
 mod popup_placement;
 mod preferred_mode;

@@ -2,7 +2,9 @@ use bon::Builder;
 use smithay::utils::{Logical, Point};
 
 use crate::compositor_state::HeadlessState;
+use crate::offscreen_output::OffscreenOutput;
 use crate::pointer_cursor::PointerCursor;
+use crate::pointer_visibility::PointerVisibility;
 use crate::shadow_textures::ShadowTextures;
 use crate::title_bars::TitleBars;
 use crate::window_registry::WindowRegistry;
@@ -43,5 +45,21 @@ impl HeadlessState {
             &self.cursor,
             self.pointer_location,
         )
+    }
+
+    pub(crate) fn with_scene<Rendered>(
+        &mut self,
+        pointer: PointerVisibility,
+        render: impl FnOnce(&mut OffscreenOutput, &Scene) -> Rendered,
+    ) -> Rendered {
+        let mut scene = Scene::assemble(
+            (&self.windows, &self.title_bars, &self.shadows),
+            &self.cursor,
+            self.pointer_location,
+        );
+        scene.pointer = scene
+            .pointer
+            .filter(|_| pointer == PointerVisibility::Shown);
+        render(&mut self.offscreen, &scene)
     }
 }

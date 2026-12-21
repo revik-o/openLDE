@@ -17,12 +17,11 @@ use smithay::wayland::image_copy_capture::{
 use super::image_capture::PendingCapture;
 use super::shm_copy::copy_into_buffer;
 use crate::compositor_state::HeadlessState;
-use crate::offscreen_output::OffscreenOutput;
-use crate::scene::Scene;
+use crate::pointer_visibility::PointerVisibility;
 use crate::{CapturedFrame, CompositorError};
 
 type Damage = Vec<Rectangle<i32, BufferCoordinates>>;
-type BatchKey = (Option<OutputIdentifier>, bool);
+type BatchKey = (Option<OutputIdentifier>, PointerVisibility);
 type Batch = (BatchKey, Vec<PendingCapture>);
 type RenderedCapture = Result<(CapturedFrame, Damage), CompositorError>;
 
@@ -85,24 +84,10 @@ impl HeadlessState {
             .for_each(|batch| self.deliver_batch(batch, presented));
     }
 
-    pub(crate) fn with_scene<Rendered>(
-        &mut self,
-        draw_cursor: bool,
-        render: impl FnOnce(&mut OffscreenOutput, &Scene) -> Rendered,
-    ) -> Rendered {
-        let mut scene = Scene::assemble(
-            (&self.windows, &self.title_bars, &self.shadows),
-            &self.cursor,
-            self.pointer_location,
-        );
-        scene.pointer = scene.pointer.filter(|_| draw_cursor);
-        render(&mut self.offscreen, &scene)
-    }
-
     fn batch_key(&self, session: &SessionRef) -> BatchKey {
         (
             self.source_identifier(&session.source()),
-            session.draw_cursor(),
+            PointerVisibility::from(session.draw_cursor()),
         )
     }
 
@@ -126,17 +111,17 @@ impl HeadlessState {
         self.image_capture.delivered.store(identifier, &delivered);
     }
 
-    fn render_batch(&mut self, (identifier, draw_cursor): BatchKey) -> RenderedCapture {
+    fn render_batch(&mut self, (identifier, pointer): BatchKey) -> RenderedCapture {
         let identifier = identifier.ok_or(CompositorError::Unavailable)?;
         if self.outputs.primary_identifier() == Some(identifier) {
-            let rendered = self.render_offscreen_with_cursor(draw_cursor)?;
+            let rendered = self.render_offscreen(pointer)?;
             let damage = whole(&rendered);
             return Ok((rendered, damage));
         }
         let area = self
             .screen_area(identifier)
             .ok_or(CompositorError::Unavailable)?;
-        let rendered = self.with_scene(draw_cursor, |offscreen, scene| {
+        let rendered = self.with_scene(pointer, |offscreen, scene| {
             offscreen.render_screen((identifier, area), scene)
         })?;
         let damage = changed(&rendered);
