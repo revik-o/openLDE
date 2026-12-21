@@ -12473,6 +12473,28 @@
         }
       },
       "notes": "From docs/roadmap/reviews/T-1056-round-1.md follow-ups 1 to 3: carry the global name in OutputDescription (or collect globals and descriptions from one snapshot) instead of zipping by position in output_capture.rs:35; remove the unreachable ok_or(InvalidDimensions) in capture_session.rs:79 and use BYTES_PER_PIXEL at :115; bind wl_output at version 3+ and release it after each capture (capture_session.rs:32). Behaviour of the existing test does not change."
+    },
+    {
+      "id": "T-1159",
+      "title": "OutputCapture builds each output description in the same pass that binds it",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "refactor",
+      "tier": "small",
+      "dependencies": [
+        "T-1158"
+      ],
+      "acceptance_tests": [
+        "crates/compositor/tests/image_copy_capture.rs::test_client_saves_png_of_output"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1158-round-1.md follow-up 1: output_events.rs:66 bind takes a second registry_watch.globals() snapshot and repeats the wl_output filter; build each description in the same map that binds the output (one snapshot, one filter). Low priority; batch with other end_to_end_testing work."
     }
   ]
 }
