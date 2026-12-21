@@ -63,6 +63,7 @@ mod popup_placement;
 mod preferred_mode;
 mod pressed_surface;
 mod recent_press;
+mod refused_buffers;
 mod render_list;
 mod resize_edges;
 mod resize_grab;

@@ -5,21 +5,23 @@ use openlde_theme::{ColourScheme, TitleBarTokens};
 use openlde_window_management::{Rectangle, WindowIdentifier};
 use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
-use smithay::backend::renderer::element::surface::{
-    WaylandSurfaceRenderElement, render_elements_from_surface_tree,
-};
+use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
 use smithay::backend::renderer::element::utils::{
     CropRenderElement, Relocate, RelocateRenderElement,
 };
+use smithay::backend::renderer::utils::RendererSurfaceStateUserData;
 use smithay::backend::renderer::{Color32F, ImportAll, ImportMem, Renderer};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Physical, Point, Rectangle as SmithayRectangle};
-use smithay::wayland::compositor::with_states;
+use smithay::utils::{Logical, Physical, Point, Rectangle as SmithayRectangle, Scale};
+use smithay::wayland::compositor::{
+    SurfaceData, TraversalAction, with_states, with_surface_tree_downward,
+};
 
 use crate::corner_mask::{CornerMask, Outline};
 use crate::fullscreen_render::{direct_elements, fullscreen_backdrop, fullscreen_elements};
 use crate::physical_area::physical_area;
 use crate::popup_placement::PlacedSurface;
+use crate::refused_buffers::{is_refused, report_failed_import};
 use crate::scanout_candidate::scanout_candidate;
 use crate::scene::Scene;
 use crate::scene_element::SceneElement;
@@ -231,5 +233,61 @@ where
         .to_f64()
         .to_physical(scale)
         .to_i32_round::<i32>();
-    render_elements_from_surface_tree(renderer, surface, location, scale, alpha, kind)
+    tree_elements(renderer, surface, (location.to_f64(), scale, alpha, kind))
+}
+
+fn tree_elements<Backend>(
+    renderer: &mut Backend,
+    surface: &WlSurface,
+    (location, scale, alpha, kind): (Point<f64, Physical>, f64, f32, Kind),
+) -> Vec<WaylandSurfaceRenderElement<Backend>>
+where
+    Backend: Renderer + ImportAll + ImportMem,
+    Backend::TextureId: Send + Clone + 'static,
+{
+    let scale = Scale::from(scale);
+    let mut elements = Vec::new();
+    with_surface_tree_downward(
+        surface,
+        location,
+        |_, states, location| match view_offset(states, scale) {
+            Some(offset) => TraversalAction::DoChildren(*location + offset),
+            None => TraversalAction::SkipChildren,
+        },
+        |surface, states, location| {
+            let offset = view_offset(states, scale);
+            let placed = offset.map(|offset| *location + offset);
+            let element = placed.and_then(|placed| {
+                imported_element(renderer, (surface, states), (placed, alpha, kind))
+            });
+            elements.extend(element);
+        },
+        |_, _, _| true,
+    );
+    elements
+}
+
+fn view_offset(states: &SurfaceData, scale: Scale<f64>) -> Option<Point<f64, Physical>> {
+    let data = states.data_map.get::<RendererSurfaceStateUserData>()?;
+    let view = data.lock().ok()?.view()?;
+    Some(view.offset.to_f64().to_physical(scale))
+}
+
+fn imported_element<Backend>(
+    renderer: &mut Backend,
+    (surface, states): (&WlSurface, &SurfaceData),
+    (location, alpha, kind): (Point<f64, Physical>, f32, Kind),
+) -> Option<WaylandSurfaceRenderElement<Backend>>
+where
+    Backend: Renderer + ImportAll + ImportMem,
+    Backend::TextureId: Send + Clone + 'static,
+{
+    if is_refused::<Backend::TextureId>(states) {
+        return None;
+    }
+    WaylandSurfaceRenderElement::from_surface(renderer, surface, states, location, alpha, kind)
+        .unwrap_or_else(|failure| {
+            report_failed_import::<Backend::TextureId>(states, &failure);
+            None
+        })
 }
