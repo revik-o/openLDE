@@ -1464,7 +1464,7 @@
     {
       "id": "T-1030",
       "title": "Minimize hides a window and keeps it in the window list",
-      "milestone": "M1",
+      "milestone": "M2",
       "crate": "compositor",
       "type": "feature",
       "tier": "mid",
@@ -4398,7 +4398,6 @@
       "dependencies": [
         "T-1015",
         "T-1020",
-        "T-1030",
         "T-1031",
         "T-1032",
         "T-1034",
