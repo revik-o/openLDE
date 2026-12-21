@@ -2074,7 +2074,7 @@ contrived assertion.
 - B: add a second acceptance test in a later brief revision that needs a seam, for example a
   public `Compositor` option that injects a fake syncobj-capable device.
 
-Answer:
+Answer: (Human answer) A.
 
 ## 2026-12-21 T-1048 headless compositor refuses every dmabuf import
 
@@ -2100,4 +2100,3 @@ Answer: lead (2026-12-21): superseded by the next question; pixman cannot import
 The question above recommended importing through a `PixmanRenderer`. `PixmanRenderer::import_dmabuf` fails with `Sync(Io(ENOTTY))` on the test client's buffer, a tempfile standing in for a dmabuf. The headless loop therefore answers every import `created` once Smithay's parameter check passed (`answer_dmabuf_imports(|_| true)`); `dmabuf.rs` still passes. Recorded on the crate page. Decision wanted only if a headless test must draw such a buffer.
 
 Answer: lead (2026-12-21): keep `answer_dmabuf_imports(|_| true)` in headless. The crate page states what a headless draw does with a real dmabuf: pixman maps a linear buffer at draw time; one it cannot import is skipped for that frame. Remembering failed imports is filed as a follow-up task, not part of T-1048.
-
