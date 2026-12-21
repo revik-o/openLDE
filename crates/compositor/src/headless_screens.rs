@@ -8,6 +8,7 @@ use crate::CompositorError;
 use crate::compositor_state::HeadlessState;
 use crate::frame_retry::{FrameRetry, RETRY_INTERVAL, schedule_after};
 use crate::offscreen_output::ScreenArea;
+use crate::shown_states::ShownStates;
 
 #[derive(Builder)]
 struct HeadlessScreen {
@@ -28,10 +29,14 @@ impl HeadlessScreen {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Builder)]
 pub(crate) struct HeadlessScreens {
+    #[builder(skip)]
     screens: Vec<HeadlessScreen>,
+    #[builder(skip)]
     unscheduled_retries: Vec<OutputIdentifier>,
+    #[builder(default)]
+    pub(crate) shown: ShownStates,
 }
 
 impl HeadlessScreens {
@@ -52,6 +57,7 @@ impl HeadlessScreens {
     pub(crate) fn forget(&mut self, identifier: OutputIdentifier) {
         self.screens
             .retain(|screen| screen.identifier != identifier);
+        self.shown.forget(identifier);
     }
 }
 

@@ -76,6 +76,7 @@ mod session_activity;
 mod shadow_quads;
 mod shadow_textures;
 mod shortcut_actions;
+mod shown_states;
 mod stale_flips;
 mod surface_handlers;
 mod surface_identifier;

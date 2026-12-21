@@ -2419,8 +2419,24 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": "On two monitors, drag a terminal across the boundary and cover its larger part with another window: typing in the visible part still redraws at once.",
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1088-round-2.md items 1 and 2: complete wl_surface.frame callbacks per output when a window spans monitors (not when the monitor with the larger, covered overlap presents first), and track presentation requests against the commit queued for each flip, not the surface's current commit."
     },
     {

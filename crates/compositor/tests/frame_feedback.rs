@@ -219,3 +219,26 @@ fn feedback_comes_from_the_screen_showing_a_window_whose_larger_side_is_covered(
         "the 144 Hz screen shows the window, so its frame must report it, got {feedback:?}"
     );
 }
+
+#[test]
+fn frame_callbacks_come_from_the_screen_showing_a_window_whose_larger_side_is_covered() {
+    let running = start_two_screens("callbacks-covered-side").expect("start two screens");
+    let mut client = TestClient::connect(running.socket_path()).expect("connect a client");
+    let (straddling, _cover) = straddling_window_with_its_left_part_covered(&running, &mut client)
+        .expect("straddle both screens and cover the side on the left screen");
+    straddling.request_frame_callback();
+    exchange_with_compositor(&mut client).expect("let the compositor process the commits");
+
+    present(&running, &mut client, LEFT_SCREEN).expect("present the left screen");
+    let after_covered_screen = straddling.frame_callback_done();
+    present(&running, &mut client, RIGHT_SCREEN).expect("present the right screen");
+
+    assert!(
+        !after_covered_screen,
+        "the screen on which the window is covered must not complete its callback"
+    );
+    assert!(
+        straddling.frame_callback_done(),
+        "the screen showing the window must complete its callback"
+    );
+}

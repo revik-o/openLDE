@@ -49,6 +49,8 @@ pub(crate) struct DrmScreen {
     flip_pending: bool,
     #[builder(default)]
     redraw_wanted: bool,
+    #[builder(default)]
+    feedback_queued: bool,
     shown_states: Option<RenderElementStates>,
     #[builder(default)]
     retry: FrameRetry,
@@ -159,8 +161,12 @@ impl DrmScreen {
         state: &mut HeadlessState,
     ) -> Result<FollowUp, CompositorError> {
         if take(&mut self.flip_pending) {
-            if let Err(error) = self.compositor.frame_submitted() {
-                return self.retry_after(reported(error));
+            match self.compositor.frame_submitted() {
+                Ok(feedback) => feedback
+                    .flatten()
+                    .into_iter()
+                    .for_each(|feedback| state.report_presented(self.identifier, feedback)),
+                Err(error) => return self.retry_after(reported(error)),
             }
             self.retry.succeeded();
         }
@@ -177,7 +183,11 @@ impl DrmScreen {
             return;
         }
         if let Some(states) = self.shown_states.take() {
-            state.send_frame_feedback(&states, self.identifier);
+            if take(&mut self.feedback_queued) {
+                state.finish_frame(&states, self.identifier);
+            } else {
+                state.send_frame_feedback(&states, self.identifier);
+            }
         }
     }
 
@@ -191,6 +201,7 @@ impl DrmScreen {
     pub(crate) fn reset(&mut self) -> Result<FollowUp, CompositorError> {
         self.flip_pending = false;
         self.redraw_wanted = false;
+        self.feedback_queued = false;
         self.retry = FrameRetry::default();
         self.reset_compositor(FollowUp::Idle)
     }
@@ -205,6 +216,7 @@ impl DrmScreen {
     fn retry_after(&mut self, error: CompositorError) -> Result<FollowUp, CompositorError> {
         self.retry.failed(error)?;
         self.shown_states = None;
+        self.feedback_queued = false;
         Ok(FollowUp::Retry)
     }
 
@@ -213,6 +225,25 @@ impl DrmScreen {
         graphics: &mut DrmGraphics,
         state: Option<&HeadlessState>,
     ) -> Result<Drawn, CompositorError> {
+        let (is_empty, states) = self.render(graphics, state)?;
+        let feedback = state
+            .filter(|_| !is_empty)
+            .and_then(|state| state.take_presentation_feedback(&states, self.identifier));
+        self.feedback_queued = feedback.is_some();
+        self.shown_states = Some(states);
+        if is_empty {
+            return Ok(Drawn::Unchanged);
+        }
+        self.compositor.queue_frame(feedback).map_err(reported)?;
+        self.flip_pending = true;
+        Ok(Drawn::Queued)
+    }
+
+    fn render(
+        &mut self,
+        graphics: &mut DrmGraphics,
+        state: Option<&HeadlessState>,
+    ) -> Result<(bool, RenderElementStates), CompositorError> {
         let mut renderer = graphics.renderer()?;
         let elements: Vec<_> = state
             .into_iter()
@@ -241,13 +272,7 @@ impl DrmScreen {
                 FrameFlags::DEFAULT,
             )
             .map_err(reported)?;
-        self.shown_states = Some(states);
-        if is_empty {
-            return Ok(Drawn::Unchanged);
-        }
-        self.compositor.queue_frame(()).map_err(reported)?;
-        self.flip_pending = true;
-        Ok(Drawn::Queued)
+        Ok((is_empty, states))
     }
 }
 

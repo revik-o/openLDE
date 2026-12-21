@@ -68,9 +68,18 @@ impl HeadlessState {
         self.cursor.surface().zip(self.pointer_location)
     }
 
-    fn is_pointed_cursor(&self, surface: &WlSurface) -> bool {
+    pub(crate) fn is_pointed_cursor(&self, surface: &WlSurface) -> bool {
         self.pointed_cursor()
             .is_some_and(|(cursor, _)| cursor == *surface)
+    }
+
+    pub(crate) fn may_show_elsewhere(&self, placed: &PlacedSurface, output: &Output) -> bool {
+        let surfaces = tree_surfaces(&placed.0);
+        self.outputs
+            .placed()
+            .filter(|(other, _)| *other != output)
+            .filter_map(|(other, _)| self.outputs.identifier_of(other))
+            .any(|identifier| self.headless_screens.shown.may_show(identifier, &surfaces))
     }
 
     fn pointer_output(&self) -> Option<&Output> {
