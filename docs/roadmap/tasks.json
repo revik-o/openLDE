@@ -13069,11 +13069,15 @@
         "T-1060"
       ],
       "acceptance_tests": [
-        "crates/end_to_end_testing/tests/virtual_input_keys.rs (a key the keyboard does not declare is refused)",
-        "crates/end_to_end_testing/tests/virtual_input_script.rs (a swipe past the pad's edge is refused)"
+        "crates/end_to_end_testing/tests/virtual_input_keys.rs::key_the_keyboard_does_not_declare_is_refused",
+        "crates/end_to_end_testing/tests/virtual_input_script.rs::swipe_past_the_touchpad_edge_is_refused",
+        "crates/end_to_end_testing/tests/scenario_file.rs::swipe_after_a_held_swipe_is_rejected_with_its_line"
       ],
       "files": [
         "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/virtual_input_keys.rs",
+        "crates/end_to_end_testing/tests/virtual_input_script.rs",
+        "crates/end_to_end_testing/tests/scenario_file.rs",
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
