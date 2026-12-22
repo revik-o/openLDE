@@ -6719,9 +6719,10 @@
       "type": "feature",
       "tier": "mid",
       "dependencies": [
-        "T-3017",
+        "T-2012",
         "T-3008",
-        "T-2012"
+        "T-3016",
+        "T-3017"
       ],
       "acceptance_tests": [
         "crates/shell_interface/tests/window_switcher_view.rs::holding_alt_and_pressing_tab_cycles_selection",
@@ -6734,7 +6735,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "The human (2026-12-22): Alt+Tab looks like the window picker canvas app-refs/'DE when user clicked on application icon on task (when multiple windows).png' (and its Dark twin), but over every window rather than one application's: the windows laid out in a grid over the dimmed wallpaper, the selected one with the blue focus ring and its title label under it, the hint pill at the bottom. Reuse the picker view of T-3015/T-3016; Alt+Tab only changes which windows it shows, the order (T-3017) and the keys."
     },
     {
       "id": "T-3019",
