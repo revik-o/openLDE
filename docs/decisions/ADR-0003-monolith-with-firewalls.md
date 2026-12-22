@@ -1,6 +1,6 @@
 # ADR-0003: One process with three firewalls
 
-Date: 2026-12-04 · Status: accepted
+Date: 2026-12-04 · Status: accepted; amended by ADR-0054 (`unsafe_code` is `deny`, one module may use it)
 
 ## Context
 The plan chooses a monolith for speed and simplicity and names the risk: a crash ends every app.

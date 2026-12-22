@@ -1,6 +1,6 @@
 # ADR-0016: Crate dependency graph
 
-Date: 2026-12-04 · Status: accepted
+Date: 2026-12-04 · Status: accepted; amended by ADR-0034 (session → portal_backend) and Q-0090 A (end_to_end_testing → theme, 2026-12-22)
 
 ## Context
 The plan enforces crate boundaries, for example `shell_interface` may use `theme` but never `system_services`.

@@ -1,6 +1,6 @@
 # ADR-0047: The host-loss test allows six Broken pipe lines once dependency errors are logged
 
-Date: 2026-12-14 · Status: accepted
+Date: 2026-12-14 · Status: superseded by ADR-0051
 
 ## Context
 `nested_session.rs::host_loss_leaves_no_burst_of_broken_pipe_errors` (T-1086) allowed one line

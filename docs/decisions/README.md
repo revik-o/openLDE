@@ -22,10 +22,10 @@
 | [ADR-0018](ADR-0018-agents-on-the-workstation.md) | The agent loop runs on the human's workstation |
 | [ADR-0019](ADR-0019-ignored-acceptance-tests.md) | New acceptance tests start ignored and the lead enables them |
 | [ADR-0020](ADR-0020-title-bars.md) | Title bars follow the UI kit and give way to client-drawn title bars |
-| [ADR-0021](ADR-0021-bundled-inter-font.md) | The shell draws all text with the bundled Inter font |
-| [ADR-0024](ADR-0024-isolate-toplevel-destruction.md) | Test toplevel destruction while its surface is still alive |
+| [ADR-0021](ADR-0021-bundled-inter-font.md) | The shell draws all text with the bundled Inter font (superseded by ADR-0031) |
 | [ADR-0022](ADR-0022-dock-auto-hide.md) | The dock hides itself and slides in when the pointer reaches the bottom edge |
 | [ADR-0023](ADR-0023-fast-supervisor-backoff-test.md) | The supervisor's backoff-reset test configures a short stable-run window |
+| [ADR-0024](ADR-0024-isolate-toplevel-destruction.md) | Test toplevel destruction while its surface is still alive |
 | [ADR-0025](ADR-0025-test-crash-report-with-default-hook.md) | Exercise Rust's default panic hook in the crash-report timing test |
 | [ADR-0026](ADR-0026-test-sockets-in-the-runtime-directory.md) | Test sockets live in the runtime directory |
 | [ADR-0027](ADR-0027-exit-polling-checks-once-more.md) | Tests that wait for a process to exit check once more after the deadline |
@@ -48,8 +48,12 @@
 | [ADR-0044](ADR-0044-remap-test-forgets-the-recorded-mode.md) | The decoration remap test forgets the mode recorded before the remap, so it proves a new configure |
 | [ADR-0045](ADR-0045-titled-snapshot-shows-an-active-bar.md) | The titled title bar snapshot shows an active bar; a layout is inactive unless set active |
 | [ADR-0046](ADR-0046-nested-motion-during-a-host-scale-change.md) | Pointer motion in flight during a nested host scale change may land once at the wrong place (T-1135 upstream) |
-| [ADR-0047](ADR-0047-broken-pipe-limit-follows-the-log-bridge.md) | The host-loss test allows six Broken pipe lines once dependency errors reach the log (five from the bridge, one from winit) |
+| [ADR-0047](ADR-0047-broken-pipe-limit-follows-the-log-bridge.md) | The host-loss test allows six Broken pipe lines once dependency errors reach the log (five from the bridge, one from winit) (superseded by ADR-0051) |
 | [ADR-0048](ADR-0048-monitor-hotplug-may-wait-for-the-kernel.md) | Monitor hotplug may wait for the kernel's forced connector probe and blocking modeset; frames, input and dispatch never wait |
 | [ADR-0049](ADR-0049-cursor-frame-callbacks-follow-the-pointer-output.md) | A cursor's frame callbacks come from the output under the pointer; its output membership follows the drawn pixels per surface |
 | [ADR-0050](ADR-0050-wm-capabilities-list-what-works.md) | `wm_capabilities` lists each window action in the task that makes it work; the capability test expects exactly that set |
 | [ADR-0051](ADR-0051-host-loss-allows-the-flush-error-line.md) | The host-loss test allows seven Broken pipe lines once calloop-wayland-source logs its flush error through the bridge; every such line must come from the log subscriber |
+| [ADR-0052](ADR-0052-covering-shadow-test-probes-inside-the-output.md) | The covering-window shadow test probes beside the buffer, inside the output |
+| [ADR-0053](ADR-0053-fullscreen-edge-test-checks-coverage.md) | The fullscreen edge test checks coverage, not the exact colour of resampled pixels |
+| [ADR-0054](ADR-0054-one-unsafe-module-for-shm-capture.md) | One compositor module may use `unsafe` to copy a captured frame into a client shm buffer |
+| [ADR-0055](ADR-0055-roles-run-on-claude-only.md) | Roles run on Claude models only while the human says so |

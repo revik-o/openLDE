@@ -1,6 +1,6 @@
 # ADR-0020: Title bars follow the UI kit and give way to client-drawn title bars
 
-Date: 2026-12-04 · Status: accepted
+Date: 2026-12-04 · Status: accepted; sizes superseded by ADR-0028
 
 ## Context
 No canvas in `app-refs/` shows a title bar drawn by the compositor; the Telegram canvas shows

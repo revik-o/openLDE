@@ -1,6 +1,6 @@
 # ADR-0001: The project is called openLDE
 
-Date: 2026-12-04 · Status: accepted
+Date: 2026-12-04 · Status: accepted; amended by ADR-0034 (the portal backend runs inside openlde)
 
 ## Context
 The plan uses `linux-de` as a working name and lets the agent rename it in milestone 0. The repository is `openLDE` ("Open Linux DE"). Two workspace crates would clash with crates.io names (`input` is the libinput binding).

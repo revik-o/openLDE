@@ -4866,7 +4866,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/M1-architecture.md, Across records 7: M1 already paints title bars, shadows and text with tiny-skia and cosmic-text (crates/shell_interface); count that code as written for the own-kit side."
     },
     {
       "id": "T-2010",
@@ -4891,7 +4892,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/M1-architecture.md, Across records 7: M1 already paints title bars, shadows and text with tiny-skia and cosmic-text (crates/shell_interface); count that code as written for the own-kit side."
     },
     {
       "id": "T-2011",
@@ -5836,7 +5838,8 @@
       ],
       "manual_check": "On the DRM session: Alt+Space shows the line at once with no animation; typing 2*4 shows 8",
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/M1-architecture.md, Across records 6: ADR-0030 measures Spotlight's key-to-frame budget 'by the performance probe (T-1063)', but T-1063 logs only time to first frame, frame times and memory; this task owns the key-to-frame measurement."
     },
     {
       "id": "T-2055",
@@ -13238,6 +13241,54 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1170-round-1.md follow-ups 2 and 3."
+    },
+    {
+      "id": "T-1175",
+      "title": "The scenario check reads the desktop background from the theme",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1174"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/src/expectation_check/tests.rs::background_resolves_for_each_theme (expects DesktopTokens values)"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/expectation_check.rs",
+        "crates/end_to_end_testing/src/expectation_check/tests.rs",
+        "crates/end_to_end_testing/Cargo.toml",
+        "Cargo.lock",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "Q-0090 answered A by the human; the lead added openlde_theme to openlde_end_to_end_testing in allowed_dependencies.toml (2026-12-22). From docs/roadmap/reviews/M1-architecture.md, Across records 2: drop the copied #eef1f5 and #1d2129 from expectation_check.rs and resolve \"background\" through DesktopTokens::for_scheme(...).background()."
+    },
+    {
+      "id": "T-1176",
+      "title": "Test-only compositor helpers live where the guards see them",
+      "milestone": "M1",
+      "crate": "compositor",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [],
+      "acceptance_tests": [
+        "grep -rn -A1 '#\\[cfg(test)\\]' crates/*/src shows only `mod tests;` lines, and every unit test still passes"
+      ],
+      "files": [
+        "crates/compositor/src/test_clients.rs",
+        "crates/compositor/src/pointer_cursor.rs",
+        "crates/compositor/src/lib.rs",
+        "crates/compositor/src/visible_state/tests.rs",
+        "docs/architecture/crates/compositor.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/M1-architecture.md (ADR-0013 violated, task T-A): crates/compositor/src/test_clients.rs (cfg(test) module at lib.rs:95-96) and the test-only accessor at pointer_cursor.rs:58-61 are test code outside the guarded path patterns, so an implementer may edit them. Move them under a tests.rs path (test author). Also from the same report: CursorImages::load reads the cursor theme from disk while the compositor state is built (cursor_images.rs:37-41,110; compositor_state.rs:162), once before any client connects; say so on the compositor crate page next to ADR-0048's exception."
     }
   ]
 }
