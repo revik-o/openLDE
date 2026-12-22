@@ -11,21 +11,22 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 SCENARIOS = REPOSITORY / "tests/scenarios"
 
 
-def run_scenario(name, image, scenario):
-    build = subprocess.run(
+def build():
+    return subprocess.run(
         [
             "cargo", "build", "--quiet", "--locked", "-p", "openlde_session", "--bin", "openlde",
             "-p", "openlde_end_to_end_testing", "--bin", "scenario_guest",
         ],
         cwd=REPOSITORY, check=False,
-    )
-    if build.returncode:
-        return build.returncode
+    ).returncode
+
+
+def run_scenario(name, image, directory):
     return subprocess.run(
         [
             "cargo", "run", "--quiet", "--locked", "-p", "openlde_end_to_end_testing",
-            "--bin", "scenario_runner", "--", "--image", image, "--scenario", scenario,
-            "--output", SCENARIOS / "output" / name,
+            "--bin", "scenario_runner", "--", "--image", image,
+            "--scenario", directory / f"{name}.toml", "--output", directory / "output" / name,
         ],
         cwd=REPOSITORY, check=False,
     ).returncode
@@ -33,11 +34,16 @@ def run_scenario(name, image, scenario):
 
 def main():
     parser = argparse.ArgumentParser(description="Run an openLDE scenario in QEMU")
-    parser.add_argument("name")
+    parser.add_argument("name", nargs="?")
+    parser.add_argument("--scenarios", type=Path, default=SCENARIOS)
+    parser.add_argument("--build-only", action="store_true")
     arguments = parser.parse_args()
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+", arguments.name):
+    if arguments.build_only:
+        return build()
+    if not arguments.name or not re.fullmatch(r"[a-zA-Z0-9_-]+", arguments.name):
         parser.error("use a scenario name from tests/scenarios")
-    scenario = SCENARIOS / f"{arguments.name}.toml"
+    directory = arguments.scenarios.resolve()
+    scenario = directory / f"{arguments.name}.toml"
     image = (REPOSITORY / os.environ.get("OPENLDE_VM_IMAGE", ".tools/vm/openlde-test.qcow2")).resolve()
     if not scenario.is_file():
         parser.exit(1, f"run_vm_scenario: no scenario file {scenario}\n")
@@ -46,7 +52,7 @@ def main():
     if not image.is_file():
         parser.exit(3, f"run_vm_scenario: image {image} is missing, build it with scripts/build_vm_image\n")
     try:
-        return run_scenario(arguments.name, image, scenario)
+        return build() or run_scenario(arguments.name, image, directory)
     except (OSError, ValueError) as error:
         parser.exit(1, f"run_vm_scenario: {error}\n")
 

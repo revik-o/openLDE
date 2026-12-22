@@ -4413,7 +4413,7 @@
         "tests/scenarios/README.md"
       ],
       "manual_check": "scripts/nightly exits 0 on today's scenarios; a scenario expecting frame_size 1x1 makes it exit 1",
-      "status": "todo",
+      "status": "done",
       "routing": {}
     },
     {

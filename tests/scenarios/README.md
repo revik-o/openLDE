@@ -43,5 +43,8 @@ virtio-gpu always lists 5120x2160 as its largest mode, so every scenario declare
 ## Scenarios
 
 `boot_only` checks the booted guest. `boot_to_background` starts `openlde`, expects the output lit
-with the background colour and a clean exit on SIGTERM. `type_in_terminal` and `open_terminal`
-arrive with later tasks (see `docs/roadmap/tasks.json`).
+with the background colour and a clean exit on SIGTERM. `type_in_terminal` types into
+`foot` through the virtual keyboard (T-1060); `open_terminal` opens the terminal with Super+Return
+(T-1061).
+
+`scripts/nightly` runs every scenario here one after another and writes `target/nightly/<date>/report.md`; see `docs/testing/nightly.md`.

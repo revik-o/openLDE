@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import time
+
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+SCENARIOS = REPOSITORY / "tests/scenarios"
+NIGHTLY = REPOSITORY / "target/nightly"
+RUNNER = REPOSITORY / "scripts/run_vm_scenario"
+REGRESSION_PERCENT = 10.0
+ESCAPES = re.compile(r"\x1b\[[0-9;]*m")
+FIELD = re.compile(r"(\w+)=([0-9]+(?:\.[0-9]+)?)")
+PROBE_MESSAGES = ("time to first frame", "frame times", "memory use")
+PROBE_NAMES = (
+    "first_frame_milliseconds",
+    "median_milliseconds",
+    "ninety_fifth_milliseconds",
+    "ninety_ninth_milliseconds",
+    "longest_milliseconds",
+    "resident_kibibytes",
+    "peak_kibibytes",
+)
+VERDICTS = {0: "passed", 1: "failed"}
+
+
+def command_output(command):
+    try:
+        done = subprocess.run(command, cwd=REPOSITORY, capture_output=True, text=True, check=False)
+    except OSError:
+        return ""
+    return done.stdout.strip()
+
+
+def commit_label():
+    commit = command_output(["git", "rev-parse", "--short", "HEAD"]) or "unknown"
+    dirty = command_output(["git", "status", "--porcelain"])
+    return f"{commit}-dirty" if dirty else commit
+
+
+def qemu_version():
+    text = command_output(["qemu-system-x86_64", "--version"])
+    return text.splitlines()[0] if text else "not found"
+
+
+def probe_numbers(log_path):
+    if not log_path.is_file():
+        return {}
+    lines = ESCAPES.sub("", log_path.read_text(errors="replace")).splitlines()
+    wanted = [line for line in lines if any(message in line for message in PROBE_MESSAGES)]
+    pairs = [pair for line in wanted for pair in FIELD.findall(line)]
+    return {name: float(value) for name, value in pairs if name in PROBE_NAMES}
+
+
+def run_one(name, directory, destination):
+    scenario_destination = destination / name
+    scenario_destination.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(directory / "output" / name, ignore_errors=True)
+    started = time.monotonic()
+    finished = subprocess.run(
+        [RUNNER, name, "--scenarios", directory],
+        cwd=REPOSITORY, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+    )
+    duration = time.monotonic() - started
+    (scenario_destination / "runner.log").write_text(finished.stdout)
+    produced = directory / "output" / name
+    if produced.is_dir():
+        shutil.copytree(produced, scenario_destination, dirs_exist_ok=True)
+    return {
+        "name": name,
+        "exit_status": finished.returncode,
+        "duration_seconds": round(duration, 1),
+        "probe": probe_numbers(scenario_destination / "openlde.log"),
+    }
+
+
+def previous_metrics(date):
+    earlier = sorted(
+        path for path in NIGHTLY.glob("*/metrics.json") if path.parent.name < date
+    )
+    if not earlier:
+        return None, {}
+    entries = json.loads(earlier[-1].read_text())
+    return earlier[-1].parent.name, {entry["name"]: entry for entry in entries}
+
+
+def failing_lines(destination, name):
+    runner_log = destination / name / "runner.log"
+    if not runner_log.is_file():
+        return []
+    lines = runner_log.read_text(errors="replace").splitlines()
+    return [line for line in lines if line.startswith(("FAILED", "not run"))]
+
+
+def change_cell(value, earlier):
+    if earlier is None or earlier == 0:
+        return "n/a", False
+    percent = (value - earlier) / earlier * 100.0
+    return f"{percent:+.1f} %", percent > REGRESSION_PERCENT
+
+
+def probe_rows(entry, earlier_entry):
+    earlier_probe = (earlier_entry or {}).get("probe", {})
+    rows = []
+    for key in PROBE_NAMES:
+        if key not in entry["probe"]:
+            continue
+        value = entry["probe"][key]
+        change, worse = change_cell(value, earlier_probe.get(key))
+        mark = " **WORSE**" if worse else ""
+        rows.append(f"| {entry['name']} | {key} | {value:.2f} | {change}{mark} |")
+    return rows
+
+
+def verdict(entry):
+    return VERDICTS.get(entry["exit_status"], "infrastructure failure")
+
+
+def summary_rows(entries):
+    return [
+        f"| {entry['name']} | {verdict(entry)} | {entry['exit_status']} | {entry['duration_seconds']:.1f} |"
+        for entry in entries
+    ]
+
+
+def failure_sections(entries, destination):
+    sections = []
+    for entry in entries:
+        if entry["exit_status"] == 0:
+            continue
+        lines = failing_lines(destination, entry["name"]) or ["see runner.log"]
+        sections.append(f"### {entry['name']} ({verdict(entry)})\n\n```text\n" + "\n".join(lines) + "\n```\n")
+    return sections
+
+
+def probe_section(entries, earlier_entries, earlier_date):
+    started = [entry for entry in entries if entry["probe"]]
+    silent = [entry["name"] for entry in entries if not entry["probe"]]
+    since = f"change against {earlier_date}" if earlier_date else "no earlier nightly run to compare"
+    rows = [row for entry in started for row in probe_rows(entry, earlier_entries.get(entry["name"]))]
+    lines = [
+        "## Probe numbers",
+        "",
+        f"Milliseconds and kibibytes; {since}; WORSE means more than {REGRESSION_PERCENT:.0f} % worse.",
+        "",
+    ]
+    if rows:
+        lines += ["| Scenario | Number | Value | Change |", "| --- | --- | --- | --- |"] + rows
+    if silent:
+        lines += ["", "No probe numbers (openlde not started or no log): " + ", ".join(silent)]
+    return lines
+
+
+def header_lines(date):
+    return [
+        f"# Nightly run {date}",
+        "",
+        f"- Date: {date}",
+        f"- Commit: {commit_label()}",
+        f"- QEMU: {qemu_version()}",
+        f"- Kernel: {platform.release()}",
+    ]
+
+
+def build_report(date, entries, destination):
+    earlier_date, earlier_entries = previous_metrics(date)
+    lines = header_lines(date)
+    if entries and all(entry["exit_status"] not in VERDICTS for entry in entries):
+        lines += [
+            "",
+            "Infrastructure failure: every scenario ended without a verdict "
+            "(for example no render node); see each runner.log.",
+        ]
+    lines += ["", "## Scenarios", "", "| Scenario | Result | Exit | Seconds |", "| --- | --- | --- | --- |"]
+    lines += summary_rows(entries)
+    failures = failure_sections(entries, destination)
+    if failures:
+        lines += ["", "## Failures", ""] + failures
+    return "\n".join(lines + [""] + probe_section(entries, earlier_entries, earlier_date)) + "\n"
+
+
+def overall_status(entries):
+    statuses = [entry["exit_status"] for entry in entries]
+    if 1 in statuses:
+        return 1
+    return 2 if any(status != 0 for status in statuses) else 0
+
+
+def select_names(directory, only):
+    available = sorted(path.stem for path in directory.glob("*.toml"))
+    if not only:
+        return available
+    return [name for name in available if name in only]
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(description="Run every openLDE scenario and report the probe numbers")
+    parser.add_argument("--date", default=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    parser.add_argument("--scenarios", type=Path, default=SCENARIOS)
+    parser.add_argument("--only", nargs="+", default=[])
+    arguments = parser.parse_args()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", arguments.date):
+        parser.error("use --date YYYY-MM-DD")
+    unknown = set(arguments.only) - set(select_names(arguments.scenarios, []))
+    if unknown:
+        parser.error("no such scenario: " + ", ".join(sorted(unknown)))
+    return arguments
+
+
+def main():
+    arguments = parse_arguments()
+    directory = arguments.scenarios.resolve()
+    destination = NIGHTLY / arguments.date
+    destination.mkdir(parents=True, exist_ok=True)
+    subprocess.run([RUNNER, "--build-only"], cwd=REPOSITORY, check=False)
+    entries = [run_one(name, directory, destination) for name in select_names(directory, arguments.only)]
+    report = build_report(arguments.date, entries, destination)
+    (destination / "report.md").write_text(report)
+    (destination / "metrics.json").write_text(json.dumps(entries, indent=2) + "\n")
+    print(report)
+    return overall_status(entries)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
