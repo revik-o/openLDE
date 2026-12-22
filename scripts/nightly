@@ -29,6 +29,9 @@ PROBE_NAMES = (
     "peak_kibibytes",
 )
 VERDICTS = {0: "passed", 1: "failed"}
+NO_VERDICT_STATUS = 2
+PARTIAL_SUFFIX = ".partial"
+PARTIAL_FOLDER = "partial"
 
 
 def command_output(command):
@@ -71,8 +74,11 @@ def run_one(name, directory, destination):
     duration = time.monotonic() - started
     (scenario_destination / "runner.log").write_text(finished.stdout)
     produced = directory / "output" / name
+    unfinished = directory / "output" / f"{name}{PARTIAL_SUFFIX}"
     if finished.returncode in VERDICTS and produced.is_dir():
         shutil.copytree(produced, scenario_destination, dirs_exist_ok=True)
+    if finished.returncode == NO_VERDICT_STATUS and unfinished.is_dir():
+        shutil.copytree(unfinished, scenario_destination / PARTIAL_FOLDER)
     return {
         "name": name,
         "exit_status": finished.returncode,
@@ -136,7 +142,10 @@ def failure_sections(entries, destination):
         if entry["exit_status"] == 0:
             continue
         lines = failing_lines(destination, entry["name"]) or ["see runner.log"]
-        sections.append(f"### {entry['name']} ({verdict(entry)})\n\n```text\n" + "\n".join(lines) + "\n```\n")
+        section = f"### {entry['name']} ({verdict(entry)})\n\n```text\n" + "\n".join(lines) + "\n```\n"
+        if (destination / entry["name"] / PARTIAL_FOLDER).is_dir():
+            section += f"\nGuest logs of the unfinished run: `{entry['name']}/{PARTIAL_FOLDER}/`\n"
+        sections.append(section)
     return sections
 
 

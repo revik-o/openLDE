@@ -31,15 +31,18 @@ Everything lives in `target/nightly/<date>/`, which git ignores. A run with anot
 `--scenarios` directory writes to `target/nightly/custom/<date>-<time>/` (UTC) instead, so it never
 replaces the day's report and never becomes the baseline of a later default run. Each run starts
 every scenario folder empty, and copies the scenario's output directory only when the run reached
-a verdict (exit status 0 or 1); a run that ended before the guest reported (exit status 2) leaves
-the folder with `runner.log` alone, so no numbers of an earlier run appear next to it.
+a verdict (exit status 0 or 1). A run that ended before the guest reported (exit status 2) never
+gets the output directory, which still holds the last good run's frames; it gets `runner.log` and
+`partial/`, a copy of `<output>.partial/` where the guest wrote this run's logs (the folder is
+absent when the guest never started), so no numbers of an earlier run appear next to it.
 
 | Path | Holds |
 | --- | --- |
 | `report.md` | The report, described below; the script prints it too |
 | `metrics.json` | One entry per scenario: name, exit status, duration in seconds, probe numbers |
 | `<scenario>/runner.log` | The runner's output: one `ok`, `FAILED` or `not run` line per step |
-| `<scenario>/` | A copy of the scenario's output directory: frames, `openlde.log`, `results.toml` |
+| `<scenario>/` | A copy of the scenario's output directory: frames, `openlde.log`, `results.toml` (exit status 0 or 1 only) |
+| `<scenario>/partial/` | The guest's files of a run that ended with exit status 2, such as `openlde.log` (exit status 2 only) |
 
 ## The report
 
@@ -49,7 +52,8 @@ top. Then:
 
 - a table of scenarios with result (`passed`, `failed` or `infrastructure failure`), exit status
   and duration;
-- for every scenario that did not pass, the `FAILED` and `not run` step lines from `runner.log`;
+- for every scenario that did not pass, the `FAILED` and `not run` step lines from `runner.log`,
+  and, when the scenario has a `partial/` folder, a line pointing at it;
 - the probe numbers of every run that started `openlde`: time to first frame, frame-time median,
   95th, 99th percentile and longest, resident and peak memory. They come from the three info
   lines `PerformanceProbe::report` writes to `openlde.log`. Scenarios that did not start
