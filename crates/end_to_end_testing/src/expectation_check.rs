@@ -5,6 +5,9 @@ use crate::step::Step;
 const LIGHT_BACKGROUND: &str = "#eef1f5";
 const DARK_BACKGROUND: &str = "#1d2129";
 
+#[cfg(test)]
+mod tests;
+
 fn desktop_background(theme: &str) -> Result<ExpectedValue, String> {
     match theme {
         "light" => Ok(ExpectedValue::Text(LIGHT_BACKGROUND.to_owned())),

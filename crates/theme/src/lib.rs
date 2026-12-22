@@ -3,6 +3,7 @@ mod colour_scheme;
 mod desktop_tokens;
 mod shadow;
 mod shadow_tokens;
+mod surface_colours;
 mod title_bar_tokens;
 
 pub use colour::Colour;

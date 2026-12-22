@@ -1,3 +1,4 @@
+use crate::surface_colours::surface_colour;
 use crate::{Colour, ColourScheme};
 
 const TITLE_BAR_HEIGHT: u32 = 28;
@@ -9,7 +10,6 @@ const CORNER_RADIUS: u32 = 5;
 const TITLE_FONT_SIZE: f32 = 13.0;
 const TITLE_FONT_WEIGHT: u16 = 500;
 
-const LIGHT_BACKGROUND: Colour = Colour::from_rgba([238, 241, 245, 255]);
 const LIGHT_TITLE_TEXT: Colour = Colour::from_rgba([52, 64, 84, 255]);
 const LIGHT_BUTTON_GLYPH: Colour = Colour::from_rgba([102, 113, 133, 255]);
 const LIGHT_INACTIVE_TITLE_TEXT: Colour = Colour::from_rgba([98, 110, 128, 255]);
@@ -17,7 +17,6 @@ const LIGHT_ACTIVE_BUTTON_GLYPH: Colour = Colour::from_rgba([52, 64, 84, 255]);
 const LIGHT_BUTTON_HOVER_BACKGROUND: Colour = Colour::from_rgba([27, 36, 48, 18]);
 const LIGHT_CLOSE_HOVER_BACKGROUND: Colour = Colour::from_rgba([217, 59, 59, 255]);
 
-const DARK_BACKGROUND: Colour = Colour::from_rgba([29, 33, 41, 255]);
 const DARK_TITLE_TEXT: Colour = Colour::from_rgba([232, 236, 243, 255]);
 const DARK_BUTTON_GLYPH: Colour = Colour::from_rgba([180, 189, 204, 255]);
 const DARK_INACTIVE_TITLE_TEXT: Colour = Colour::from_rgba([163, 173, 189, 255]);
@@ -36,7 +35,7 @@ impl TitleBarTokens {
     }
 
     pub const fn background(&self) -> Colour {
-        self.choose_colour(LIGHT_BACKGROUND, DARK_BACKGROUND)
+        surface_colour(self.scheme)
     }
 
     pub const fn title_text(&self) -> Colour {
