@@ -2125,3 +2125,16 @@ Options:
 - B: the brief is amended so this task may also set the session background and the token constant lives in a shared place both crates may use.
 
 Answer: (lead, 2026-12-22) Scope widened, no new task. (1) The comparison keeps `#eef1f5` for now; the dependency of `openlde_end_to_end_testing` on `openlde_theme` is a rule change for the human (filed separately). (2) This task may edit `crates/session/src/main.rs` (or a new helper file in `crates/session/src/`) so the session passes `TitleBarTokens::for_scheme(ColourScheme::Light).background()` as `background_colour`. (3) ADR-0043 stands: the compositor keeps the largest mode. The runner configures QEMU so the largest mode the guest lists equals the scenario's declared `output`; if QEMU cannot list 1280x800 as the largest, the test author changes the declared size and `frame_size` in both scenario files to a size QEMU can make the largest, citing ADR-0043. (4) The test author applies the README text.
+
+## 2026-12-22 Q-0090 May the scenario runner read colours from the theme crate?
+
+For the human. `tools/code_style_check/allowed_dependencies.toml` (protected) lets
+`openlde_end_to_end_testing` depend only on `openlde_configuration`. T-1059's check of
+`frame_uniform_colour = "background"` therefore repeats the light background `#eef1f5` instead of
+reading the `openlde_theme` token, and must be kept in step by hand.
+
+- A (recommended): add `openlde_theme` to `openlde_end_to_end_testing`'s allowed dependencies; a
+  follow-up task (T-1170) then reads the token.
+- B: keep the copy; a test in `openlde_theme` pins the value so a change shows up.
+
+Answer:

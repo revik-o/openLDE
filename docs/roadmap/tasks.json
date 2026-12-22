@@ -4323,9 +4323,13 @@
       "files": [
         "crates/end_to_end_testing/src/",
         "crates/end_to_end_testing/Cargo.toml",
+        "Cargo.lock",
+        "crates/end_to_end_testing/tests/virtual_input_script.rs",
+        "tests/scenarios/type_in_terminal.toml",
+        "scripts/build_vm_image",
         "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "scripts/run_vm_scenario type_in_terminal, boot_to_background and boot_only exit 0",
       "status": "todo",
       "routing": {}
     },
@@ -12949,6 +12953,57 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1164-round-2.md follow-up 1: pointer_cursor.rs:122 still goes through render_elements_from_surface_tree, so a headless cursor surface with a refused dmabuf is imported on every draw. Rare. Lowest priority."
+    },
+    {
+      "id": "T-1169",
+      "title": "Guest agent keeps a signalled process until it is reaped and reads the VT display mode",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1059"
+      ],
+      "acceptance_tests": [
+        "scripts/run_vm_scenario boot_to_background exits 0"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/guest_session.rs",
+        "crates/end_to_end_testing/src/guest_observation.rs",
+        "crates/end_to_end_testing/src/machine_wait.rs",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1059-round-2.md follow-ups 1 and 2: guest_session.rs:108 signal removes the child before waiting, so stop_all no longer kills a process that ignores the signal; guest_observation.rs:44 console_active reads kbd_mode, the brief names the VT display mode (KDGETMODE). Also: both scenarios declare scale 2.0 for 2560x1080, but ADR-0043 gives 1.0 for that size; align the declared scale (test author) or document what the field means."
+    },
+    {
+      "id": "T-1170",
+      "title": "A desktop background token that the session clears with and the scenario check reads",
+      "milestone": "M1",
+      "crate": "theme",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1059"
+      ],
+      "acceptance_tests": [
+        "crates/theme/tests/ (a desktop background token for light and dark)",
+        "tests/scenarios/boot_to_background.toml"
+      ],
+      "files": [
+        "crates/theme/src/",
+        "crates/session/src/background_colour.rs",
+        "crates/end_to_end_testing/src/expectation_check.rs",
+        "docs/architecture/crates/theme.md",
+        "docs/architecture/crates/session.md",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1059-round-2.md follow-ups 3 and 4: the session clears with the title bar background token and expectation_check.rs repeats #eef1f5. Reading the token from end_to_end_testing waits on Q-0090 (allowed_dependencies.toml)."
     }
   ]
 }
