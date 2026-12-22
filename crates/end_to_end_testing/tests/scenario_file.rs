@@ -93,3 +93,44 @@ fn unknown_step_is_rejected_with_its_line() {
         })
     );
 }
+
+const SECOND_SWIPE_LINE: usize = 18;
+
+fn two_swipes_scenario(first_release: bool) -> String {
+    format!(
+        "name = \"held_swipe\"
+description = \"A second swipe after a held one\"
+theme = \"light\"
+output = {{ width = 1280, height = 800, scale = 1.0 }}
+
+[[step]]
+action = \"touchpad_swipe\"
+fingers = 3
+delta_x = -480.0
+duration_milliseconds = 200
+release = {first_release}
+
+[[step]]
+action = \"capture\"
+name = \"between\"
+
+[[step]]
+action = \"touchpad_swipe\"
+fingers = 3
+delta_x = 480.0
+duration_milliseconds = 200
+"
+    )
+}
+
+#[test]
+fn swipe_after_a_held_swipe_is_rejected_with_its_line() {
+    assert_eq!(
+        Scenario::from_toml(&two_swipes_scenario(false)).err(),
+        Some(ScenarioError::SwipeWhileFingersHeld {
+            line: SECOND_SWIPE_LINE
+        })
+    );
+    let released = Scenario::from_toml(&two_swipes_scenario(true));
+    assert!(released.is_ok(), "outcome was {:?}", released.err());
+}

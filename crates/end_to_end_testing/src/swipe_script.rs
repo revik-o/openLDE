@@ -29,12 +29,11 @@ pub(crate) struct SwipePlan {
     release: bool,
 }
 
-fn touchpad_units(normalised: f64) -> i32 {
+fn touchpad_units(normalised: f64) -> Option<i32> {
     let millimetres = normalised / NORMALISED_UNITS_PER_INCH * MILLIMETRES_PER_INCH;
     (millimetres * f64::from(VIRTUAL_TOUCHPAD.units_per_millimetre))
         .round()
         .to_i32()
-        .unwrap_or(0)
 }
 
 fn cumulative_shifts(total: i32, frame_count: u64) -> Vec<i32> {
@@ -50,13 +49,14 @@ fn cumulative_shifts(total: i32, frame_count: u64) -> Vec<i32> {
 impl SwipePlan {
     pub(crate) fn events(&self) -> Result<Vec<TimedInputEvent>, InputScriptError> {
         let tool = self.tool_button()?;
+        let (shift_x, shift_y) = self.touchpad_shift()?;
         let frame_count = self
             .duration_microseconds
             .div_ceil(FRAME_INTERVAL_MICROSECONDS)
             .max(1);
-        let paths = cumulative_shifts(touchpad_units(self.delta_x), frame_count)
+        let paths = cumulative_shifts(shift_x, frame_count)
             .into_iter()
-            .zip(cumulative_shifts(touchpad_units(self.delta_y), frame_count));
+            .zip(cumulative_shifts(shift_y, frame_count));
         let landing = frame(0, self.landing_events(tool));
         let motion = paths.zip(1_u64..).flat_map(|(shift, index)| {
             let offset = (index * FRAME_INTERVAL_MICROSECONDS).min(self.duration_microseconds);
@@ -81,6 +81,30 @@ impl SwipePlan {
             .and_then(|index| TOOL_BUTTONS.get(index))
             .copied()
             .ok_or(InputScriptError::UnsupportedFingerCount(self.fingers))
+    }
+
+    fn touchpad_shift(&self) -> Result<(i32, i32), InputScriptError> {
+        touchpad_units(self.delta_x)
+            .zip(touchpad_units(self.delta_y))
+            .filter(|&shift| self.stays_on_touchpad(shift))
+            .ok_or(InputScriptError::SwipeLeavesTouchpad {
+                fingers: self.fingers,
+                delta_x: self.delta_x,
+                delta_y: self.delta_y,
+            })
+    }
+
+    fn stays_on_touchpad(&self, shift: (i32, i32)) -> bool {
+        let vertical_end = (VIRTUAL_TOUCHPAD.maximum_y() / 2).saturating_add(shift.1);
+        (0..self.fingers)
+            .flat_map(|finger| {
+                [
+                    self.start_x(finger),
+                    self.start_x(finger).saturating_add(shift.0),
+                ]
+            })
+            .all(|position| (0..=VIRTUAL_TOUCHPAD.maximum_x()).contains(&position))
+            && (0..=VIRTUAL_TOUCHPAD.maximum_y()).contains(&vertical_end)
     }
 
     fn start_x(&self, finger: u8) -> i32 {

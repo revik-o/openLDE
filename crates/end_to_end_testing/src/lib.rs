@@ -97,6 +97,7 @@ mod standard_error_tail;
 mod step;
 mod step_fields;
 mod step_parser;
+mod step_sequence;
 mod surface_ancestors;
 mod surface_logs;
 mod surface_session;

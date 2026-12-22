@@ -5,8 +5,7 @@ use crate::output_size::OutputSize;
 use crate::raw_scenario::RawScenario;
 use crate::scenario_error::ScenarioError;
 use crate::step::Step;
-use crate::step_fields::StepFields;
-use crate::step_parser::parse_step;
+use crate::step_sequence::parse_steps;
 
 #[derive(Builder, Clone, Debug, Default, PartialEq)]
 pub struct Scenario {
@@ -21,11 +20,7 @@ impl Scenario {
     pub fn from_toml(text: &str) -> Result<Self, ScenarioError> {
         let raw: RawScenario =
             from_str(text).map_err(|error| ScenarioError::Syntax(error.to_string()))?;
-        let steps = raw
-            .steps
-            .into_iter()
-            .map(|table| parse_step(&StepFields::from_table(table, text)))
-            .collect::<Result<Vec<_>, _>>()?;
+        let steps = parse_steps(raw.steps, text)?;
         let output = OutputSize::builder()
             .width(raw.output.width)
             .height(raw.output.height)

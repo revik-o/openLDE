@@ -1,11 +1,17 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter, Result as FormatResult};
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum InputScriptError {
     UnmappedCharacter(char),
     UnknownKey(String),
     UnsupportedFingerCount(u8),
+    UndeclaredKey(String),
+    SwipeLeavesTouchpad {
+        fingers: u8,
+        delta_x: f64,
+        delta_y: f64,
+    },
 }
 
 impl Display for InputScriptError {
@@ -19,6 +25,20 @@ impl Display for InputScriptError {
                 write!(
                     formatter,
                     "a touchpad swipe uses one to five fingers, not {count}"
+                )
+            }
+            Self::UndeclaredKey(name) => write!(
+                formatter,
+                "the virtual keyboard does not declare key {name}"
+            ),
+            Self::SwipeLeavesTouchpad {
+                fingers,
+                delta_x,
+                delta_y,
+            } => {
+                write!(
+                    formatter,
+                    "a swipe of {fingers} fingers by {delta_x}, {delta_y} leaves the touchpad"
                 )
             }
         }

@@ -274,7 +274,7 @@ one image in magenta.
 
 ## Scenario files and the virtual machine runner
 
-`Scenario::from_toml` parses a `tests/scenarios/<name>.toml` file (T-1059): `name`, `description`, `theme`, an `output` table with `width`, `height` and `scale`, and one `[[step]]` table per `Step`, in file order. The `action` key picks the variant: `launch` (`application`), `wait` (`duration_milliseconds`), `capture` (`name`, optional `expect_reference`, parsed but not yet compared), `signal` (`application`, `signal`) and `expect` (`property`, `equals`, which keeps its TOML type as an `ExpectedValue`). Later tasks add steps. Every error but a syntax error carries the 1-based line of the step's `action` value, or of the offending field when its type is wrong: `UnknownAction` names the action, `MissingField` the field, `WrongType` the field.
+`Scenario::from_toml` parses a `tests/scenarios/<name>.toml` file (T-1059): `name`, `description`, `theme`, an `output` table with `width`, `height` and `scale`, and one `[[step]]` table per `Step`, in file order. The `action` key picks the variant: `launch` (`application`), `wait` (`duration_milliseconds`), `capture` (`name`, optional `expect_reference`, parsed but not yet compared), `signal` (`application`, `signal`) and `expect` (`property`, `equals`, which keeps its TOML type as an `ExpectedValue`). Later tasks add steps. Every error but a syntax error carries the 1-based line of the step's `action` value, or of the offending field when its type is wrong: `UnknownAction` names the action, `MissingField` the field, `WrongType` the field. A `touchpad_swipe` after one with `release = false` fails with `SwipeWhileFingersHeld` carrying the line of the second swipe's `action` value, because the held fingers would still be down; a held swipe as the last swipe is allowed, since the guest stops the devices at the end. The check sits in `step_sequence.rs`, which folds the parsed steps and carries the held flag, so a typo is caught on the host before the virtual machine boots (T-1171).
 
 `scenario_runner --image <qcow2> --scenario <toml> --output <directory>` is the host side, started by `scripts/run_vm_scenario <name> [--scenarios DIRECTORY]`, which builds `openlde` and `scenario_guest` first (`--build-only` only builds; `scripts/nightly`, described in `docs/testing/nightly.md`, uses both to run every scenario and report the probe numbers). `ScenarioRunner::run` stages the debug `openlde` (every launched application) and `scenario_guest` beside a copy of the scenario file in `target/debug/scenario-build-<name>` (hard links, copies when that fails), empties the output directory, starts two rootless `virtiofsd --sandbox=none` daemons (`openlde-build` read-only, `openlde-output` read-write) with their sockets in the runtime directory, and boots QEMU with `-smp 1`, the image's `vmlinuz` and `initrd`, the two `vhost-user-fs-pci` devices and a virtio-gpu of the scenario's output size, without `openlde.boot_test=1`. It polls the output share for a complete `results.toml` for up to 240 s and ends the machine, also when `try_wait` fails, as soon as it reads one (the guest's `systemctl poweroff` is only a courtesy: the image has no polkit, so an unprivileged session is refused), then prints one line per step: `ok`, `FAILED` with the expected and the actual value, or `not run` when the guest stopped earlier. The daemons are killed on every path (`Drop`). Exit status 0 means every step passed, 1 that a step or expectation failed, 2 that the machine ended or timed out without leaving results; the last 30 serial lines accompany that message.
 
@@ -426,7 +426,7 @@ under one second (T-1121). Once `POLLHUP` shows the pipe is closed, the drop wai
 Virtual input (T-1060): the steps `type_text`, `key` and `touchpad_swipe` become `Step::TypeText`,
 `Step::Key` and `Step::TouchpadSwipe`. `InputScript::from_step` turns one of them into
 `TimedInputEvent`s (an offset in microseconds and an evdev type, code and value) without touching a
-device or a clock; `InputScriptError` names the character or key name it cannot map. The guest agent
+device or a clock; `InputScriptError` names what it cannot deliver: the character or key name it cannot map, a key the virtual keyboard does not declare, a finger count outside one to five, or a swipe that leaves the touchpad. The guest agent
 creates the virtual keyboard and touchpad through `/dev/uinput` before its first step and plays the
 events at their offsets: each frame sleeps until its offset and is written with `emit`, which adds
 the `SYN_REPORT`. The `evdev` crate (Apache-2.0 or MIT) supplies the `VirtualDevice` builder, so the
@@ -438,20 +438,24 @@ Text maps through the US layout only (`character_keys.rs`); a shifted character 
 `KEY_LEFTSHIFT`, `\n` is Enter, `\t` is Tab. Key names come from the evdev `KEY_*` constants parsed
 from the upper-cased name (`enter`, `f5`, `pageup`), with `return` and `escape` as aliases; the
 modifiers are `ctrl`, `alt`, `shift` and `super`. A chord presses its modifiers in order, taps the
-key and releases the modifiers in reverse. Keys are spaced 10 ms apart.
+key and releases the modifiers in reverse. Keys are spaced 10 ms apart. The keyboard declares the
+codes 1 to `LAST_KEY` (248, `virtual_keyboard.rs`); `named_key` compares against the same constant, so a
+name above it (`fn`, `KEY_FN` is 0x1d0) fails with `UndeclaredKey` carrying the name as written
+instead of the kernel dropping the event (T-1171).
 
 A swipe (`swipe_script.rs`) lands the fingers in the first frame, 15 mm apart around the pad
 centre, then moves them together in frames every 10 ms; the last frame sits at the duration. The
 distance is converted from libinput's normalised units (1000 per inch) to touchpad units
 (`delta × 25.4 / 1000 × 40`, rounded) and each frame moves by the remaining distance divided by the
-frames left, so rounding never drifts. `release = true` adds one frame with every tracking id -1 and
+frames left, so rounding never drifts. `SwipePlan` checks the start and the end of every finger against the declared axes, 0..=4000 horizontally and 0..=2800 vertically; positions in between lie on the line. A swipe that leaves the pad fails with `SwipeLeavesTouchpad` carrying the fingers and the deltas, and so does a delta too large for touchpad units, instead of the kernel or libinput dropping the events. `release = true` adds one frame with every tracking id -1 and
 the touch and tool buttons up, 10 ms after the duration. `VIRTUAL_TOUCHPAD` describes the pad:
 100 mm by 70 mm at 40 units per millimetre, five slots; the guest agent creates it with
 `INPUT_PROP_POINTER`, `INPUT_PROP_BUTTONPAD`, `BTN_TOUCH`, `BTN_TOOL_FINGER` to `BTN_TOOL_QUINTTAP`
 and `BTN_LEFT`, so libinput reports its size in millimetres.
 
 `stage_build` copies only the launched applications the build directory holds (`openlde`, not
-`foot`). `launch` starts `/mnt/build/<application>` when that file exists, otherwise
+`foot`); for each launched application missing from the build the host prints one line saying the guest looks
+for it on `PATH`. `compositor_socket_name` gives `openlde-<pid>` to both the launch and the capture. `launch` starts `/mnt/build/<application>` when that file exists, otherwise
 `<application>` from `PATH`, with `WAYLAND_DISPLAY=openlde-<pid>` of the running `openlde` for every other application.
 The guest observations `output_file:<name>` (the trimmed content of `/mnt/output/<name>`, or
 `missing`) and `touchpad_size_millimetres` (the `Size:` line of `libinput list-devices` for the
@@ -503,7 +507,7 @@ image_comparison_error.rs: enum ImageComparisonError { InputOutput(InputOutputEr
 input_script.rs: impl InputScript: fn from_step(step: &Step) -> Result<Self, InputScriptError>
 input_script.rs: struct InputScript
 input_script.rs: struct InputScript.events: Vec<TimedInputEvent>
-input_script_error.rs: enum InputScriptError { UnmappedCharacter(char), UnknownKey(String), UnsupportedFingerCount(u8) }
+input_script_error.rs: enum InputScriptError { UnmappedCharacter(char), UnknownKey(String), UnsupportedFingerCount(u8), UndeclaredKey(String), SwipeLeavesTouchpad{ fingers: u8, delta_x: f64, delta_y: f64, } }
 lib.rs: use anchor::Anchor
 lib.rs: use captured_process::CapturedProcess
 lib.rs: use colour::Colour
@@ -602,7 +606,7 @@ scenario.rs: struct Scenario.name: String
 scenario.rs: struct Scenario.output: OutputSize
 scenario.rs: struct Scenario.steps: Vec<Step>
 scenario.rs: struct Scenario.theme: String
-scenario_error.rs: enum ScenarioError { Syntax(String), UnknownAction{ line: usize, action: String }, MissingField{ line: usize, field: String }, WrongType{ line: usize, field: String } }
+scenario_error.rs: enum ScenarioError { Syntax(String), UnknownAction{ line: usize, action: String }, MissingField{ line: usize, field: String }, WrongType{ line: usize, field: String }, SwipeWhileFingersHeld{ line: usize } }
 scenario_runner.rs: impl ScenarioRunner: fn run(&self) -> InputOutputResult<bool>
 scenario_runner.rs: struct ScenarioRunner
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn fill(&self, area: Rectangle, colour: Colour) -> Result<(), TestClientError>

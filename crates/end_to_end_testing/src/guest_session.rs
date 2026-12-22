@@ -9,7 +9,7 @@ use bon::Builder;
 use rustix::process::{Pid, Signal, kill_process};
 
 use crate::ImageBuffer;
-use crate::guest_capture::{capture_frame, compositor_socket_path};
+use crate::guest_capture::{capture_frame, compositor_socket_name, compositor_socket_path};
 use crate::guest_launch::GuestLaunch;
 use crate::guest_observation::observe;
 use crate::guest_report::GuestReport;
@@ -99,7 +99,7 @@ impl GuestSession {
         let display = (application != COMPOSITOR)
             .then(|| self.processes.get(COMPOSITOR))
             .flatten()
-            .map(|compositor| format!("openlde-{}", compositor.id()));
+            .map(|compositor| compositor_socket_name(compositor.id()));
         let child = GuestLaunch::builder()
             .build_directory(self.build_directory.clone())
             .output_directory(self.output_directory.clone())

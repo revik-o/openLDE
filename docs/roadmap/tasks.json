@@ -13099,8 +13099,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 2
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1060-round-1.md follow-ups 1 to 5: key_names.rs accepts KEY_* codes above the declared 1..=248; swipe_script.rs does not keep fingers in 0..=4000; a swipe after a held swipe reuses tracking ids (decide: refuse it); guest_session.rs:104 repeats the openlde-{pid} socket name of guest_capture.rs:15; scenario_staging.rs:38 skips an unknown application silently (print a host-side message)."
     },
     {

@@ -76,3 +76,19 @@ fn unknown_key_name_is_rejected_by_name() {
     });
     assert!(message.contains("nonsense"), "message was {message}");
 }
+
+#[test]
+fn key_the_keyboard_does_not_declare_is_refused() {
+    let refused = InputScript::from_step(&Step::Key {
+        chord: "fn".to_owned(),
+    })
+    .err();
+    assert_eq!(
+        refused,
+        Some(InputScriptError::UndeclaredKey("fn".to_owned()))
+    );
+    let accepted = InputScript::from_step(&Step::Key {
+        chord: "ctrl+alt+t".to_owned(),
+    });
+    assert!(accepted.is_ok(), "outcome was {:?}", accepted.err());
+}

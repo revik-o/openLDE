@@ -2138,3 +2138,24 @@ reading the `openlde_theme` token, and must be kept in step by hand.
 - B: keep the copy; a test in `openlde_theme` pins the value so a change shows up.
 
 Answer: (Human answer) A.
+
+## 2026-12-22 T-1171 two acceptance tests contradict the brief's own numbers
+
+Both tests are the test author's; the implementer may not edit them.
+
+1. `scenario_file.rs::swipe_after_a_held_swipe_is_rejected_with_its_line` expects line 19. In the
+   scenario text the test builds, the second swipe's `action` is on line 18 (the file starts on line 1
+   with `name`; the same counting passes `unknown_step_is_rejected_with_its_line`). `SwipeWhileFingersHeld`
+   carries 18, which is what the brief says ("the line of the second swipe's `action` value").
+2. `virtual_input_script.rs::swipe_past_the_touchpad_edge_is_refused` expects `delta_y = 1200.0` to fail.
+   1200 normalised units are 30.48 mm; the fingers start at the vertical centre (35 mm of 70), so they end
+   at 65.5 mm, inside the declared 0..=2800. The brief's rule (start and end inside the declared ranges)
+   accepts it. The `delta_x` cases pass.
+
+Options:
+- A (recommended): the test author corrects the line constant to 18 and uses `delta_y = 1800.0`
+  (45.7 mm, ends at 81 mm) for the downward case.
+- B: the brief adds an edge margin (at least 5 mm, below 22 mm) to the swipe rule; the rule then is not
+  "the declared range" any more.
+
+Answer: (lead, 2026-12-22) A, done by the lead: the line constant is 18 and the downward case uses `delta_y = 1500.0` (38.1 mm, ends at 73 mm); the brief's 1200 was the lead's arithmetic error. No margin.

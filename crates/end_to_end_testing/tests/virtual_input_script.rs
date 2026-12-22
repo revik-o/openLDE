@@ -220,3 +220,36 @@ fn typed_text_becomes_key_events() {
         .collect();
     assert!(offsets.is_sorted(), "offsets {offsets:?} never decrease");
 }
+
+fn swipe_by(delta_x: f64, delta_y: f64) -> Step {
+    Step::TouchpadSwipe {
+        fingers: 3,
+        delta_x,
+        delta_y,
+        duration_milliseconds: 200,
+        release: true,
+    }
+}
+
+fn leaves_touchpad(step: &Step) -> bool {
+    matches!(
+        InputScript::from_step(step).err(),
+        Some(InputScriptError::SwipeLeavesTouchpad { fingers: 3, .. })
+    )
+}
+
+#[test]
+fn swipe_past_the_touchpad_edge_is_refused() {
+    assert!(
+        leaves_touchpad(&swipe_by(2000.0, 0.0)),
+        "a 51 millimetre sideways swipe must be refused"
+    );
+    assert!(
+        InputScript::from_step(&swipe_by(-480.0, 0.0)).is_ok(),
+        "a 12 millimetre sideways swipe must be accepted"
+    );
+    assert!(
+        leaves_touchpad(&swipe_by(0.0, 1500.0)),
+        "a 38 millimetre downward swipe must be refused"
+    );
+}

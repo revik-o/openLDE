@@ -7,6 +7,7 @@ pub enum ScenarioError {
     UnknownAction { line: usize, action: String },
     MissingField { line: usize, field: String },
     WrongType { line: usize, field: String },
+    SwipeWhileFingersHeld { line: usize },
 }
 
 impl Display for ScenarioError {
@@ -21,6 +22,9 @@ impl Display for ScenarioError {
             }
             Self::WrongType { line, field } => {
                 write!(formatter, "line {line}: field {field} has the wrong type")
+            }
+            Self::SwipeWhileFingersHeld { line } => {
+                write!(formatter, "line {line}: swipe while fingers are held")
             }
         }
     }

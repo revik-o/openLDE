@@ -33,9 +33,14 @@ pub(crate) fn stage_build(
         remove_dir_all(staging)?;
     }
     create_dir_all(staging)?;
-    launched_applications(scenario)
+    let (built, missing): (Vec<&str>, Vec<&str>) = launched_applications(scenario)
         .into_iter()
-        .filter(|name| binaries.join(name).is_file())
+        .partition(|name| binaries.join(name).is_file());
+    missing
+        .iter()
+        .for_each(|name| println!("{name} is not in the build; the guest looks for it on PATH"));
+    built
+        .into_iter()
         .chain([GUEST_AGENT])
         .try_for_each(|name| place(&binaries.join(name), &staging.join(name)))?;
     copy(scenario_path, staging.join(STAGED_SCENARIO)).map(drop)
