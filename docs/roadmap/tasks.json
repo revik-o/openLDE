@@ -4278,9 +4278,13 @@
       "files": [
         "crates/end_to_end_testing/src/",
         "crates/end_to_end_testing/Cargo.toml",
+        "crates/end_to_end_testing/tests/scenario_file.rs",
+        "scripts/run_vm_scenario",
+        "scripts/build_vm_image",
+        "tests/scenarios/README.md",
         "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "scripts/run_vm_scenario boot_to_background and boot_only exit 0 on the agent machine",
       "status": "todo",
       "routing": {}
     },
