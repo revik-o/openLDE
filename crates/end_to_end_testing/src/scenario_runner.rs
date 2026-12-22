@@ -60,7 +60,7 @@ fn print_verdicts(scenario: &Scenario, report: &GuestReport) -> bool {
                 println!("not run  {description}");
                 return false;
             }
-            let outcome = check_step(step, report);
+            let outcome = check_step(step, report, &scenario.theme);
             match &outcome {
                 Ok(()) => println!("ok       {description}"),
                 Err(reason) => println!("FAILED   {description}: {reason}"),

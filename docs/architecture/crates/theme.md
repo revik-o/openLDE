@@ -8,6 +8,7 @@ Design tokens taken from the exports in `app-refs/`: colours, spacing, radii and
 - Tokens are data, not code paths: shell code asks for `surface_background`, never for a hex value.
 - `Colour` stores four RGBA byte channels constructed from `[red, green, blue, alpha]` and exposes each channel as a `u8`.
 - `TitleBarTokens::for_scheme` provides the compile-time light and dark title bar colours (`surface/titlebar`, `text/primary`, `text/secondary`, `icon/default`, `icon/strong`, `surface/hover`, `status/danger` from the Figma variable exports) and geometry (28 px height, 12 px button diameter, 20 px button spacing, 5 px corner radius, per ADR-0028 and ADR-0032). The provisional button glyphs use a 6 px square and a 1 px stroke. `ColourScheme::DEFAULT` is `Dark` (ADR-0029). The title is set at 13 px in weight 500 (Medium). An active bar uses `title_text` (`text/primary`) and `active_button_glyph` (`icon/strong`), an inactive one `inactive_title_text` (`text/secondary`) and `button_glyph` (`icon/default`).
+- `DesktopTokens::for_scheme(scheme).background()` is the desktop background the session clears with: light `#eef1f5`, dark `#1d2129`, the values of the title bar background, so the desktop and the title bars share one surface colour. Until the wallpaper (M2) the desktop is this solid colour (T-1170).
 
 ## Main types and data flow
 
@@ -33,8 +34,12 @@ colour.rs: impl Colour: const fn red(&self) -> u8
 colour.rs: struct Colour
 colour_scheme.rs: enum ColourScheme { Light, Dark }
 colour_scheme.rs: impl ColourScheme: const DEFAULT: Self
+desktop_tokens.rs: impl DesktopTokens: const fn background(&self) -> Colour
+desktop_tokens.rs: impl DesktopTokens: const fn for_scheme(scheme: ColourScheme) -> Self
+desktop_tokens.rs: struct DesktopTokens
 lib.rs: use colour::Colour
 lib.rs: use colour_scheme::ColourScheme
+lib.rs: use desktop_tokens::DesktopTokens
 lib.rs: use shadow::Shadow
 lib.rs: use shadow_tokens::ShadowTokens
 lib.rs: use title_bar_tokens::TitleBarTokens

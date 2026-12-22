@@ -43,7 +43,7 @@ fn scenario_steps_parse_from_toml() {
     let text = scenario_text("boot_to_background").unwrap();
     let scenario = Scenario::from_toml(&text).unwrap();
     assert_eq!(scenario.name, "boot_to_background");
-    assert_eq!(scenario.theme, "light");
+    assert_eq!(scenario.theme, "dark");
     assert_eq!(
         scenario.output,
         OutputSize::builder()

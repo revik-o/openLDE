@@ -1,6 +1,6 @@
 name = "boot_only"
 description = "Boot the test image with graphics, input and a tester session on seat0"
-theme = "light"
+theme = "dark"
 output = { width = 2560, height = 1080, scale = 2.0 }
 
 [[step]]

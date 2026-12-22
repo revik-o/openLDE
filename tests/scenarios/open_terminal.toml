@@ -1,6 +1,6 @@
 name = "open_terminal"
 description = "openlde started on seat0 opens the terminal through Super+Return and draws its window over the background"
-theme = "light"
+theme = "dark"
 output = { width = 2560, height = 1080, scale = 2.0 }
 
 [[step]]

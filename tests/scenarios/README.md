@@ -30,8 +30,8 @@ results.
 | `expect` | `property`, `equals` |
 
 Properties of `expect`: `guest_device_exists`, `active_session_user`, `active_session_seat`,
-`frame_size` (`WIDTHxHEIGHT`), `frame_uniform_colour` (`#rrggbb`, or `background` for the light
-theme background), `process_exit_code` and `console_active`.
+`frame_size` (`WIDTHxHEIGHT`), `frame_uniform_colour` (`#rrggbb`, or `background` for the desktop
+background of the scenario's `theme`, `light` or `dark`), `process_exit_code` and `console_active`.
 
 ## The declared output size
 

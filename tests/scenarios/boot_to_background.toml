@@ -1,6 +1,6 @@
 name = "boot_to_background"
 description = "openlde started from the tester session on seat0 lights the output with the background colour and ends cleanly on SIGTERM"
-theme = "light"
+theme = "dark"
 output = { width = 2560, height = 1080, scale = 2.0 }
 
 [[step]]

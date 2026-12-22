@@ -3,13 +3,22 @@ use crate::guest_report::GuestReport;
 use crate::step::Step;
 
 const LIGHT_BACKGROUND: &str = "#eef1f5";
+const DARK_BACKGROUND: &str = "#1d2129";
 
-fn resolve(property: &str, equals: &ExpectedValue) -> ExpectedValue {
+fn desktop_background(theme: &str) -> Result<ExpectedValue, String> {
+    match theme {
+        "light" => Ok(ExpectedValue::Text(LIGHT_BACKGROUND.to_owned())),
+        "dark" => Ok(ExpectedValue::Text(DARK_BACKGROUND.to_owned())),
+        other => Err(format!("unsupported theme {other:?}")),
+    }
+}
+
+fn resolve(property: &str, equals: &ExpectedValue, theme: &str) -> Result<ExpectedValue, String> {
     match (property, equals) {
         ("frame_uniform_colour", ExpectedValue::Text(name)) if name == "background" => {
-            ExpectedValue::Text(LIGHT_BACKGROUND.to_owned())
+            desktop_background(theme)
         }
-        _ => equals.clone(),
+        _ => Ok(equals.clone()),
     }
 }
 
@@ -48,11 +57,12 @@ pub(crate) fn describe_step(step: &Step) -> String {
 pub(crate) fn check_step(
     (index, step): (usize, &Step),
     report: &GuestReport,
+    theme: &str,
 ) -> Result<(), String> {
     let Step::Expect { property, equals } = step else {
         return Ok(());
     };
-    let expected = resolve(property, equals);
+    let expected = resolve(property, equals, theme)?;
     match report.observation(index) {
         Some(actual) if *actual == expected => Ok(()),
         Some(actual) => Err(format!(

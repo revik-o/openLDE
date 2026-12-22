@@ -1,6 +1,6 @@
 name = "type_in_terminal"
 description = "Text typed on the virtual keyboard reaches a terminal and the virtual touchpad reports its size"
-theme = "light"
+theme = "dark"
 output = { width = 2560, height = 1080, scale = 2.0 }
 
 [[step]]
