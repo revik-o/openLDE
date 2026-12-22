@@ -1,26 +1,12 @@
-use std::os::unix::net::UnixStream;
-use std::sync::Arc;
 use std::time::Duration;
 
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::{EventLoop, RegistrationToken};
 use smithay::reexports::wayland_server::Display;
-use smithay::reexports::wayland_server::backend::{ClientData, ClientId};
+use smithay::reexports::wayland_server::backend::ClientId;
 
 use super::SyncobjSources;
-
-struct NoData;
-
-impl ClientData for NoData {}
-
-fn connect_client(display: &Display<()>) -> ClientId {
-    let (server_end, _client_end) = UnixStream::pair().expect("socket pair");
-    display
-        .handle()
-        .insert_client(server_end, Arc::new(NoData))
-        .expect("client")
-        .id()
-}
+use crate::test_clients::connect_client;
 
 fn token(event_loop: &EventLoop<'static, ()>) -> RegistrationToken {
     event_loop

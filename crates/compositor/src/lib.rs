@@ -92,6 +92,8 @@ mod surface_identifier;
 mod surface_outputs;
 mod surface_snapshot;
 mod syncobj_sources;
+#[cfg(test)]
+mod test_clients;
 mod title_bar_actions;
 mod title_bar_worker;
 mod title_bars;

@@ -1,27 +1,12 @@
-use std::os::unix::net::UnixStream;
-use std::sync::Arc;
-
 use smithay::reexports::wayland_server::Display;
-use smithay::reexports::wayland_server::backend::{ClientData, ClientId};
+use smithay::reexports::wayland_server::backend::ClientId;
 
 use super::DisconnectedClients;
-
-struct NoData;
-
-impl ClientData for NoData {}
+use crate::test_clients::connect_client;
 
 fn connect_clients(count: usize) -> (Display<()>, Vec<ClientId>) {
     let display = Display::<()>::new().expect("display");
-    let identifiers = (0..count)
-        .map(|_| {
-            let (server_end, _client_end) = UnixStream::pair().expect("socket pair");
-            display
-                .handle()
-                .insert_client(server_end, Arc::new(NoData))
-                .expect("client")
-                .id()
-        })
-        .collect();
+    let identifiers = (0..count).map(|_| connect_client(&display)).collect();
     (display, identifiers)
 }
 
