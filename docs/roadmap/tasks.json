@@ -13203,7 +13203,8 @@
         "T-1172"
       ],
       "acceptance_tests": [
-        "scripts/nightly on a run that ends with exit 2 keeps <date>/<scenario>/partial/ with the guest logs"
+        "a nightly run with an exit 2 scenario keeps <scenario>/partial/ with the guest logs (hand run)",
+        "scripts/nightly on the four scenarios still exits 0"
       ],
       "files": [
         "scripts/nightly",
