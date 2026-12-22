@@ -13042,7 +13042,7 @@
       "manual_check": null,
       "status": "todo",
       "routing": {},
-      "notes": "From docs/roadmap/reviews/T-1059-round-2.md follow-ups 3 and 4: the session clears with the title bar background token and expectation_check.rs repeats #eef1f5. Reading the token from end_to_end_testing waits on Q-0090 (allowed_dependencies.toml)."
+      "notes": "From docs/roadmap/reviews/T-1059-round-2.md follow-ups 3 and 4: the session clears with the title bar background token and expectation_check.rs repeats #eef1f5. Reading the token from end_to_end_testing waits on Q-0090 (allowed_dependencies.toml). Also (T-1061 screenshot, 2026-12-22): the compositor draws title bars with ColourScheme::DEFAULT, which is Dark, while the session clears with the Light background: one scheme must drive both, and the scenarios' 'background' must mean the token of that scheme."
     },
     {
       "id": "T-1171",
@@ -13066,6 +13066,31 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1060-round-1.md follow-ups 1 to 5: key_names.rs accepts KEY_* codes above the declared 1..=248; swipe_script.rs does not keep fingers in 0..=4000; a swipe after a held swipe reuses tracking ids (decide: refuse it); guest_session.rs:104 repeats the openlde-{pid} socket name of guest_capture.rs:15; scenario_staging.rs:38 skips an unknown application silently (print a host-side message)."
+    },
+    {
+      "id": "T-1172",
+      "title": "Scenario runner keeps the last good output and checks names it cannot see",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1061"
+      ],
+      "acceptance_tests": [
+        "scripts/run_vm_scenario open_terminal exits 0"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/guest_observation.rs",
+        "crates/end_to_end_testing/src/guest_processes.rs",
+        "crates/end_to_end_testing/src/scenario_runner.rs",
+        "scripts/build_vm_image",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1061-round-1.md follow-ups 1 to 4: rename file_or_unsupported (it also answers process_running:); guest_processes.rs uses entry.file_name() instead of splitting a String path; process_running:<name> refuses names over 15 bytes (/proc/<pid>/comm limit) with a clear message; a run that fails before the guest starts must not empty tests/scenarios/output/<name>/ (clear it only once the guest wrote results, or write to a fresh directory). Also: foot in the guest warns that 'C' is not a UTF-8 locale; give the image a C.UTF-8 or en_US.UTF-8 LANG (next image rebuild)."
     }
   ]
 }
