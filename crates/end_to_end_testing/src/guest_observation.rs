@@ -66,7 +66,7 @@ fn text_result(result: InputOutputResult<String>) -> ExpectedValue {
     ExpectedValue::Text(result.unwrap_or_else(|error| error.to_string()))
 }
 
-fn file_or_unsupported(property: &str, session: &GuestSession) -> ExpectedValue {
+fn prefixed_property(property: &str, session: &GuestSession) -> ExpectedValue {
     if let Some(name) = property.strip_prefix(PROCESS_RUNNING_PREFIX) {
         return process_is_running(name).map_or_else(
             |error| ExpectedValue::Text(error.to_string()),
@@ -99,6 +99,6 @@ pub(crate) fn observe(
             ExpectedValue::Boolean,
         ),
         "touchpad_size_millimetres" => text_result(touchpad_size_text()),
-        _ => file_or_unsupported(property, session),
+        _ => prefixed_property(property, session),
     }
 }

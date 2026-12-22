@@ -61,8 +61,8 @@ def probe_numbers(log_path):
 
 def run_one(name, directory, destination):
     scenario_destination = destination / name
-    scenario_destination.mkdir(parents=True, exist_ok=True)
-    shutil.rmtree(directory / "output" / name, ignore_errors=True)
+    shutil.rmtree(scenario_destination, ignore_errors=True)
+    scenario_destination.mkdir(parents=True)
     started = time.monotonic()
     finished = subprocess.run(
         [RUNNER, name, "--scenarios", directory],
@@ -71,7 +71,7 @@ def run_one(name, directory, destination):
     duration = time.monotonic() - started
     (scenario_destination / "runner.log").write_text(finished.stdout)
     produced = directory / "output" / name
-    if produced.is_dir():
+    if finished.returncode in VERDICTS and produced.is_dir():
         shutil.copytree(produced, scenario_destination, dirs_exist_ok=True)
     return {
         "name": name,
@@ -200,6 +200,12 @@ def select_names(directory, only):
     return [name for name in available if name in only]
 
 
+def report_destination(date, directory, moment):
+    if directory == SCENARIOS.resolve():
+        return NIGHTLY / date
+    return NIGHTLY / "custom" / f"{date}-{moment:%H%M%S}"
+
+
 def parse_arguments():
     parser = argparse.ArgumentParser(description="Run every openLDE scenario and report the probe numbers")
     parser.add_argument("--date", default=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
@@ -217,7 +223,7 @@ def parse_arguments():
 def main():
     arguments = parse_arguments()
     directory = arguments.scenarios.resolve()
-    destination = NIGHTLY / arguments.date
+    destination = report_destination(arguments.date, directory, datetime.now(timezone.utc))
     destination.mkdir(parents=True, exist_ok=True)
     subprocess.run([RUNNER, "--build-only"], cwd=REPOSITORY, check=False)
     entries = [run_one(name, directory, destination) for name in select_names(directory, arguments.only)]

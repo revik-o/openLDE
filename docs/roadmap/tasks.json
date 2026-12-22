@@ -13151,8 +13151,19 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1061-round-1.md follow-ups 1 to 4: rename file_or_unsupported (it also answers process_running:); guest_processes.rs uses entry.file_name() instead of splitting a String path; process_running:<name> refuses names over 15 bytes (/proc/<pid>/comm limit) with a clear message; a run that fails before the guest starts must not empty tests/scenarios/output/<name>/ (clear it only once the guest wrote results, or write to a fresh directory). Also: foot in the guest warns that 'C' is not a UTF-8 locale; give the image a C.UTF-8 or en_US.UTF-8 LANG (next image rebuild). From docs/roadmap/reviews/T-1062-round-1.md: scripts/nightly does not empty a scenario's folder before a rerun on the same date, so an infrastructure failure shows (and stores as the next baseline) the earlier run's probe numbers; a run with --scenarios <other directory> on the default date overwrites the real nightly report and becomes the baseline (write such runs elsewhere, or only take the default scenarios directory as a baseline)."
     }
   ]

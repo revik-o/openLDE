@@ -26,6 +26,7 @@ chroot "$guest_root" passwd --delete tester
 printf 'openlde-vm\n' > "$guest_root/etc/hostname"
 printf '127.0.0.1 localhost openlde-vm\n' > "$guest_root/etc/hosts"
 printf '/dev/vda / ext4 defaults 0 1\n' > "$guest_root/etc/fstab"
+printf 'LANG=C.UTF-8\n' > "$guest_root/etc/default/locale"
 install -d "$guest_root/etc/modules-load.d" "$guest_root/etc/udev/rules.d" \
     "$guest_root/etc/systemd/system/getty@tty1.service.d" \
     "$guest_root/etc/systemd/system/multi-user.target.wants" \
@@ -58,6 +59,7 @@ ExecStart=
 ExecStart=-/sbin/agetty --autologin tester --noclear %I $TERM
 UNIT
 cat > "$guest_root/home/tester/.bash_profile" <<'PROFILE'
+export LANG=C.UTF-8
 if [ "$(tty)" = /dev/tty1 ] && [ -x /mnt/build/scenario_guest ] \
     && [ -f /mnt/build/scenario.toml ] && [ ! -e /mnt/output/results.toml ]; then
     exec /mnt/build/scenario_guest /mnt/build/scenario.toml /mnt/output \

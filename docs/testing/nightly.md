@@ -27,7 +27,12 @@ is available and every scenario ends with exit status 2.
 
 ## What it writes
 
-Everything lives in `target/nightly/<date>/`, which git ignores.
+Everything lives in `target/nightly/<date>/`, which git ignores. A run with another
+`--scenarios` directory writes to `target/nightly/custom/<date>-<time>/` (UTC) instead, so it never
+replaces the day's report and never becomes the baseline of a later default run. Each run starts
+every scenario folder empty, and copies the scenario's output directory only when the run reached
+a verdict (exit status 0 or 1); a run that ended before the guest reported (exit status 2) leaves
+the folder with `runner.log` alone, so no numbers of an earlier run appear next to it.
 
 | Path | Holds |
 | --- | --- |

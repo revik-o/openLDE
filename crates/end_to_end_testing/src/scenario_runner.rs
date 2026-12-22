@@ -1,5 +1,5 @@
 use std::env::current_exe;
-use std::fs::{create_dir_all, read_to_string, remove_dir_all};
+use std::fs::{create_dir_all, read_to_string, remove_dir_all, rename};
 use std::io::{Error as InputOutputError, Result as InputOutputResult};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -17,6 +17,7 @@ use crate::virtiofs_daemon::VirtiofsDaemon;
 
 const BOOT_DEADLINE: Duration = Duration::from_secs(240);
 const SERIAL_TAIL_LINES: usize = 30;
+const PARTIAL_SUFFIX: &str = ".partial";
 
 #[derive(Builder, Debug)]
 pub struct ScenarioRunner {
@@ -80,15 +81,30 @@ impl ScenarioRunner {
             .map_err(|error| InputOutputError::other(error.to_string()))?;
         require_boot_files(&self.image)?;
         let report = self.boot(&scenario)?;
+        self.publish_output()?;
         Ok(print_verdicts(&scenario, &report))
     }
 
+    fn partial_directory(&self) -> PathBuf {
+        let mut name = self.output_directory.clone().into_os_string();
+        name.push(PARTIAL_SUFFIX);
+        PathBuf::from(name)
+    }
+
     fn prepare_output(&self) -> InputOutputResult<PathBuf> {
+        let partial = self.partial_directory();
+        if partial.exists() {
+            remove_dir_all(&partial)?;
+        }
+        create_dir_all(&partial)?;
+        partial.canonicalize()
+    }
+
+    fn publish_output(&self) -> InputOutputResult<()> {
         if self.output_directory.exists() {
             remove_dir_all(&self.output_directory)?;
         }
-        create_dir_all(&self.output_directory)?;
-        self.output_directory.canonicalize()
+        rename(self.partial_directory(), &self.output_directory)
     }
 
     fn boot(&self, scenario: &Scenario) -> InputOutputResult<GuestReport> {
