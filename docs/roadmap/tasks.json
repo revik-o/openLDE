@@ -4407,9 +4407,12 @@
         "scripts/nightly writes target/nightly/<date>/report.md and exits non-zero when a scenario fails"
       ],
       "files": [
-        "scripts/nightly"
+        "scripts/nightly",
+        "scripts/run_vm_scenario",
+        "docs/testing/nightly.md",
+        "tests/scenarios/README.md"
       ],
-      "manual_check": null,
+      "manual_check": "scripts/nightly exits 0 on today's scenarios; a scenario expecting frame_size 1x1 makes it exit 1",
       "status": "todo",
       "routing": {}
     },
