@@ -49,9 +49,9 @@ impl OutputEvents {
         let manager: ZxdgOutputManagerV1 = registry_watch
             .bind(handle, 3..=3)
             .map_err(TestClientError::Binding)?;
-        let outputs: BoundOutputs = registry_watch
+        let (outputs, descriptions): (BoundOutputs, Vec<OutputDescription>) = registry_watch
             .globals()
-            .iter()
+            .into_iter()
             .filter(|global| global.interface == "wl_output")
             .enumerate()
             .map(|(index, global)| {
@@ -60,15 +60,13 @@ impl OutputEvents {
                         .registry()
                         .bind(global.name, 4, handle, index);
                 let logical = manager.get_xdg_output(&output, handle, index);
-                (output, logical)
+                (
+                    (output, logical),
+                    OutputDescription::builder().global(global.name).build(),
+                )
             })
-            .collect();
-        self.descriptions = registry_watch
-            .globals()
-            .iter()
-            .filter(|global| global.interface == "wl_output")
-            .map(|global| OutputDescription::builder().global(global.name).build())
-            .collect();
+            .unzip();
+        self.descriptions = descriptions;
         Ok((manager, outputs))
     }
 }
