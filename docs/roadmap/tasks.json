@@ -13270,14 +13270,17 @@
         "T-1174"
       ],
       "acceptance_tests": [
-        "crates/end_to_end_testing/src/expectation_check/tests.rs::background_resolves_for_each_theme (expects DesktopTokens values)"
+        "crates/end_to_end_testing/src/expectation_check/tests.rs::background_resolves_for_each_theme (expects DesktopTokens values)",
+        "grep -rn 'eef1f5\\|1d2129' crates/end_to_end_testing finds nothing"
       ],
       "files": [
-        "crates/end_to_end_testing/src/expectation_check.rs",
-        "crates/end_to_end_testing/src/expectation_check/tests.rs",
         "crates/end_to_end_testing/Cargo.toml",
         "Cargo.lock",
-        "docs/architecture/crates/end_to_end_testing.md"
+        "crates/end_to_end_testing/src/expectation_check.rs",
+        "crates/end_to_end_testing/src/expectation_check/tests.rs",
+        "crates/theme/src/surface_colours.rs",
+        "docs/architecture/crates/end_to_end_testing.md",
+        "docs/architecture/crates/theme.md"
       ],
       "manual_check": null,
       "status": "todo",
