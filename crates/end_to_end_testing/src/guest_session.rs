@@ -31,8 +31,6 @@ pub(crate) struct GuestSession {
     last_frame: Option<ImageBuffer>,
     #[builder(skip)]
     last_exit_code: Option<i64>,
-    #[builder(skip)]
-    last_process_identifier: Option<u32>,
 }
 
 fn named_signal(name: &str) -> InputOutputResult<Signal> {
@@ -109,15 +107,16 @@ impl GuestSession {
             .maybe_display(display)
             .build()
             .spawn()?;
-        self.last_process_identifier = Some(child.id());
         self.processes.insert(application.to_owned(), child);
         Ok(())
     }
 
     fn capture(&mut self, name: &str) -> InputOutputResult<()> {
         let identifier = self
-            .last_process_identifier
-            .ok_or_else(|| InputOutputError::other("capture needs a launched application"))?;
+            .processes
+            .get(COMPOSITOR)
+            .map(Child::id)
+            .ok_or_else(|| InputOutputError::other("capture needs a running openlde"))?;
         let frame = capture_frame(&compositor_socket_path(identifier)?)?;
         frame
             .write_png(&self.output_directory.join(format!("{name}.png")))
@@ -127,13 +126,14 @@ impl GuestSession {
     }
 
     fn signal(&mut self, application: &str, signal: &str) -> InputOutputResult<()> {
-        let mut child = self
+        let child = self
             .processes
-            .remove(application)
+            .get_mut(application)
             .ok_or_else(|| InputOutputError::other(format!("{application} is not running")))?;
-        kill_process(Pid::from_child(&child), named_signal(signal)?)?;
-        let status = wait_for_exit(&mut child, SIGNAL_DEADLINE)?
+        kill_process(Pid::from_child(child), named_signal(signal)?)?;
+        let status = wait_for_exit(child, SIGNAL_DEADLINE)?
             .ok_or_else(|| InputOutputError::other(format!("{application} did not exit")))?;
+        self.processes.remove(application);
         self.last_exit_code = Some(status.code().map_or(-1, i64::from));
         Ok(())
     }
