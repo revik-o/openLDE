@@ -7,7 +7,7 @@ Owns Smithay state, Wayland protocols, outputs and rendering. Everything that to
 - Wayland globals and handlers: core, xdg-shell, layer-shell, xdg-activation, xdg-decoration, presentation-time, fractional-scale, viewporter, linux-dmabuf, ext-image-copy-capture, ext-session-lock and more.
 - Backends: DRM/KMS with libinput and libseat, and the nested winit backend for development.
 - Render list: client surfaces plus one texture layer per shell surface, with damage tracking and direct scanout.
-- Never blocks: slow work is sent to the services runtime and comes back as a channel message. The one exception is monitor hotplug on DRM (ADR-0048, see DRM backend).
+- Never blocks: slow work is sent to the services runtime and comes back as a channel message. The one exception is monitor hotplug on DRM (ADR-0048, see DRM backend). `CursorImages::load` also reads the cursor theme from disk while the compositor state is built (`compositor_state.rs`), once, before any client connects; it delays startup only.
 
 ## Main types and data flow
 
@@ -248,6 +248,8 @@ In nested mode the host cursor is hidden over the window (`set_cursor_visible(fa
 - May depend on: `openlde_window_management`, `openlde_input`, `openlde_shell_interface`, `openlde_application_launch`, `openlde_theme`, `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`. Its tests may also use `openlde_end_to_end_testing`, as a dev-dependency only.
 - Built in: M1 onward.
 - Smithay is pinned to the ADR-0004 master revision with the M1 Wayland frontend, desktop, winit, EGL, GL and pixman features. T-1041 adds DRM, GBM, libseat, udev and multi-GPU renderer features in this crate's manifest and T-1042 adds libinput.
+
+Test-only code lives under paths the role guard treats as tests (ADR-0013): `#[cfg(test)]` appears only as `#[cfg(test)] mod tests;`. The shared helper that connects a client to a bare `Display` is `crate::tests::test_clients::connect_client` (`src/tests/test_clients.rs`, declared in `src/tests.rs`); tests read private state through their own `tests.rs` modules or the production accessors such as `PointerCursor::drawn_status`, never a `#[cfg(test)]` accessor.
 
 `RunningCompositor::pause_session` and `activate_session` drive the state changes of libseat's `PauseSession` and `ActivateSession` on the headless backend, for tests (T-1043); see "Virtual terminals" under the DRM backend.
 

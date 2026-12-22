@@ -2,7 +2,7 @@ use smithay::reexports::wayland_server::Display;
 use smithay::reexports::wayland_server::backend::ClientId;
 
 use super::DisconnectedClients;
-use crate::test_clients::connect_client;
+use crate::tests::test_clients::connect_client;
 
 fn connect_clients(count: usize) -> (Display<()>, Vec<ClientId>) {
     let display = Display::<()>::new().expect("display");

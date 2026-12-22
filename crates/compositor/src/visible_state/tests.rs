@@ -107,7 +107,10 @@ fn destroyed_cursor_surface_changes_the_visible_state() {
     let opened = served.serve_until_reported(&reports);
     let moved = served.move_pointer_over_window();
     let set = served.serve_until_reported(&reports);
-    let surface_shown = matches!(served.state.cursor.status(), CursorImageStatus::Surface(_));
+    let surface_shown = matches!(
+        served.state.cursor.drawn_status(),
+        CursorImageStatus::Surface(_)
+    );
     let before = served.state.visible_state();
     let _ = proceed.send(());
     let destroyed = served.serve_until_reported(&reports);

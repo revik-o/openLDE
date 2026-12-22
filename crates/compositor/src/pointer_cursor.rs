@@ -55,11 +55,6 @@ impl PointerCursor {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn status(&self) -> &CursorImageStatus {
-        &self.status
-    }
-
     pub(crate) fn drawn_status(&self) -> CursorImageStatus {
         match &self.status {
             CursorImageStatus::Surface(surface) if !surface.alive() => {

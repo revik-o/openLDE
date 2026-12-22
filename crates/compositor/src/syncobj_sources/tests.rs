@@ -6,7 +6,7 @@ use smithay::reexports::wayland_server::Display;
 use smithay::reexports::wayland_server::backend::ClientId;
 
 use super::SyncobjSources;
-use crate::test_clients::connect_client;
+use crate::tests::test_clients::connect_client;
 
 fn token(event_loop: &EventLoop<'static, ()>) -> RegistrationToken {
     event_loop
