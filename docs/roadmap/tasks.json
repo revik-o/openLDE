@@ -13280,9 +13280,13 @@
       ],
       "files": [
         "crates/compositor/src/test_clients.rs",
-        "crates/compositor/src/pointer_cursor.rs",
+        "crates/compositor/src/tests.rs",
+        "crates/compositor/src/tests/test_clients.rs",
         "crates/compositor/src/lib.rs",
+        "crates/compositor/src/syncobj_sources/tests.rs",
+        "crates/compositor/src/disconnected_clients/tests.rs",
         "crates/compositor/src/visible_state/tests.rs",
+        "crates/compositor/src/pointer_cursor.rs",
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
