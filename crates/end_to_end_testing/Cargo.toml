@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 bon.workspace = true
+evdev = "0.13"
+num-traits.workspace = true
 png.workspace = true
 rustix = { workspace = true, features = ["event", "process"] }
 serde.workspace = true

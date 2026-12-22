@@ -15,7 +15,7 @@ GUEST_PACKAGES = (
     "dbus-user-session", "libpam-systemd", "login", "kbd", "kmod", "iproute2",
     "libegl1", "libegl-mesa0", "libwayland-egl1", "libgles2", "libgl1-mesa-dri", "libgbm1", "libdrm2",
     "libwayland-server0", "libwayland-client0", "libxkbcommon0", "libpixman-1-0",
-    "libfontconfig1", "fonts-dejavu-core", "libinput10", "libseat1", "foot",
+    "libfontconfig1", "fonts-dejavu-core", "libinput10", "libinput-tools", "libseat1", "foot",
 )
 CONFIGURE_GUEST = r"""
 set -eu

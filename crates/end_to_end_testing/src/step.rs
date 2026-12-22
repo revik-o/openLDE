@@ -22,4 +22,17 @@ pub enum Step {
         property: String,
         equals: ExpectedValue,
     },
+    TypeText {
+        text: String,
+    },
+    Key {
+        chord: String,
+    },
+    TouchpadSwipe {
+        fingers: u8,
+        delta_x: f64,
+        delta_y: f64,
+        duration_milliseconds: u64,
+        release: bool,
+    },
 }

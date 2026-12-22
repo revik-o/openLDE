@@ -1,8 +1,7 @@
 use std::collections::HashMap;
-use std::fs::File;
 use std::io::{Error as InputOutputError, Result as InputOutputResult};
-use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::Child;
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -11,17 +10,21 @@ use rustix::process::{Pid, Signal, kill_process};
 
 use crate::ImageBuffer;
 use crate::guest_capture::{capture_frame, compositor_socket_path};
+use crate::guest_launch::GuestLaunch;
 use crate::guest_observation::observe;
 use crate::guest_report::GuestReport;
 use crate::process_waiting::wait_for_exit;
 use crate::step::Step;
+use crate::virtual_input_devices::VirtualInputDevices;
 
+const COMPOSITOR: &str = "openlde";
 const SIGNAL_DEADLINE: Duration = Duration::from_secs(20);
 
 #[derive(Builder)]
 pub(crate) struct GuestSession {
     build_directory: PathBuf,
     output_directory: PathBuf,
+    input: InputOutputResult<VirtualInputDevices>,
     #[builder(skip)]
     processes: HashMap<String, Child>,
     #[builder(skip)]
@@ -47,6 +50,10 @@ fn named_signal(name: &str) -> InputOutputResult<Signal> {
 impl GuestSession {
     pub(crate) fn last_frame(&self) -> Option<&ImageBuffer> {
         self.last_frame.as_ref()
+    }
+
+    pub(crate) fn output_directory(&self) -> &Path {
+        &self.output_directory
     }
 
     pub(crate) fn last_exit_code(&self) -> Option<i64> {
@@ -75,15 +82,32 @@ impl GuestSession {
                 report.record(index, observe(property, equals, self));
                 Ok(())
             }
+            Step::TypeText { .. } | Step::Key { .. } | Step::TouchpadSwipe { .. } => {
+                self.play_input(step)
+            }
         }
     }
 
+    fn play_input(&mut self, step: &Step) -> InputOutputResult<()> {
+        self.input
+            .as_mut()
+            .map_err(|error| {
+                InputOutputError::other(format!("virtual input is unavailable: {error}"))
+            })?
+            .perform(step)
+    }
+
     fn launch(&mut self, application: &str) -> InputOutputResult<()> {
-        let log = File::create(self.output_directory.join(format!("{application}.log")))?;
-        let child = Command::new(self.build_directory.join(application))
-            .stdin(Stdio::null())
-            .stdout(log.try_clone()?)
-            .stderr(log)
+        let display = (application != COMPOSITOR)
+            .then(|| self.processes.get(COMPOSITOR))
+            .flatten()
+            .map(|compositor| format!("openlde-{}", compositor.id()));
+        let child = GuestLaunch::builder()
+            .build_directory(self.build_directory.clone())
+            .output_directory(self.output_directory.clone())
+            .application(application.to_owned())
+            .maybe_display(display)
+            .build()
             .spawn()?;
         self.last_process_identifier = Some(child.id());
         self.processes.insert(application.to_owned(), child);

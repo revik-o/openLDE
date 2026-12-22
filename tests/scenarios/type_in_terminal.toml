@@ -1,0 +1,48 @@
+name = "type_in_terminal"
+description = "Text typed on the virtual keyboard reaches a terminal and the virtual touchpad reports its size"
+theme = "light"
+output = { width = 2560, height = 1080, scale = 2.0 }
+
+[[step]]
+action = "launch"
+application = "openlde"
+
+[[step]]
+action = "wait"
+duration_milliseconds = 5000
+
+[[step]]
+action = "launch"
+application = "foot"
+
+[[step]]
+action = "wait"
+duration_milliseconds = 3000
+
+[[step]]
+action = "type_text"
+text = "echo uinput > /mnt/output/typed_word.txt\n"
+
+[[step]]
+action = "wait"
+duration_milliseconds = 2000
+
+[[step]]
+action = "expect"
+property = "output_file:typed_word.txt"
+equals = "uinput"
+
+[[step]]
+action = "expect"
+property = "touchpad_size_millimetres"
+equals = "100x70"
+
+[[step]]
+action = "signal"
+application = "openlde"
+signal = "SIGTERM"
+
+[[step]]
+action = "expect"
+property = "process_exit_code"
+equals = 0

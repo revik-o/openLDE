@@ -34,6 +34,14 @@ pub(crate) fn describe_step(step: &Step) -> String {
             signal,
         } => format!("signal {signal} to {application}"),
         Step::Expect { property, .. } => format!("expect {property}"),
+        Step::TypeText { text } => format!("type text {text:?}"),
+        Step::Key { chord } => format!("key {chord}"),
+        Step::TouchpadSwipe {
+            fingers,
+            delta_x,
+            delta_y,
+            ..
+        } => format!("swipe with {fingers} fingers by {delta_x} and {delta_y}"),
     }
 }
 

@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use bon::Builder;
+use num_traits::ToPrimitive;
 use toml::{Spanned, Value};
 
 use crate::expected_value::ExpectedValue;
@@ -62,13 +63,42 @@ impl<'text> StepFields<'text> {
             .transpose()
     }
 
-    pub(crate) fn unsigned(&self, name: &str) -> Result<u64, ScenarioError> {
+    pub(crate) fn unsigned<Number: TryFrom<i64>>(
+        &self,
+        name: &str,
+    ) -> Result<Number, ScenarioError> {
         let field = self.field(name)?;
         field
             .get_ref()
             .as_integer()
-            .and_then(|number| u64::try_from(number).ok())
+            .and_then(|number| Number::try_from(number).ok())
             .ok_or_else(|| self.wrong_type(name, field))
+    }
+
+    pub(crate) fn number(&self, name: &str) -> Result<f64, ScenarioError> {
+        let field = self.field(name)?;
+        match field.get_ref() {
+            Value::Float(number) => Ok(*number),
+            Value::Integer(number) => number.to_f64().ok_or_else(|| self.wrong_type(name, field)),
+            _ => Err(self.wrong_type(name, field)),
+        }
+    }
+
+    pub(crate) fn number_or(&self, name: &str, default: f64) -> Result<f64, ScenarioError> {
+        if self.fields.contains_key(name) {
+            self.number(name)
+        } else {
+            Ok(default)
+        }
+    }
+
+    pub(crate) fn flag_or(&self, name: &str, default: bool) -> Result<bool, ScenarioError> {
+        self.fields.get(name).map_or(Ok(default), |field| {
+            field
+                .get_ref()
+                .as_bool()
+                .ok_or_else(|| self.wrong_type(name, field))
+        })
     }
 
     pub(crate) fn expected(&self, name: &str) -> Result<ExpectedValue, ScenarioError> {

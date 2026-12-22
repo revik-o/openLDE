@@ -35,6 +35,7 @@ pub(crate) fn stage_build(
     create_dir_all(staging)?;
     launched_applications(scenario)
         .into_iter()
+        .filter(|name| binaries.join(name).is_file())
         .chain([GUEST_AGENT])
         .try_for_each(|name| place(&binaries.join(name), &staging.join(name)))?;
     copy(scenario_path, staging.join(STAGED_SCENARIO)).map(drop)

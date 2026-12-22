@@ -423,6 +423,40 @@ under one second (T-1121). Once `POLLHUP` shows the pipe is closed, the drop wai
 `no_test_support_module_declares_its_own_event_timeout` fails when a test declares its own
 (T-1115).
 
+Virtual input (T-1060): the steps `type_text`, `key` and `touchpad_swipe` become `Step::TypeText`,
+`Step::Key` and `Step::TouchpadSwipe`. `InputScript::from_step` turns one of them into
+`TimedInputEvent`s (an offset in microseconds and an evdev type, code and value) without touching a
+device or a clock; `InputScriptError` names the character or key name it cannot map. The guest agent
+creates the virtual keyboard and touchpad through `/dev/uinput` before its first step and plays the
+events at their offsets: each frame sleeps until its offset and is written with `emit`, which adds
+the `SYN_REPORT`. The `evdev` crate (Apache-2.0 or MIT) supplies the `VirtualDevice` builder, so the
+crate holds no `unsafe`. Device creation sits in the `GuestSession` as a `Result`; a scenario without
+input steps still runs when `/dev/uinput` is not writable, and an input step then fails with the
+creation error.
+
+Text maps through the US layout only (`character_keys.rs`); a shifted character is wrapped in
+`KEY_LEFTSHIFT`, `\n` is Enter, `\t` is Tab. Key names come from the evdev `KEY_*` constants parsed
+from the upper-cased name (`enter`, `f5`, `pageup`), with `return` and `escape` as aliases; the
+modifiers are `ctrl`, `alt`, `shift` and `super`. A chord presses its modifiers in order, taps the
+key and releases the modifiers in reverse. Keys are spaced 10 ms apart.
+
+A swipe (`swipe_script.rs`) lands the fingers in the first frame, 15 mm apart around the pad
+centre, then moves them together in frames every 10 ms; the last frame sits at the duration. The
+distance is converted from libinput's normalised units (1000 per inch) to touchpad units
+(`delta × 25.4 / 1000 × 40`, rounded) and each frame moves by the remaining distance divided by the
+frames left, so rounding never drifts. `release = true` adds one frame with every tracking id -1 and
+the touch and tool buttons up, 10 ms after the duration. `VIRTUAL_TOUCHPAD` describes the pad:
+100 mm by 70 mm at 40 units per millimetre, five slots; the guest agent creates it with
+`INPUT_PROP_POINTER`, `INPUT_PROP_BUTTONPAD`, `BTN_TOUCH`, `BTN_TOOL_FINGER` to `BTN_TOOL_QUINTTAP`
+and `BTN_LEFT`, so libinput reports its size in millimetres.
+
+`stage_build` copies only the launched applications the build directory holds (`openlde`, not
+`foot`). `launch` starts `/mnt/build/<application>` when that file exists, otherwise
+`<application>` from `PATH`, with `WAYLAND_DISPLAY=openlde-<pid>` of the running `openlde` for every other application.
+The guest observations `output_file:<name>` (the trimmed content of `/mnt/output/<name>`, or
+`missing`) and `touchpad_size_millimetres` (the `Size:` line of `libinput list-devices` for the
+device `openlde virtual touchpad`, as `100x70`) back the `type_in_terminal` scenario.
+
 ## Boundaries
 
 - May depend on: `openlde_configuration`. The graph is enforced from `tools/code_style_check/allowed_dependencies.toml`.
@@ -463,6 +497,10 @@ image_comparison.rs: impl ImageComparison: fn compare(&self, actual: &ImageBuffe
 image_comparison.rs: impl ImageComparison: fn compare_with_file(&self, actual: &ImageBuffer, approved_path: &Path,) -> Result<ComparisonOutcome, ImageComparisonError>
 image_comparison.rs: struct ImageComparison
 image_comparison_error.rs: enum ImageComparisonError { InputOutput(InputOutputError), Decode(DecodingError), Encode(EncodingError), InvalidPixels, InvalidFileName }
+input_script.rs: impl InputScript: fn from_step(step: &Step) -> Result<Self, InputScriptError>
+input_script.rs: struct InputScript
+input_script.rs: struct InputScript.events: Vec<TimedInputEvent>
+input_script_error.rs: enum InputScriptError { UnmappedCharacter(char), UnknownKey(String), UnsupportedFingerCount(u8) }
 lib.rs: use anchor::Anchor
 lib.rs: use captured_process::CapturedProcess
 lib.rs: use colour::Colour
@@ -481,6 +519,8 @@ lib.rs: use guest_agent::GuestAgent
 lib.rs: use image_buffer::ImageBuffer
 lib.rs: use image_comparison::ImageComparison
 lib.rs: use image_comparison_error::ImageComparisonError
+lib.rs: use input_script::InputScript
+lib.rs: use input_script_error::InputScriptError
 lib.rs: use nested_session::NestedSession
 lib.rs: use nested_session_error::NestedSessionError
 lib.rs: use output_capture::OutputCapture
@@ -507,6 +547,9 @@ lib.rs: use test_popup::TestPopup
 lib.rs: use test_subsurface::TestSubsurface
 lib.rs: use test_surface::TestSurface
 lib.rs: use test_window::TestWindow
+lib.rs: use timed_input_event::TimedInputEvent
+lib.rs: use touchpad_description::TouchpadDescription
+lib.rs: use virtual_touchpad::VIRTUAL_TOUCHPAD
 lib.rs: use window_request::WindowRequest
 nested_session.rs: impl NestedSession: fn socket_name(&self) -> &str
 nested_session.rs: impl NestedSession: fn standard_error(&self) -> String
@@ -563,7 +606,7 @@ shared_memory_buffer.rs: impl SharedMemoryBuffer: fn fill(&self, area: Rectangle
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn new(width: u32, height: u32, colour: Colour) -> Result<Self, TestClientError>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn pixel_at(&self, x: u32, y: u32) -> Option<Colour>
 shared_memory_buffer.rs: struct SharedMemoryBuffer
-step.rs: enum Step { Launch{ application: String, }, Wait{ duration_milliseconds: u64, }, Capture{ name: String, expect_reference: Option<PathBuf>, }, Signal{ application: String, signal: String, }, Expect{ property: String, equals: ExpectedValue, } }
+step.rs: enum Step { Launch{ application: String, }, Wait{ duration_milliseconds: u64, }, Capture{ name: String, expect_reference: Option<PathBuf>, }, Signal{ application: String, signal: String, }, Expect{ property: String, equals: ExpectedValue, }, TypeText{ text: String, }, Key{ chord: String, }, TouchpadSwipe{ fingers: u8, delta_x: f64, delta_y: f64, duration_milliseconds: u64, release: bool, } }
 surface_session.rs: impl SurfaceSession: fn commit_buffer(&self, surface: &TestSurface, buffer: &SharedMemoryBuffer,) -> Result<(), TestClientError>
 surface_session.rs: impl SurfaceSession: fn create_subsurface(&self, parent: &TestSurface) -> TestSubsurface
 surface_session.rs: impl SurfaceSession: fn create_surface(&self) -> TestSurface
@@ -649,6 +692,20 @@ test_window.rs: impl TestWindow: fn set_primary_selection(&self, mime_type: &str
 test_window.rs: impl TestWindow: fn set_selection(&self, mime_type: &str, bytes: &[u8])
 test_window.rs: impl TestWindow: fn surface(&self) -> TestSurface
 test_window.rs: struct TestWindow
+timed_input_event.rs: struct TimedInputEvent
+timed_input_event.rs: struct TimedInputEvent.code: u16
+timed_input_event.rs: struct TimedInputEvent.event_type: u16
+timed_input_event.rs: struct TimedInputEvent.offset_microseconds: u64
+timed_input_event.rs: struct TimedInputEvent.value: i32
+touchpad_description.rs: impl TouchpadDescription: fn maximum_x(&self) -> i32
+touchpad_description.rs: impl TouchpadDescription: fn maximum_y(&self) -> i32
+touchpad_description.rs: struct TouchpadDescription
+touchpad_description.rs: struct TouchpadDescription.height_millimetres: i32
+touchpad_description.rs: struct TouchpadDescription.name: &'static str
+touchpad_description.rs: struct TouchpadDescription.slot_count: u8
+touchpad_description.rs: struct TouchpadDescription.units_per_millimetre: i32
+touchpad_description.rs: struct TouchpadDescription.width_millimetres: i32
+virtual_touchpad.rs: const VIRTUAL_TOUCHPAD: TouchpadDescription
 window_request.rs: impl WindowRequest: fn application_identifier(&self) -> &str
 window_request.rs: impl WindowRequest: fn colour(&self) -> Colour
 window_request.rs: impl WindowRequest: fn decoration(&self) -> DecorationPreference

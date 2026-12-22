@@ -5,8 +5,10 @@ use std::process::{Command, Stdio};
 use crate::ImageBuffer;
 use crate::expected_value::ExpectedValue;
 use crate::frame_properties::{frame_size_text, uniform_colour_text};
+use crate::guest_input_observation::{output_file_text, touchpad_size_text};
 use crate::guest_session::GuestSession;
 
+const OUTPUT_FILE_PREFIX: &str = "output_file:";
 const MISSING: &str = "missing";
 const NO_FRAME: &str = "no frame";
 
@@ -62,6 +64,13 @@ fn text_result(result: InputOutputResult<String>) -> ExpectedValue {
     ExpectedValue::Text(result.unwrap_or_else(|error| error.to_string()))
 }
 
+fn file_or_unsupported(property: &str, session: &GuestSession) -> ExpectedValue {
+    ExpectedValue::Text(property.strip_prefix(OUTPUT_FILE_PREFIX).map_or_else(
+        || format!("unsupported property {property}"),
+        |name| output_file_text(session.output_directory(), name),
+    ))
+}
+
 pub(crate) fn observe(
     property: &str,
     equals: &ExpectedValue,
@@ -81,6 +90,7 @@ pub(crate) fn observe(
             |error| ExpectedValue::Text(error.to_string()),
             ExpectedValue::Boolean,
         ),
-        _ => ExpectedValue::Text(format!("unsupported property {property}")),
+        "touchpad_size_millimetres" => text_result(touchpad_size_text()),
+        _ => file_or_unsupported(property, session),
     }
 }

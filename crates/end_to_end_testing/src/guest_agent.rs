@@ -6,6 +6,7 @@ use std::process::{Command, Stdio};
 use crate::guest_report::{GuestReport, PARTIAL_RESULTS_FILE, RESULTS_FILE};
 use crate::guest_session::GuestSession;
 use crate::scenario::Scenario;
+use crate::virtual_input_devices::VirtualInputDevices;
 
 #[derive(Debug)]
 pub struct GuestAgent {
@@ -27,6 +28,7 @@ impl GuestAgent {
         let mut session = GuestSession::builder()
             .build_directory(build_directory)
             .output_directory(self.output_directory.clone())
+            .input(VirtualInputDevices::create())
             .build();
         let mut report = GuestReport::builder().build();
         let outcome: InputOutputResult<()> =
