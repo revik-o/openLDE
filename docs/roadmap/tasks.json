@@ -13335,6 +13335,54 @@
         }
       },
       "notes": "From docs/roadmap/reviews/M1-architecture.md (ADR-0013 violated, task T-A): crates/compositor/src/test_clients.rs (cfg(test) module at lib.rs:95-96) and the test-only accessor at pointer_cursor.rs:58-61 are test code outside the guarded path patterns, so an implementer may edit them. Move them under a tests.rs path (test author). Also from the same report: CursorImages::load reads the cursor theme from disk while the compositor state is built (cursor_images.rs:37-41,110; compositor_state.rs:162), once before any client connects; say so on the compositor crate page next to ADR-0048's exception."
+    },
+    {
+      "id": "T-1177",
+      "title": "Nightly copies only this run's guest logs, and skips an empty partial folder",
+      "milestone": "M1",
+      "crate": "harness",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1173"
+      ],
+      "acceptance_tests": [
+        "a nightly exit 2 run that never reached prepare_output has no partial/ from an earlier run",
+        "a QEMU failure before the guest starts leaves no empty partial/ and the report points at runner.log"
+      ],
+      "files": [
+        "scripts/nightly",
+        "docs/testing/nightly.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1173-round-1.md follow-ups 1 and 2: remove <name>.partial/ before each run (or copy it only when newer than the run's start), and skip an empty partial folder; fix the sentence in docs/testing/nightly.md:37."
+    },
+    {
+      "id": "T-1178",
+      "title": "Scenario expectations wait for the state instead of a fixed sleep",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "mid",
+      "dependencies": [
+        "T-1172"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/scenario_file.rs::expect_with_a_deadline_parses (within_milliseconds on expect)",
+        "scripts/nightly passes all four scenarios three times in a row while scripts/check runs on the other half of the cores"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "crates/end_to_end_testing/tests/scenario_file.rs",
+        "tests/scenarios/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1173-round-1.md follow-up 3: under host load type_in_terminal failed (output_file missing) and open_terminal failed (frame still the background) after their fixed 2-3 s waits. Lead decision: an expect step gains optional within_milliseconds; the guest re-observes (and for frame properties re-captures) until the observation equals the expected value or the deadline passes, then records the last observation; the host still judges. The scenarios use it in place of the waits before those expectations."
     }
   ]
 }
