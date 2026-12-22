@@ -4325,6 +4325,8 @@
         "crates/end_to_end_testing/Cargo.toml",
         "Cargo.lock",
         "crates/end_to_end_testing/tests/virtual_input_script.rs",
+        "crates/end_to_end_testing/tests/virtual_input_keys.rs",
+        "crates/end_to_end_testing/tests/virtual_input_scenario.rs",
         "tests/scenarios/type_in_terminal.toml",
         "scripts/build_vm_image",
         "docs/architecture/crates/end_to_end_testing.md"
@@ -4366,9 +4368,11 @@
         "tests/scenarios/open_terminal.toml"
       ],
       "files": [
-        "tests/scenarios/open_terminal.toml"
+        "tests/scenarios/open_terminal.toml",
+        "crates/end_to_end_testing/src/guest_observation.rs",
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "the human looks at tests/scenarios/output/open_terminal/terminal.png: a foot window on the light background",
       "status": "todo",
       "routing": {}
     },
@@ -13020,6 +13024,29 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1059-round-2.md follow-ups 3 and 4: the session clears with the title bar background token and expectation_check.rs repeats #eef1f5. Reading the token from end_to_end_testing waits on Q-0090 (allowed_dependencies.toml)."
+    },
+    {
+      "id": "T-1171",
+      "title": "Virtual input refuses what the devices cannot deliver",
+      "milestone": "M1",
+      "crate": "end_to_end_testing",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1060"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/tests/virtual_input_keys.rs (a key the keyboard does not declare is refused)",
+        "crates/end_to_end_testing/tests/virtual_input_script.rs (a swipe past the pad's edge is refused)"
+      ],
+      "files": [
+        "crates/end_to_end_testing/src/",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1060-round-1.md follow-ups 1 to 5: key_names.rs accepts KEY_* codes above the declared 1..=248; swipe_script.rs does not keep fingers in 0..=4000; a swipe after a held swipe reuses tracking ids (decide: refuse it); guest_session.rs:104 repeats the openlde-{pid} socket name of guest_capture.rs:15; scenario_staging.rs:38 skips an unknown application silently (print a host-side message)."
     }
   ]
 }
