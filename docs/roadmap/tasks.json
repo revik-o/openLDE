@@ -12966,6 +12966,7 @@
       ],
       "files": [
         "crates/compositor/src/pointer_cursor.rs",
+        "crates/compositor/src/render_list.rs",
         "crates/compositor/src/refused_buffers.rs",
         "docs/architecture/crates/compositor.md"
       ],

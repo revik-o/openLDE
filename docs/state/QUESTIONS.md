@@ -2137,4 +2137,4 @@ reading the `openlde_theme` token, and must be kept in step by hand.
   follow-up task (T-1170) then reads the token.
 - B: keep the copy; a test in `openlde_theme` pins the value so a change shows up.
 
-Answer:
+Answer: (Human answer) A.
