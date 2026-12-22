@@ -13009,7 +13009,7 @@
     },
     {
       "id": "T-1169",
-      "title": "Guest agent keeps a signalled process until it is reaped and reads the VT display mode",
+      "title": "Guest agent keeps a signalled process until it is reaped and captures the compositor",
       "milestone": "M1",
       "crate": "end_to_end_testing",
       "type": "quality",
@@ -13018,12 +13018,14 @@
         "T-1059"
       ],
       "acceptance_tests": [
-        "scripts/run_vm_scenario boot_to_background exits 0"
+        "crates/end_to_end_testing/tests/scenario_file.rs::scenario_steps_parse_from_toml (scale 1.0)",
+        "scripts/nightly exits 0 with all four scenarios passed"
       ],
       "files": [
         "crates/end_to_end_testing/src/guest_session.rs",
         "crates/end_to_end_testing/src/guest_observation.rs",
-        "crates/end_to_end_testing/src/machine_wait.rs",
+        "crates/end_to_end_testing/tests/scenario_file.rs",
+        "tests/scenarios/",
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
@@ -13103,12 +13105,13 @@
         "crates/end_to_end_testing/src/guest_processes.rs",
         "crates/end_to_end_testing/src/scenario_runner.rs",
         "scripts/build_vm_image",
-        "docs/architecture/crates/end_to_end_testing.md"
+        "docs/architecture/crates/end_to_end_testing.md",
+        "scripts/nightly"
       ],
       "manual_check": null,
       "status": "todo",
       "routing": {},
-      "notes": "From docs/roadmap/reviews/T-1061-round-1.md follow-ups 1 to 4: rename file_or_unsupported (it also answers process_running:); guest_processes.rs uses entry.file_name() instead of splitting a String path; process_running:<name> refuses names over 15 bytes (/proc/<pid>/comm limit) with a clear message; a run that fails before the guest starts must not empty tests/scenarios/output/<name>/ (clear it only once the guest wrote results, or write to a fresh directory). Also: foot in the guest warns that 'C' is not a UTF-8 locale; give the image a C.UTF-8 or en_US.UTF-8 LANG (next image rebuild)."
+      "notes": "From docs/roadmap/reviews/T-1061-round-1.md follow-ups 1 to 4: rename file_or_unsupported (it also answers process_running:); guest_processes.rs uses entry.file_name() instead of splitting a String path; process_running:<name> refuses names over 15 bytes (/proc/<pid>/comm limit) with a clear message; a run that fails before the guest starts must not empty tests/scenarios/output/<name>/ (clear it only once the guest wrote results, or write to a fresh directory). Also: foot in the guest warns that 'C' is not a UTF-8 locale; give the image a C.UTF-8 or en_US.UTF-8 LANG (next image rebuild). From docs/roadmap/reviews/T-1062-round-1.md: scripts/nightly does not empty a scenario's folder before a rerun on the same date, so an infrastructure failure shows (and stores as the next baseline) the earlier run's probe numbers; a run with --scenarios <other directory> on the default date overwrites the real nightly report and becomes the baseline (write such runs elsewhere, or only take the default scenarios directory as a baseline)."
     }
   ]
 }
