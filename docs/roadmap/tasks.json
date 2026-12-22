@@ -13060,18 +13060,23 @@
         "T-1059"
       ],
       "acceptance_tests": [
-        "crates/theme/tests/ (a desktop background token for light and dark)",
-        "tests/scenarios/boot_to_background.toml"
+        "crates/theme/tests/desktop_tokens.rs::desktop_background_has_a_value_for_each_scheme",
+        "crates/end_to_end_testing/tests/scenario_file.rs::scenario_steps_parse_from_toml (theme dark)",
+        "scripts/nightly exits 0 with the four scenarios passed"
       ],
       "files": [
-        "crates/theme/src/",
+        "crates/theme/src/desktop_tokens.rs",
+        "crates/theme/src/lib.rs",
+        "crates/theme/tests/desktop_tokens.rs",
         "crates/session/src/background_colour.rs",
         "crates/end_to_end_testing/src/expectation_check.rs",
+        "crates/end_to_end_testing/tests/scenario_file.rs",
+        "tests/scenarios/",
         "docs/architecture/crates/theme.md",
         "docs/architecture/crates/session.md",
         "docs/architecture/crates/end_to_end_testing.md"
       ],
-      "manual_check": null,
+      "manual_check": "the human looks at tests/scenarios/output/open_terminal/terminal.png: dark title bar on the dark desktop",
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1059-round-2.md follow-ups 3 and 4: the session clears with the title bar background token and expectation_check.rs repeats #eef1f5. Reading the token from end_to_end_testing waits on Q-0090 (allowed_dependencies.toml). Also (T-1061 screenshot, 2026-12-22): the compositor draws title bars with ColourScheme::DEFAULT, which is Dark, while the session clears with the Light background: one scheme must drive both, and the scenarios' 'background' must mean the token of that scheme."
