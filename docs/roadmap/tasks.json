@@ -12772,8 +12772,19 @@
         "docs/architecture/crates/compositor.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1048-round-2.md follow-up 1: shadow_extent.rs:5 repeats shadow_textures.rs:39-44 (ShadowTokens::for_scheme(ColourScheme::DEFAULT) and the focused branch); one shadow_for(focused) -> Shadow helper used by both. Low priority."
     },
     {

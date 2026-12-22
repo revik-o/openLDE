@@ -102,6 +102,7 @@ mod visible_state;
 mod window_layer;
 mod window_open_timing;
 mod window_registry;
+mod window_shadow;
 mod xdg_shell_handler;
 
 pub use captured_frame::CapturedFrame;

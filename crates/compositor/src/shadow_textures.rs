@@ -3,11 +3,12 @@ use std::collections::BTreeMap;
 
 use bon::Builder;
 use openlde_shell_interface::{BoundaryOutcome, PaintedImage, PanicBoundary, ShadowNinePatch};
-use openlde_theme::{ColourScheme, Shadow, ShadowTokens, TitleBarTokens};
+use openlde_theme::{ColourScheme, Shadow, TitleBarTokens};
 use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
 use smithay::utils::{Logical, Physical, Point, Size};
 
 use crate::memory_image::rgba_buffer;
+use crate::window_shadow::window_shadow;
 
 #[derive(Builder, Clone)]
 pub(crate) struct ShadowTexture {
@@ -36,12 +37,7 @@ impl ShadowTextures {
 }
 
 fn paint(scale: f64, focused: bool) -> Option<ShadowTexture> {
-    let tokens = ShadowTokens::for_scheme(ColourScheme::DEFAULT);
-    let shadow = if focused {
-        tokens.focused()
-    } else {
-        tokens.unfocused()
-    };
+    let shadow = window_shadow(focused);
     let patch = ShadowNinePatch::builder()
         .shadow(shadow)
         .corner_radius(TitleBarTokens::for_scheme(ColourScheme::DEFAULT).corner_radius())
