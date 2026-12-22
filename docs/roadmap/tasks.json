@@ -13074,7 +13074,8 @@
         "tests/scenarios/",
         "docs/architecture/crates/theme.md",
         "docs/architecture/crates/session.md",
-        "docs/architecture/crates/end_to_end_testing.md"
+        "docs/architecture/crates/end_to_end_testing.md",
+        "crates/end_to_end_testing/src/scenario_runner.rs"
       ],
       "manual_check": "the human looks at tests/scenarios/output/open_terminal/terminal.png: dark title bar on the dark desktop",
       "status": "done",
@@ -13203,6 +13204,34 @@
       "status": "todo",
       "routing": {},
       "notes": "From docs/roadmap/reviews/T-1172-round-1.md follow-up 1: on exit status 2 the nightly scenario folder keeps only runner.log; copy the runner's <output>.partial/ as <scenario>/partial/."
+    },
+    {
+      "id": "T-1174",
+      "title": "One surface colour feeds the desktop and title bar backgrounds; the dark check is tested on the host",
+      "milestone": "M1",
+      "crate": "theme",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1170"
+      ],
+      "acceptance_tests": [
+        "crates/end_to_end_testing/src/expectation_check/tests.rs::background_resolves_for_each_theme"
+      ],
+      "files": [
+        "crates/theme/src/surface_colours.rs",
+        "crates/theme/src/desktop_tokens.rs",
+        "crates/theme/src/title_bar_tokens.rs",
+        "crates/theme/src/lib.rs",
+        "crates/end_to_end_testing/src/expectation_check.rs",
+        "crates/end_to_end_testing/src/expectation_check/tests.rs",
+        "docs/architecture/crates/theme.md",
+        "docs/architecture/crates/end_to_end_testing.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/roadmap/reviews/T-1170-round-1.md follow-ups 2 and 3."
     }
   ]
 }
