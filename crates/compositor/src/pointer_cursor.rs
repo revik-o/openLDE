@@ -3,7 +3,6 @@ use std::sync::Mutex;
 
 use bon::Builder;
 use smithay::backend::renderer::element::Kind;
-use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
 use smithay::backend::renderer::{ImportAll, ImportMem, Renderer};
 use smithay::input::pointer::{CursorIcon, CursorImageAttributes, CursorImageStatus};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
@@ -12,6 +11,7 @@ use smithay::wayland::compositor::with_states;
 
 use crate::cursor_enlargement::CursorEnlargement;
 use crate::cursor_images::CursorImages;
+use crate::render_list::tree_elements;
 use crate::scene_element::SceneElement;
 
 #[derive(Builder)]
@@ -119,7 +119,14 @@ where
     Backend::TextureId: Send + Clone + 'static,
 {
     let origin = cursor_pixel_origin(surface, location, scale);
-    render_elements_from_surface_tree(renderer, surface, origin, scale, 1.0, Kind::Unspecified)
+    tree_elements(
+        renderer,
+        surface,
+        (origin.to_f64(), scale, 1.0, Kind::Unspecified),
+    )
+    .into_iter()
+    .map(SceneElement::from)
+    .collect()
 }
 
 pub(crate) fn cursor_pixel_origin(

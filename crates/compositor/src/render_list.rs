@@ -236,7 +236,7 @@ where
     tree_elements(renderer, surface, (location.to_f64(), scale, alpha, kind))
 }
 
-fn tree_elements<Backend>(
+pub(crate) fn tree_elements<Backend>(
     renderer: &mut Backend,
     surface: &WlSurface,
     (location, scale, alpha, kind): (Point<f64, Physical>, f64, f32, Kind),
