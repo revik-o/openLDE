@@ -272,6 +272,18 @@ one image in magenta.
 
 `TestClient::request_move` sends `xdg_toplevel.move` for a window with the client's seat and a serial the caller chooses, then ends in a roundtrip, so the compositor has handled the request when the call returns (T-1092). `latest_press_serial` returns the serial of the latest `wl_pointer.button` press the client received on any of its windows; it is kept apart from the shared latest serial because a press that raises a window is followed by a `wl_keyboard.enter` with a newer serial. Tests pass a current, a released or another window's press serial to check which move requests the compositor honours. `request_move` fails with `InputOutput` (a missing global) before a window was opened.
 
+## Scenario files and the virtual machine runner
+
+`Scenario::from_toml` parses a `tests/scenarios/<name>.toml` file (T-1059): `name`, `description`, `theme`, an `output` table with `width`, `height` and `scale`, and one `[[step]]` table per `Step`, in file order. The `action` key picks the variant: `launch` (`application`), `wait` (`duration_milliseconds`), `capture` (`name`, optional `expect_reference`, parsed but not yet compared), `signal` (`application`, `signal`) and `expect` (`property`, `equals`, which keeps its TOML type as an `ExpectedValue`). Later tasks add steps. Every error but a syntax error carries the 1-based line of the step's `action` value, or of the offending field when its type is wrong: `UnknownAction` names the action, `MissingField` the field, `WrongType` the field.
+
+`scenario_runner --image <qcow2> --scenario <toml> --output <directory>` is the host side, started by `scripts/run_vm_scenario`, which builds `openlde` and `scenario_guest` first. `ScenarioRunner::run` stages the debug `openlde` (every launched application) and `scenario_guest` beside a copy of the scenario file in `target/debug/scenario-build-<name>` (hard links, copies when that fails), empties the output directory, starts two rootless `virtiofsd --sandbox=none` daemons (`openlde-build` read-only, `openlde-output` read-write) with their sockets in the runtime directory, and boots QEMU with `-smp 1`, the image's `vmlinuz` and `initrd`, the two `vhost-user-fs-pci` devices and a virtio-gpu of the scenario's output size, without `openlde.boot_test=1`. It polls the output share for a complete `results.toml` for up to 240 s and ends the machine, also when `try_wait` fails, as soon as it reads one (the guest's `systemctl poweroff` is only a courtesy: the image has no polkit, so an unprivileged session is refused), then prints one line per step: `ok`, `FAILED` with the expected and the actual value, or `not run` when the guest stopped earlier. The daemons are killed on every path (`Drop`). Exit status 0 means every step passed, 1 that a step or expectation failed, 2 that the machine ended or timed out without leaving results; the last 30 serial lines accompany that message.
+
+`scenario_guest <scenario.toml> <output directory>` is the guest side. The `tester` session on `tty1` starts it from `~/.bash_profile` when `/mnt/build/scenario_guest` and `/mnt/build/scenario.toml` exist and no `results.toml` is there yet, so a respawned login cannot run the scenario twice. `GuestAgent::run` performs the steps in order. `launch` starts `/mnt/build/<application>` with its output in `/mnt/output/<application>.log`; `wait` sleeps; `capture` waits for the socket `$XDG_RUNTIME_DIR/openlde-<pid>` of the last launched process, captures the first output through `OutputCapture` and writes `/mnt/output/<name>.png`; `signal` sends the named signal (`TERM`, `INT`, `HUP`, `KILL`, `USR1`, `USR2`) and reaps the process, remembering its exit code (-1 after a death by signal). `expect` records what the guest sees, never judges it: `guest_device_exists` (the path, or `missing`), `active_session_user` and `active_session_seat` (from `loginctl` for the seat's active session), `frame_size` (`WIDTHxHEIGHT`), `frame_uniform_colour` (`#rrggbb` when every pixel of the last capture is identical, else `mixed`), `process_exit_code`, and `console_active` (whether `kbd_mode` reports a text keyboard mode on the console). The agent writes the observations, the number of completed steps and the first failure to `results.toml.partial` and renames it to `results.toml`, so the host never reads an empty or half-written report (the share creates and fills a file in two requests); it kills what is still running and calls `systemctl poweroff`. `openlde` starts without options, which resolves to the DRM backend on the console; the guest needs `libegl1` for it, so the image package list names it.
+
+The declared `output` of a scenario is the size of the frame the capture returns, which is the mode the compositor lights divided by its automatic scale (ADR-0043: the largest mode the connector lists that the kernel accepts, scale `min(width / 1920, height / 1080)` rounded to a quarter). The `xres` and `yres` of QEMU's `virtio-gpu-gl-pci` only decide which mode the kernel flags as preferred; the guest lists the same standard modes after it for every size, so no setting makes a small size the largest. Measured in T-1059 with `init=/bin/sh` and `modprobe virtio_gpu`: with `edid=on` (the default) `/sys/class/drm/card0-Virtual-1/modes` lists the preferred `xres`x`yres`, then 5120x2160, 4096x2160, 3840x2160 (three times), 1920x1440, 2560x1080, 1856x1392, 1792x1344, 2048x1152, 1920x1200, 1920x1080 (twice), 1600x1200, 1680x1050, 1400x1050, 1280x1024, 1440x900, 1280x960, 1360x768, 1280x768, 1024x768, 800x600, 640x480 (twice); with `edid=off` the largest is 4096x2160. The compositor lights 5120x2160 at 50 Hz at scale 2, so the frame is 2560x1080 and the scenarios declare `output = { width = 2560, height = 1080, scale = 2.0 }` and `frame_size = "2560x1080"`. QEMU passes the declared size as `xres` and `yres`.
+
+The host compares. `frame_uniform_colour = "background"` stands for the light background token `#eef1f5` (`TitleBarTokens` in `openlde_theme`); this crate may not depend on `openlde_theme`, so the value is repeated in `expectation_check.rs` and must follow the token.
+
 ## Nested session harness
 
 `NestedSession` starts `openlde --nested` for tests. `NestedSession::builder()` takes the binary path, the
@@ -438,7 +450,12 @@ deadlines.rs: const EXIT_DEADLINE: Duration
 deadlines.rs: const OPEN_WINDOW_DEADLINE: Duration
 decoration_mode.rs: enum DecorationMode { ServerSide, ClientSide }
 decoration_preference.rs: enum DecorationPreference { ServerSide, ClientSide, NoPreference, NotNegotiated }
+expected_value.rs: enum ExpectedValue { Text(String), Integer(i64), Float(f64), Boolean(bool) }
 gravity.rs: enum Gravity { None, Top, Bottom, Left, Right, TopLeft, BottomLeft, TopRight, BottomRight }
+guest_agent.rs: impl GuestAgent: fn new(output_directory: PathBuf) -> Self
+guest_agent.rs: impl GuestAgent: fn power_off(&self) -> InputOutputResult<()>
+guest_agent.rs: impl GuestAgent: fn run(&self, scenario_path: &Path) -> InputOutputResult<()>
+guest_agent.rs: struct GuestAgent
 image_buffer.rs: impl ImageBuffer: fn from_rgba(width: u32, height: u32, rgba_bytes: Vec<u8>,) -> Result<Self, ImageComparisonError>
 image_buffer.rs: impl ImageBuffer: fn write_png(&self, path: &Path) -> Result<(), ImageComparisonError>
 image_buffer.rs: struct ImageBuffer
@@ -458,7 +475,9 @@ lib.rs: use deadlines::EXIT_DEADLINE
 lib.rs: use deadlines::OPEN_WINDOW_DEADLINE
 lib.rs: use decoration_mode::DecorationMode
 lib.rs: use decoration_preference::DecorationPreference
+lib.rs: use expected_value::ExpectedValue
 lib.rs: use gravity::Gravity
+lib.rs: use guest_agent::GuestAgent
 lib.rs: use image_buffer::ImageBuffer
 lib.rs: use image_comparison::ImageComparison
 lib.rs: use image_comparison_error::ImageComparisonError
@@ -466,6 +485,7 @@ lib.rs: use nested_session::NestedSession
 lib.rs: use nested_session_error::NestedSessionError
 lib.rs: use output_capture::OutputCapture
 lib.rs: use output_description::OutputDescription
+lib.rs: use output_size::OutputSize
 lib.rs: use pointer_event::PointerEvent
 lib.rs: use popup_request::PopupRequest
 lib.rs: use presentation_feedback::PresentationFeedback
@@ -474,7 +494,11 @@ lib.rs: use rectangle::Rectangle
 lib.rs: use resize_edge::ResizeEdge
 lib.rs: use runtime_directory::process_runtime_directory
 lib.rs: use runtime_directory::runtime_directory
+lib.rs: use scenario::Scenario
+lib.rs: use scenario_error::ScenarioError
+lib.rs: use scenario_runner::ScenarioRunner
 lib.rs: use shared_memory_buffer::SharedMemoryBuffer
+lib.rs: use step::Step
 lib.rs: use surface_session::SurfaceSession
 lib.rs: use test_binary_run::TestBinaryRun
 lib.rs: use test_client::TestClient
@@ -501,6 +525,10 @@ output_description.rs: impl OutputDescription: fn mode(&self) ->(i32, i32, i32)
 output_description.rs: impl OutputDescription: fn name(&self) -> &str
 output_description.rs: impl OutputDescription: fn scale(&self) -> i32
 output_description.rs: struct OutputDescription
+output_size.rs: struct OutputSize
+output_size.rs: struct OutputSize.height: u32
+output_size.rs: struct OutputSize.scale: f64
+output_size.rs: struct OutputSize.width: u32
 pointer_event.rs: enum PointerEvent { Enter{ x: f64, y: f64 }, Leave, Motion{ x: f64, y: f64 }, Button{ button: u32, pressed: bool }, Axis{ horizontal: f64, vertical: f64 } }
 popup_request.rs: impl PopupRequest: fn anchor(&self) -> Anchor
 popup_request.rs: impl PopupRequest: fn anchor_rectangle(&self) -> Rectangle
@@ -521,10 +549,21 @@ rectangle.rs: struct Rectangle.y: u32
 resize_edge.rs: enum ResizeEdge { Top, Bottom, Left, TopLeft, BottomLeft, Right, TopRight, BottomRight }
 runtime_directory.rs: fn process_runtime_directory(parent: &Path, name: &str) -> InputOutputResult<PathBuf>
 runtime_directory.rs: fn runtime_directory(prefix: &str) -> InputOutputResult<TempDir>
+scenario.rs: impl Scenario: fn from_toml(text: &str) -> Result<Self, ScenarioError>
+scenario.rs: struct Scenario
+scenario.rs: struct Scenario.description: String
+scenario.rs: struct Scenario.name: String
+scenario.rs: struct Scenario.output: OutputSize
+scenario.rs: struct Scenario.steps: Vec<Step>
+scenario.rs: struct Scenario.theme: String
+scenario_error.rs: enum ScenarioError { Syntax(String), UnknownAction{ line: usize, action: String }, MissingField{ line: usize, field: String }, WrongType{ line: usize, field: String } }
+scenario_runner.rs: impl ScenarioRunner: fn run(&self) -> InputOutputResult<bool>
+scenario_runner.rs: struct ScenarioRunner
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn fill(&self, area: Rectangle, colour: Colour) -> Result<(), TestClientError>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn new(width: u32, height: u32, colour: Colour) -> Result<Self, TestClientError>
 shared_memory_buffer.rs: impl SharedMemoryBuffer: fn pixel_at(&self, x: u32, y: u32) -> Option<Colour>
 shared_memory_buffer.rs: struct SharedMemoryBuffer
+step.rs: enum Step { Launch{ application: String, }, Wait{ duration_milliseconds: u64, }, Capture{ name: String, expect_reference: Option<PathBuf>, }, Signal{ application: String, signal: String, }, Expect{ property: String, equals: ExpectedValue, } }
 surface_session.rs: impl SurfaceSession: fn commit_buffer(&self, surface: &TestSurface, buffer: &SharedMemoryBuffer,) -> Result<(), TestClientError>
 surface_session.rs: impl SurfaceSession: fn create_subsurface(&self, parent: &TestSurface) -> TestSubsurface
 surface_session.rs: impl SurfaceSession: fn create_surface(&self) -> TestSurface

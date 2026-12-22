@@ -13,7 +13,7 @@ IMAGE_BYTES = 2 * 1024 ** 3
 GUEST_PACKAGES = (
     "linux-image-amd64", "initramfs-tools", "systemd-sysv", "udev", "dbus",
     "dbus-user-session", "libpam-systemd", "login", "kbd", "kmod", "iproute2",
-    "libegl-mesa0", "libgles2", "libgl1-mesa-dri", "libgbm1", "libdrm2",
+    "libegl1", "libegl-mesa0", "libwayland-egl1", "libgles2", "libgl1-mesa-dri", "libgbm1", "libdrm2",
     "libwayland-server0", "libwayland-client0", "libxkbcommon0", "libpixman-1-0",
     "libfontconfig1", "fonts-dejavu-core", "libinput10", "libseat1", "foot",
 )
@@ -58,8 +58,10 @@ ExecStart=
 ExecStart=-/sbin/agetty --autologin tester --noclear %I $TERM
 UNIT
 cat > "$guest_root/home/tester/.bash_profile" <<'PROFILE'
-if [ "$(tty)" = /dev/tty1 ] && [ -x /mnt/build/openlde ]; then
-    exec /mnt/build/openlde --drm >/mnt/output/openlde.log 2>&1
+if [ "$(tty)" = /dev/tty1 ] && [ -x /mnt/build/scenario_guest ] \
+    && [ -f /mnt/build/scenario.toml ] && [ ! -e /mnt/output/results.toml ]; then
+    exec /mnt/build/scenario_guest /mnt/build/scenario.toml /mnt/output \
+        >/mnt/output/scenario_guest.log 2>&1
 fi
 PROFILE
 chroot "$guest_root" chown tester:tester /home/tester/.bash_profile

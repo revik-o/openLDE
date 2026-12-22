@@ -1,0 +1,57 @@
+use crate::expected_value::ExpectedValue;
+use crate::guest_report::GuestReport;
+use crate::step::Step;
+
+const LIGHT_BACKGROUND: &str = "#eef1f5";
+
+fn resolve(property: &str, equals: &ExpectedValue) -> ExpectedValue {
+    match (property, equals) {
+        ("frame_uniform_colour", ExpectedValue::Text(name)) if name == "background" => {
+            ExpectedValue::Text(LIGHT_BACKGROUND.to_owned())
+        }
+        _ => equals.clone(),
+    }
+}
+
+fn describe(value: &ExpectedValue) -> String {
+    match value {
+        ExpectedValue::Text(text) => format!("{text:?}"),
+        ExpectedValue::Integer(number) => number.to_string(),
+        ExpectedValue::Float(number) => number.to_string(),
+        ExpectedValue::Boolean(flag) => flag.to_string(),
+    }
+}
+
+pub(crate) fn describe_step(step: &Step) -> String {
+    match step {
+        Step::Launch { application } => format!("launch {application}"),
+        Step::Wait {
+            duration_milliseconds,
+        } => format!("wait {duration_milliseconds} ms"),
+        Step::Capture { name, .. } => format!("capture {name}"),
+        Step::Signal {
+            application,
+            signal,
+        } => format!("signal {signal} to {application}"),
+        Step::Expect { property, .. } => format!("expect {property}"),
+    }
+}
+
+pub(crate) fn check_step(
+    (index, step): (usize, &Step),
+    report: &GuestReport,
+) -> Result<(), String> {
+    let Step::Expect { property, equals } = step else {
+        return Ok(());
+    };
+    let expected = resolve(property, equals);
+    match report.observation(index) {
+        Some(actual) if *actual == expected => Ok(()),
+        Some(actual) => Err(format!(
+            "expected {}, actual {}",
+            describe(&expected),
+            describe(actual)
+        )),
+        None => Err("the guest never observed it".to_owned()),
+    }
+}

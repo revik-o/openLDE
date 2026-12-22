@@ -11,7 +11,9 @@ publish.workspace = true
 bon.workspace = true
 png.workspace = true
 rustix = { workspace = true, features = ["event", "process"] }
+serde.workspace = true
 tempfile.workspace = true
+toml.workspace = true
 wayland-client.workspace = true
 wayland-protocols = { workspace = true, features = ["client", "staging", "unstable"] }
 openlde_configuration.workspace = true

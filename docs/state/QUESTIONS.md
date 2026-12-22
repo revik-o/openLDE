@@ -2110,3 +2110,18 @@ Options:
 - B: the lead amends the brief with a `pub` test-visible counter of pending readiness blockers and adds a second acceptance test that asserts it is zero after a readable commit and positive while a commit is held.
 
 Answer: lead (2026-12-21): A, as the human answered the same question for T-1047.
+
+## 2026-12-22 T-1059 the background colour: token dependency, README guard and what the session draws
+
+Four things the brief assumes that the repository does not give the implementer.
+
+1. `frame_uniform_colour = "background"` means the light theme's background token from `openlde_theme`, but `tools/code_style_check/allowed_dependencies.toml` lets `openlde_end_to_end_testing` depend only on `openlde_configuration`, and the file is protected. The comparison therefore repeats `#eef1f5` (`LIGHT_BACKGROUND` in `title_bar_tokens.rs`, a title bar token) in `expectation_check.rs`.
+2. `crates/session/src/main.rs` builds the `Compositor` without `background_colour`, so a real `openlde` session on DRM clears the output to the default `[0, 0, 0, 255]`. No code draws a light background yet, so `boot_to_background` can only pass once the session paints the token; neither `crates/session` nor `crates/compositor` is among the files this brief allows.
+3. The capture in the VM is 2560x1080, not the 1280x800 the scenario expects: `modes_in_order` ranks connector modes by area, so the compositor takes the largest mode virtio-gpu offers, not the `xres`/`yres` one QEMU announces as preferred. `boot_to_background` therefore fails `frame_size` as well as `frame_uniform_colour` (actual `#000000`); every other step passes (`launch`, `capture`, `signal`, `process_exit_code`, `console_active`).
+4. `tests/scenarios/README.md` is in the brief's file list, but the guard hook refuses implementer edits under `tests/`; the README keeps its old text.
+
+Options:
+- A (recommended): a follow-up task makes the compositor prefer the connector's preferred mode (or the VM offers one mode); the human allows `openlde_theme` for `openlde_end_to_end_testing` in `allowed_dependencies.toml`; a follow-up task makes the session pass the light background token to `Compositor` and the runner reads the token instead of repeating it; the lead applies the README text from the crate page.
+- B: the brief is amended so this task may also set the session background and the token constant lives in a shared place both crates may use.
+
+Answer: (lead, 2026-12-22) Scope widened, no new task. (1) The comparison keeps `#eef1f5` for now; the dependency of `openlde_end_to_end_testing` on `openlde_theme` is a rule change for the human (filed separately). (2) This task may edit `crates/session/src/main.rs` (or a new helper file in `crates/session/src/`) so the session passes `TitleBarTokens::for_scheme(ColourScheme::Light).background()` as `background_colour`. (3) ADR-0043 stands: the compositor keeps the largest mode. The runner configures QEMU so the largest mode the guest lists equals the scenario's declared `output`; if QEMU cannot list 1280x800 as the largest, the test author changes the declared size and `frame_size` in both scenario files to a size QEMU can make the largest, citing ADR-0043. (4) The test author applies the README text.

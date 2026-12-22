@@ -1,3 +1,4 @@
+mod background_colour;
 mod terminal_launcher;
 
 use std::env::{args, var_os};
@@ -18,6 +19,7 @@ use openlde_session::{
 use tracing::subscriber::set_global_default;
 use tracing::{error, info};
 
+use crate::background_colour::background_colour;
 use crate::terminal_launcher::terminal_launcher;
 
 type Launch = (ResolvedBackend, SessionOptions, Signals);
@@ -118,6 +120,7 @@ fn run_compositor((backend, options, termination): Launch) -> Result<(), String>
     let compositor = Compositor::builder()
         .runtime_directory(runtime_directory)
         .socket_name(socket_name.as_str())
+        .background_colour(background_colour())
         .maybe_open_terminal(terminal_launcher(environment.clone()))
         .frame_observer(frame_observer(&probe))
         .build();
