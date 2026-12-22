@@ -13105,24 +13105,29 @@
     },
     {
       "id": "T-1172",
-      "title": "Scenario runner keeps the last good output and checks names it cannot see",
+      "title": "Scenario runs keep the last good output, and the small observation fixes",
       "milestone": "M1",
       "crate": "end_to_end_testing",
       "type": "quality",
       "tier": "small",
       "dependencies": [
-        "T-1061"
+        "T-1061",
+        "T-1062"
       ],
       "acceptance_tests": [
-        "scripts/run_vm_scenario open_terminal exits 0"
+        "scripts/nightly exits 0 after the image rebuild, with no locale warning",
+        "a run that fails before the guest starts keeps the last good output",
+        "a custom --scenarios nightly run does not become the baseline",
+        "process_running with a name over 15 bytes reports that it cannot match"
       ],
       "files": [
+        "crates/end_to_end_testing/src/scenario_runner.rs",
         "crates/end_to_end_testing/src/guest_observation.rs",
         "crates/end_to_end_testing/src/guest_processes.rs",
-        "crates/end_to_end_testing/src/scenario_runner.rs",
+        "scripts/nightly",
+        "docs/testing/nightly.md",
         "scripts/build_vm_image",
-        "docs/architecture/crates/end_to_end_testing.md",
-        "scripts/nightly"
+        "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
       "status": "todo",
