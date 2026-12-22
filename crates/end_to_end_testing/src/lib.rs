@@ -33,6 +33,7 @@ mod guest_capture;
 mod guest_input_observation;
 mod guest_launch;
 mod guest_observation;
+mod guest_processes;
 mod guest_report;
 mod guest_session;
 mod ignored_events;

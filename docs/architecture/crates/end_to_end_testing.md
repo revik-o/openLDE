@@ -456,6 +456,9 @@ and `BTN_LEFT`, so libinput reports its size in millimetres.
 The guest observations `output_file:<name>` (the trimmed content of `/mnt/output/<name>`, or
 `missing`) and `touchpad_size_millimetres` (the `Size:` line of `libinput list-devices` for the
 device `openlde virtual touchpad`, as `100x70`) back the `type_in_terminal` scenario.
+The guest observation `process_running:<name>` is `true` when some `/proc/<pid>/comm` equals
+`<name>` and `false` otherwise; the `open_terminal` scenario uses it to see that the shortcut
+started `foot`.
 
 ## Boundaries
 

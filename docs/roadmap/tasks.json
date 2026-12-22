@@ -4373,8 +4373,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": "the human looks at tests/scenarios/output/open_terminal/terminal.png: a foot window on the light background",
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-1062",

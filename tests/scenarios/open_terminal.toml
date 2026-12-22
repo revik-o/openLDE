@@ -1,0 +1,63 @@
+name = "open_terminal"
+description = "openlde started on seat0 opens the terminal through Super+Return and draws its window over the background"
+theme = "light"
+output = { width = 2560, height = 1080, scale = 2.0 }
+
+[[step]]
+action = "launch"
+application = "openlde"
+
+[[step]]
+action = "wait"
+duration_milliseconds = 5000
+
+[[step]]
+action = "capture"
+name = "before_terminal"
+
+[[step]]
+action = "expect"
+property = "frame_uniform_colour"
+equals = "background"
+
+[[step]]
+action = "key"
+chord = "super+return"
+
+[[step]]
+action = "wait"
+duration_milliseconds = 3000
+
+[[step]]
+action = "expect"
+property = "process_running:foot"
+equals = true
+
+[[step]]
+action = "capture"
+name = "terminal"
+
+[[step]]
+action = "expect"
+property = "frame_uniform_colour"
+equals = "mixed"
+
+[[step]]
+action = "expect"
+property = "frame_size"
+equals = "2560x1080"
+
+[[step]]
+action = "signal"
+application = "openlde"
+signal = "SIGTERM"
+
+[[step]]
+action = "expect"
+property = "process_exit_code"
+equals = 0
+
+[[step]]
+action = "expect"
+property = "console_active"
+equals = true
