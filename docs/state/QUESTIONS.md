@@ -2204,3 +2204,20 @@ range (all green, nightly passes), but Rust stays at 1.98.0: `rust-toolchain.tom
 - B: keep 1.98.0 until you decide otherwise.
 
 Answer:
+
+## 2026-12-23 Q-0092 Absolute performance budgets for frame time and memory
+
+For the human, before the M1 gate. The plan sets one number, "first frame under 300 ms after
+login"; for frame time per scenario and memory after startup it names the measures but no
+numbers, so today only a regression of more than 10 % can fail. M1 measured
+(docs/testing/performance/M1.md): first frame median 598 ms in the VM, 312 ms nested on the
+laptop; resident memory 119 to 131 MiB, peak 132 to 177 MiB. Frame time is not measurable as a
+budget until T-1180.
+
+- A (recommended): memory after startup at most 200 MiB resident until M8, then tightened from
+  M7's numbers; frame time decided after T-1180 measures render time (the lead proposes a number
+  then); first frame stays 300 ms (T-8005).
+- B: give your own numbers now.
+- C: only regressions fail until M8.
+
+Answer:

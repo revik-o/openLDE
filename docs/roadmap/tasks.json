@@ -13460,6 +13460,76 @@
         }
       },
       "notes": "From docs/roadmap/reviews/T-1173-round-1.md follow-up 3: under host load type_in_terminal failed (output_file missing) and open_terminal failed (frame still the background) after their fixed 2-3 s waits. Lead decision: an expect step gains optional within_milliseconds; the guest re-observes (and for frame properties re-captures) until the observation equals the expected value or the deadline passes, then records the last observation; the host still judges. The scenarios use it in place of the waits before those expectations."
+    },
+    {
+      "id": "T-1179",
+      "title": "The session logs how long each startup step takes, from process start to the first frame",
+      "milestone": "M2",
+      "crate": "session",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1067"
+      ],
+      "acceptance_tests": [
+        "openlde.log lists each startup step with its duration on the nested and DRM backends"
+      ],
+      "files": [
+        "crates/session/src/",
+        "crates/compositor/src/",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/testing/performance/M1.md proposed task 1: first frame median 598 ms in the VM and 312 ms nested (budget 300 ms, T-8005). Measure first the 200 to 250 ms without a log line before the seat keyboard is created (serve_clients: Display::new, title_bar_channel, HeadlessState::new), then DRM device open, EGL and the first mode set; start the clock at process start. Feeds T-2041 and T-8005."
+    },
+    {
+      "id": "T-1180",
+      "title": "The frame-time probe measures drawing, not the idle gap between frames",
+      "milestone": "M2",
+      "crate": "session",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1067"
+      ],
+      "acceptance_tests": [
+        "the probe logs per-frame render time (render start to queued buffer) and the number of frames presented"
+      ],
+      "files": [
+        "crates/session/src/performance_probe.rs",
+        "crates/compositor/src/",
+        "docs/architecture/crates/session.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/testing/performance/M1.md proposed task 2: today's frame times are intervals between presented frames, which is idle time in a damage-driven compositor, so no frame-time budget can be judged."
+    },
+    {
+      "id": "T-1181",
+      "title": "One command repeats a milestone performance run",
+      "milestone": "M2",
+      "crate": "harness",
+      "type": "quality",
+      "tier": "small",
+      "dependencies": [
+        "T-1067"
+      ],
+      "acceptance_tests": [
+        "scripts/nightly --repeat N runs each scenario N times and reports medians and worst runs",
+        "a repeated nested start (own XDG_STATE_HOME per run) is part of the same command"
+      ],
+      "files": [
+        "scripts/nightly",
+        "docs/testing/performance/README.md",
+        "docs/testing/nightly.md"
+      ],
+      "manual_check": null,
+      "status": "todo",
+      "routing": {},
+      "notes": "From docs/testing/performance/M1.md proposed task 3 and the T-1067 review follow-up 2: the M1 repeat loop lived in a scratch driver under target/; M2's run (before T-2044) must be repeatable from the repository."
     }
   ]
 }
