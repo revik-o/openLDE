@@ -4592,10 +4592,12 @@
         "T-1066"
       ],
       "acceptance_tests": [
-        "docs/testing/performance/M1.md records startup, frame time, memory and input latency against the budgets"
+        "docs/testing/performance/M1.md records startup, frame time, memory and input latency against the budgets, each number with its source, and says which budgets are met, missed or not measurable yet"
       ],
       "files": [
-        "docs/testing/performance/M1.md"
+        "docs/testing/performance/M1.md",
+        "docs/testing/performance/README.md",
+        "scripts/nightly"
       ],
       "manual_check": null,
       "status": "todo",
