@@ -1,5 +1,5 @@
-Task: none running; lead writes T-1069 (M1 checklist) and briefs T-1068 (demo video)
-Branch: main
+Task: T-1068 (M1 demo video); lead writes T-1069 (M1 checklist)
+Branch: task/T-1068-* (worktree target/worktrees/T-1068); lead on main
 Step: 42 tasks merged this session (last T-1067)
 Last green commit: a1a3b080
 Next action: T-1068 (demo video from the scenarios), T-1069 (M1 checklist, lead writes it), then T-1070 (the human approves M1). Q-0091 (toolchain), Q-0092 (budgets) wait on the human. Start tasks with .tools/lead/start_warm.sh <T-ID> after committing the brief; report-only tasks use the pipeline stage audit (Opus)

@@ -4625,10 +4625,16 @@
         "T-1067"
       ],
       "acceptance_tests": [
-        "docs/testing/demos/M1.md links a video recorded from the milestone's scenarios"
+        "docs/testing/demos/M1.md links a video (at most 5 MB) made from tests/scenarios/m1_demo.toml",
+        "scripts/run_vm_scenario m1_demo exits 0 and scripts/nightly passes all scenarios"
       ],
       "files": [
-        "docs/testing/demos/M1.md"
+        "tests/scenarios/m1_demo.toml",
+        "scripts/make_demo_video",
+        "docs/testing/demos/M1.md",
+        "docs/testing/demos/M1.webm",
+        "docs/testing/nightly.md",
+        "tests/scenarios/README.md"
       ],
       "manual_check": null,
       "status": "todo",
