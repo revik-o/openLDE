@@ -4552,11 +4552,18 @@
         "T-1065"
       ],
       "acceptance_tests": [
-        "scripts/check and every scenario stay green after the upgrade; the journal lists what moved"
+        "scripts/check is green after the upgrade",
+        "scripts/nightly passes all four scenarios",
+        "the journal lists what moved: Smithay revision, Rust version, every crate in Cargo.lock"
       ],
       "files": [
         "Cargo.toml",
-        "Cargo.lock"
+        "Cargo.lock",
+        "rust-toolchain.toml",
+        "crates/",
+        "docs/decisions/ADR-0004-smithay-git-pin.md",
+        "docs/decisions/ADR-0006-toolchain-pin.md",
+        "docs/architecture/crates/"
       ],
       "manual_check": null,
       "status": "todo",
