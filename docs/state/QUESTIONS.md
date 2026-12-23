@@ -2159,3 +2159,13 @@ Options:
   "the declared range" any more.
 
 Answer: (lead, 2026-12-22) A, done by the lead: the line constant is 18 and the downward case uses `delta_y = 1500.0` (38.1 mm, ends at 73 mm); the brief's 1200 was the lead's arithmetic error. No margin.
+
+## 2026-12-22 T-1178: type_in_terminal types before foot can take the keys
+
+`type_in_terminal` fails on every unloaded VM run (two of two, 27.6 s each): `expect output_file:typed_word.txt` observes `""` for the whole 15000 ms, so the file exists but is empty. The guest log shows the wait loop works; the cause is the scenario: `process_running:foot` becomes true as soon as the process exists, so `type_text` starts before the window has keyboard focus and the first characters are lost (`cho uinput > file` creates an empty file). The old `wait 3000` covered this by accident.
+
+Options:
+- A (recommended): the test author puts a state that means "window drawn and focused" between the `foot` expectation and `type_text`, for example `frame_uniform_colour = "mixed"` with `within_milliseconds = 15000` (open_terminal does the same), or keeps a short `wait` after it.
+- B: add an `expect` property for the focused window to the guest; larger, needs a brief.
+
+Answer: (lead, 2026-12-23) A: before `type_text`, expect `frame_uniform_colour = "mixed"` with `within_milliseconds = 15000` (foot's window is drawn, so it is mapped and focused); keep the `process_running:foot` expectation before it.

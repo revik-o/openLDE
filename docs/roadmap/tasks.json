@@ -13396,8 +13396,24 @@
         "docs/architecture/crates/end_to_end_testing.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 2
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 2
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1173-round-1.md follow-up 3: under host load type_in_terminal failed (output_file missing) and open_terminal failed (frame still the background) after their fixed 2-3 s waits. Lead decision: an expect step gains optional within_milliseconds; the guest re-observes (and for frame properties re-captures) until the observation equals the expected value or the deadline passes, then records the last observation; the host still judges. The scenarios use it in place of the waits before those expectations."
     }
   ]

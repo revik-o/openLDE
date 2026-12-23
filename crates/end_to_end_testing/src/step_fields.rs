@@ -8,6 +8,8 @@ use crate::expected_value::ExpectedValue;
 use crate::line_numbers::line_of;
 use crate::scenario_error::ScenarioError;
 
+type FieldReader<'text, Value> = fn(&StepFields<'text>, &str) -> Result<Value, ScenarioError>;
+
 pub(crate) type StepTable = Spanned<BTreeMap<String, Spanned<Value>>>;
 
 #[derive(Builder)]
@@ -56,11 +58,19 @@ impl<'text> StepFields<'text> {
             .ok_or_else(|| self.wrong_type(name, field))
     }
 
-    pub(crate) fn optional_text(&self, name: &str) -> Result<Option<String>, ScenarioError> {
+    fn optional<Value>(
+        &self,
+        name: &str,
+        read: FieldReader<'text, Value>,
+    ) -> Result<Option<Value>, ScenarioError> {
         self.fields
             .contains_key(name)
-            .then(|| self.text(name))
+            .then(|| read(self, name))
             .transpose()
+    }
+
+    pub(crate) fn optional_text(&self, name: &str) -> Result<Option<String>, ScenarioError> {
+        self.optional(name, Self::text)
     }
 
     pub(crate) fn unsigned<Number: TryFrom<i64>>(
@@ -73,6 +83,13 @@ impl<'text> StepFields<'text> {
             .as_integer()
             .and_then(|number| Number::try_from(number).ok())
             .ok_or_else(|| self.wrong_type(name, field))
+    }
+
+    pub(crate) fn optional_unsigned<Number: TryFrom<i64>>(
+        &self,
+        name: &str,
+    ) -> Result<Option<Number>, ScenarioError> {
+        self.optional(name, Self::unsigned)
     }
 
     pub(crate) fn number(&self, name: &str) -> Result<f64, ScenarioError> {

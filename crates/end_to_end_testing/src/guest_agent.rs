@@ -28,6 +28,7 @@ impl GuestAgent {
         let mut session = GuestSession::builder()
             .build_directory(build_directory)
             .output_directory(self.output_directory.clone())
+            .theme(scenario.theme.clone())
             .input(VirtualInputDevices::create())
             .build();
         let mut report = GuestReport::builder().build();

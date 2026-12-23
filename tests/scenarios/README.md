@@ -27,7 +27,7 @@ results.
 | `wait` | `duration_milliseconds` |
 | `capture` | `name`, optional `expect_reference` (parsed, not yet compared) |
 | `signal` | `application`, `signal` (`TERM`, `INT`, `HUP`, `KILL`, `USR1`, `USR2`) |
-| `expect` | `property`, `equals` |
+| `expect` | `property`, `equals`, optional `within_milliseconds` (the guest observes again every 100 ms until the value matches or the deadline passes; absent means one observation) |
 
 Properties of `expect`: `guest_device_exists`, `active_session_user`, `active_session_seat`,
 `frame_size` (`WIDTHxHEIGHT`), `frame_uniform_colour` (`#rrggbb`, or `background` for the desktop

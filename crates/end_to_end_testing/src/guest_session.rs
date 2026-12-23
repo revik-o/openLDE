@@ -3,12 +3,14 @@ use std::io::{Error as InputOutputError, Result as InputOutputResult};
 use std::path::{Path, PathBuf};
 use std::process::Child;
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bon::Builder;
 use rustix::process::{Pid, Signal, kill_process};
 
 use crate::ImageBuffer;
+use crate::expectation_check::resolve;
+use crate::expected_value::ExpectedValue;
 use crate::guest_capture::{capture_frame, compositor_socket_name, compositor_socket_path};
 use crate::guest_launch::GuestLaunch;
 use crate::guest_observation::observe;
@@ -19,11 +21,14 @@ use crate::virtual_input_devices::VirtualInputDevices;
 
 const COMPOSITOR: &str = "openlde";
 const SIGNAL_DEADLINE: Duration = Duration::from_secs(20);
+const OBSERVATION_INTERVAL: Duration = Duration::from_millis(100);
+const FRAME_PROPERTY_PREFIX: &str = "frame_";
 
 #[derive(Builder)]
 pub(crate) struct GuestSession {
     build_directory: PathBuf,
     output_directory: PathBuf,
+    theme: String,
     input: InputOutputResult<VirtualInputDevices>,
     #[builder(skip)]
     processes: HashMap<String, Child>,
@@ -31,6 +36,8 @@ pub(crate) struct GuestSession {
     last_frame: Option<ImageBuffer>,
     #[builder(skip)]
     last_exit_code: Option<i64>,
+    #[builder(skip)]
+    preceding_capture: Option<String>,
 }
 
 fn named_signal(name: &str) -> InputOutputResult<Signal> {
@@ -63,6 +70,7 @@ impl GuestSession {
         (index, step): (usize, &Step),
         report: &mut GuestReport,
     ) -> InputOutputResult<()> {
+        let preceding_capture = self.preceding_capture.take();
         match step {
             Step::Launch { application } => self.launch(application),
             Step::Wait {
@@ -71,18 +79,61 @@ impl GuestSession {
                 sleep(Duration::from_millis(*duration_milliseconds));
                 Ok(())
             }
-            Step::Capture { name, .. } => self.capture(name),
+            Step::Capture { name, .. } => {
+                self.capture(name)?;
+                self.preceding_capture = Some(name.clone());
+                Ok(())
+            }
             Step::Signal {
                 application,
                 signal,
             } => self.signal(application, signal),
-            Step::Expect { property, equals } => {
-                report.record(index, observe(property, equals, self));
+            Step::Expect {
+                property,
+                equals,
+                within_milliseconds,
+            } => {
+                let observed = match within_milliseconds {
+                    Some(milliseconds) => {
+                        let frame_name = preceding_capture
+                            .unwrap_or_else(|| format!("expect_{}", index.saturating_add(1)));
+                        self.observe_until((property, equals), (*milliseconds, &frame_name))
+                    }
+                    None => observe(property, equals, self),
+                };
+                report.record(index, observed);
                 Ok(())
             }
             Step::TypeText { .. } | Step::Key { .. } | Step::TouchpadSwipe { .. } => {
                 self.play_input(step)
             }
+        }
+    }
+
+    fn observe_until(
+        &mut self,
+        (property, equals): (&str, &ExpectedValue),
+        (milliseconds, frame_name): (u64, &str),
+    ) -> ExpectedValue {
+        let expected = resolve(property, equals, &self.theme).unwrap_or_else(|_| equals.clone());
+        let deadline = Instant::now() + Duration::from_millis(milliseconds);
+        loop {
+            let observed = match self.capture_for(property, frame_name) {
+                Ok(()) => observe(property, equals, self),
+                Err(error) => ExpectedValue::Text(error.to_string()),
+            };
+            if observed == expected || Instant::now() >= deadline {
+                return observed;
+            }
+            sleep(OBSERVATION_INTERVAL);
+        }
+    }
+
+    fn capture_for(&mut self, property: &str, frame_name: &str) -> InputOutputResult<()> {
+        if property.starts_with(FRAME_PROPERTY_PREFIX) {
+            self.capture(frame_name)
+        } else {
+            Ok(())
         }
     }
 

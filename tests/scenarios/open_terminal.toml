@@ -25,22 +25,16 @@ action = "key"
 chord = "super+return"
 
 [[step]]
-action = "wait"
-duration_milliseconds = 3000
-
-[[step]]
 action = "expect"
 property = "process_running:foot"
 equals = true
-
-[[step]]
-action = "capture"
-name = "terminal"
+within_milliseconds = 15000
 
 [[step]]
 action = "expect"
 property = "frame_uniform_colour"
 equals = "mixed"
+within_milliseconds = 15000
 
 [[step]]
 action = "expect"

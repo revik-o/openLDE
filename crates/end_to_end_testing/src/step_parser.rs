@@ -34,6 +34,7 @@ pub(crate) fn parse_step(fields: &StepFields) -> Result<Step, ScenarioError> {
         "expect" => Ok(Step::Expect {
             property: fields.text("property")?,
             equals: fields.expected("equals")?,
+            within_milliseconds: fields.optional_unsigned("within_milliseconds")?,
         }),
         "type_text" => Ok(Step::TypeText {
             text: fields.text("text")?,

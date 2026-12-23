@@ -16,21 +16,26 @@ action = "launch"
 application = "foot"
 
 [[step]]
-action = "wait"
-duration_milliseconds = 3000
+action = "expect"
+property = "process_running:foot"
+equals = true
+within_milliseconds = 15000
+
+[[step]]
+action = "expect"
+property = "frame_uniform_colour"
+equals = "mixed"
+within_milliseconds = 15000
 
 [[step]]
 action = "type_text"
 text = "echo uinput > /mnt/output/typed_word.txt\n"
 
 [[step]]
-action = "wait"
-duration_milliseconds = 2000
-
-[[step]]
 action = "expect"
 property = "output_file:typed_word.txt"
 equals = "uinput"
+within_milliseconds = 15000
 
 [[step]]
 action = "expect"

@@ -26,7 +26,11 @@ fn desktop_background(theme: &str) -> Result<ExpectedValue, String> {
     Ok(ExpectedValue::Text(colour_text(background)))
 }
 
-fn resolve(property: &str, equals: &ExpectedValue, theme: &str) -> Result<ExpectedValue, String> {
+pub(crate) fn resolve(
+    property: &str,
+    equals: &ExpectedValue,
+    theme: &str,
+) -> Result<ExpectedValue, String> {
     match (property, equals) {
         ("frame_uniform_colour", ExpectedValue::Text(name)) if name == "background" => {
             desktop_background(theme)
@@ -72,7 +76,10 @@ pub(crate) fn check_step(
     report: &GuestReport,
     theme: &str,
 ) -> Result<(), String> {
-    let Step::Expect { property, equals } = step else {
+    let Step::Expect {
+        property, equals, ..
+    } = step
+    else {
         return Ok(());
     };
     let expected = resolve(property, equals, theme)?;

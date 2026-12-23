@@ -21,6 +21,7 @@ pub enum Step {
     Expect {
         property: String,
         equals: ExpectedValue,
+        within_milliseconds: Option<u64>,
     },
     TypeText {
         text: String,

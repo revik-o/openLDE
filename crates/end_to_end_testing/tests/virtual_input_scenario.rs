@@ -75,6 +75,7 @@ fn type_in_terminal_scenario_parses() {
     let size = Step::Expect {
         property: "touchpad_size_millimetres".to_owned(),
         equals: ExpectedValue::Text("100x70".to_owned()),
+        within_milliseconds: None,
     };
     let contains_both = steps
         .as_ref()

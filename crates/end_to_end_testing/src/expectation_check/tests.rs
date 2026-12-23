@@ -22,6 +22,7 @@ fn background_step() -> Step {
     Step::Expect {
         property: "frame_uniform_colour".to_owned(),
         equals: ExpectedValue::Text("background".to_owned()),
+        within_milliseconds: None,
     }
 }
 
