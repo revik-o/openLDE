@@ -19,6 +19,7 @@ toml.workspace = true
 wayland-client.workspace = true
 wayland-protocols = { workspace = true, features = ["client", "staging", "unstable"] }
 openlde_configuration.workspace = true
+openlde_theme.workspace = true
 
 [dev-dependencies]
 wayland-protocols = { workspace = true, features = ["server", "unstable"] }

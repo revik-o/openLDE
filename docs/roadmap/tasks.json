@@ -13294,8 +13294,24 @@
         "docs/architecture/crates/theme.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "test_author": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
       "notes": "Q-0090 answered A by the human; the lead added openlde_theme to openlde_end_to_end_testing in allowed_dependencies.toml (2026-12-22). From docs/roadmap/reviews/M1-architecture.md, Across records 2: drop the copied #eef1f5 and #1d2129 from expectation_check.rs and resolve \"background\" through DesktopTokens::for_scheme(...).background()."
     },
     {

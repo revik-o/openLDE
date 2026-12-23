@@ -1,19 +1,29 @@
+use openlde_theme::{Colour, ColourScheme, DesktopTokens};
+
 use crate::expected_value::ExpectedValue;
 use crate::guest_report::GuestReport;
 use crate::step::Step;
 
-const LIGHT_BACKGROUND: &str = "#eef1f5";
-const DARK_BACKGROUND: &str = "#1d2129";
-
 #[cfg(test)]
 mod tests;
 
+fn colour_text(colour: Colour) -> String {
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        colour.red(),
+        colour.green(),
+        colour.blue()
+    )
+}
+
 fn desktop_background(theme: &str) -> Result<ExpectedValue, String> {
-    match theme {
-        "light" => Ok(ExpectedValue::Text(LIGHT_BACKGROUND.to_owned())),
-        "dark" => Ok(ExpectedValue::Text(DARK_BACKGROUND.to_owned())),
-        other => Err(format!("unsupported theme {other:?}")),
-    }
+    let scheme = match theme {
+        "light" => ColourScheme::Light,
+        "dark" => ColourScheme::Dark,
+        other => return Err(format!("unsupported theme {other:?}")),
+    };
+    let background = DesktopTokens::for_scheme(scheme).background();
+    Ok(ExpectedValue::Text(colour_text(background)))
 }
 
 fn resolve(property: &str, equals: &ExpectedValue, theme: &str) -> Result<ExpectedValue, String> {

@@ -1256,6 +1256,7 @@ dependencies = [
  "evdev",
  "num-traits",
  "openlde_configuration",
+ "openlde_theme",
  "png",
  "rustix 1.1.6",
  "serde",
