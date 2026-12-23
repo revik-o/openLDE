@@ -13392,8 +13392,19 @@
         "docs/testing/nightly.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {},
+      "status": "done",
+      "routing": {
+        "implementer": {
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "attempts": 1
+        },
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      },
       "notes": "From docs/roadmap/reviews/T-1173-round-1.md follow-ups 1 and 2: remove <name>.partial/ before each run (or copy it only when newer than the run's start), and skip an empty partial folder; fix the sentence in docs/testing/nightly.md:37."
     },
     {

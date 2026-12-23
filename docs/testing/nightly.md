@@ -33,8 +33,11 @@ replaces the day's report and never becomes the baseline of a later default run.
 every scenario folder empty, and copies the scenario's output directory only when the run reached
 a verdict (exit status 0 or 1). A run that ended before the guest reported (exit status 2) never
 gets the output directory, which still holds the last good run's frames; it gets `runner.log` and
-`partial/`, a copy of `<output>.partial/` where the guest wrote this run's logs (the folder is
-absent when the guest never started), so no numbers of an earlier run appear next to it.
+`partial/`, a copy of `<output>.partial/` where the guest wrote this run's logs. The script
+removes `<output>.partial/` before each scenario, so a folder left by an earlier hung run never
+reaches the report, and it copies the folder only when it holds at least one file: `partial/` is
+absent when the guest wrote nothing, for example when QEMU failed before the guest started, and
+then `runner.log` is the only evidence.
 
 | Path | Holds |
 | --- | --- |
