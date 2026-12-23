@@ -1,7 +1,7 @@
 use std::fs::read_to_string;
 use std::path::Path;
 
-const PINNED_SOURCE: &str = "\"git+https://github.com/Smithay/smithay.git?rev=57e69728632a5bff49a1f278d5fc1559e847e57e#57e69728632a5bff49a1f278d5fc1559e847e57e\"";
+const PINNED_SOURCE: &str = "\"git+https://github.com/Smithay/smithay.git?rev=907cdaa774f9d7d62a2767a4de98bd4c6780df12#907cdaa774f9d7d62a2767a4de98bd4c6780df12\"";
 
 #[test]
 fn smithay_comes_from_the_pinned_revision() {

@@ -2169,3 +2169,23 @@ Options:
 - B: add an `expect` property for the focused window to the guest; larger, needs a brief.
 
 Answer: (lead, 2026-12-23) A: before `type_text`, expect `frame_uniform_colour = "mixed"` with `within_milliseconds = 15000` (foot's window is drawn, so it is mapped and focused); keep the `process_running:foot` expectation before it.
+
+## 2026-12-23 T-1066: stack_pin test hardcodes the Smithay revision the task moves
+
+`crates/compositor/tests/stack_pin.rs` asserts that Cargo.lock names Smithay at exactly `57e69728...` (constant `PINNED_SOURCE`). Moving the pin to master `907cdaa7` (the point of T-1066) makes `smithay_comes_from_the_pinned_revision` fail, so `scripts/check` stops at the `tests` stage. The brief does not list the test among the files that may change and implementers may not edit tests. Everything before it is green with the new pin: format, style, clippy (29 s), and the whole workspace builds with Smithay 907cdaa7 and winit 0.31.0-beta.5 without any source change.
+
+Options:
+- A (recommended): the lead (or test author, through a decision record) updates `PINNED_SOURCE` to the new revision; the implementer then redoes the step from the patch in `target/handoff/T-1066-step1-smithay.patch` (Cargo.toml rev, Cargo.lock) and continues with `cargo update`, the toolchain and `scripts/nightly`.
+- B: change the test to read the expected revision from Cargo.toml, so later upgrade tasks need no test edit (also needs a decision record).
+
+Answer: (lead, 2026-12-23) A, done by the lead: ADR-0004 says each milestone's upgrade task moves the revision, so `PINNED_SOURCE` now names `907cdaa774f9d7d62a2767a4de98bd4c6780df12` and the Smithay step from the handoff patch is re-applied (Cargo.toml, Cargo.lock). The implementer continues with `cargo update`, the toolchain and `scripts/nightly`.
+
+## 2026-12-23 T-1066: the toolchain move needs two protected paths
+
+The brief lists `rust-toolchain.toml` (channel 1.98.0 → 1.100.1), but the file is in `.agents/protected_paths` and the guard blocks the implementer. On 1.100.1 (`cargo +1.100.1 clippy ... -D warnings`) three `clippy::map_unwrap_or` errors fail in `tools/code_style_check/src/macro_expressions.rs:6`, `public_interface_rule.rs:52` and `public_type_rule.rs:42` (protected too; clippy suggests `.map_or_default(...)`). Cargo 1.100 also warns `unused_dependencies` in five crate manifests and for two workspace dependencies (named in the journal). Smithay and `cargo update` are done and green; nightly passes all four scenarios on them.
+
+Options:
+- A (recommended): the lead changes `channel` to `1.100.1` and fixes the three lines in `tools/code_style_check` with `map_or_default`, with the human's approval for the rule tool; the implementer then runs `scripts/check`, removes the unused dependencies from the crate manifests (add them to the brief), runs a second `cargo update`, writes the ADR-0006 "Pin moved" line and reruns `scripts/nightly`.
+- B: keep 1.98.0 for M1 and move the toolchain in the next milestone's upgrade task; then the brief's acceptance test 3 drops the Rust line.
+
+Answer: (lead, 2026-12-23) B for M1: Rust stays at 1.98.0; the move needs protected paths (`rust-toolchain.toml`, `tools/code_style_check/`), which need the human's approval, and the lead does not wait. The lead asks the human (Q-0091) and the next milestone's upgrade task moves the toolchain with the three `map_or_default` lines and the unused-dependency cleanup.

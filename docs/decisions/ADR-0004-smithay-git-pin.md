@@ -13,3 +13,6 @@ Newer protocols are available; upgrades need care because master has no semver p
 
 ## Alternatives
 crates.io 0.7.0: missing capture protocol. Unpinned git branch: unreproducible builds.
+
+## Pin moved
+2026-12-23 (T-1066, M1): `57e69728632a5bff49a1f278d5fc1559e847e57e` → `907cdaa774f9d7d62a2767a4de98bd4c6780df12`.
