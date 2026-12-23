@@ -4663,7 +4663,7 @@
         "docs/testing/manual/M1-checklist.md"
       ],
       "manual_check": "Log into it on the laptop, open a terminal and a browser, 30 minutes",
-      "status": "todo",
+      "status": "done",
       "routing": {}
     },
     {

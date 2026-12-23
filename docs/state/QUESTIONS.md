@@ -2221,3 +2221,21 @@ budget until T-1180.
 - C: only regressions fail until M8.
 
 Answer:
+
+## 2026-12-23 Q-0093 M1 gate: do you approve milestone M1?
+
+For the human (T-1070). M1 is complete on main at `fc89d2c5`: every M1 task is done except the
+gate itself and T-1030 (minimize, blocked by Q-0082 B and moved to M2). Please:
+
+1. Run `docs/testing/manual/M1-checklist.md` on the laptop (30 to 40 minutes) and mark each line
+   pass or fail with a note; every failed line becomes a task.
+2. Look at `docs/testing/demos/M1.webm`, `docs/roadmap/reviews/M1-architecture.md` and
+   `docs/testing/performance/M1.md` (first frame 598 ms in the VM and 312 ms nested, over the
+   300 ms budget; T-1179 measures where the time goes).
+3. Answer Q-0091 (Rust toolchain in M2) and Q-0092 (performance budgets).
+
+- A (recommended once the checklist passes): approve M1; the lead records the approval, files
+  the failed lines as tasks and continues with M2.
+- B: not yet; name what must change first.
+
+Answer:
