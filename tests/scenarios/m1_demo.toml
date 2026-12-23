@@ -1,0 +1,69 @@
+name = "m1_demo"
+description = "The story of M1 for the demo video: the dark desktop, Super+Return opens a terminal, text is typed into it, the session ends cleanly"
+theme = "dark"
+output = { width = 2560, height = 1080, scale = 2.0 }
+
+[[step]]
+action = "launch"
+application = "openlde"
+
+[[step]]
+action = "expect"
+property = "frame_uniform_colour"
+equals = "background"
+within_milliseconds = 15000
+
+[[step]]
+action = "capture"
+name = "01_desktop"
+
+[[step]]
+action = "key"
+chord = "super+return"
+
+[[step]]
+action = "expect"
+property = "process_running:foot"
+equals = true
+within_milliseconds = 15000
+
+[[step]]
+action = "expect"
+property = "frame_uniform_colour"
+equals = "mixed"
+within_milliseconds = 15000
+
+[[step]]
+action = "wait"
+duration_milliseconds = 2000
+
+[[step]]
+action = "capture"
+name = "02_terminal"
+
+[[step]]
+action = "type_text"
+text = "echo hello from openLDE\n"
+
+[[step]]
+action = "wait"
+duration_milliseconds = 2000
+
+[[step]]
+action = "capture"
+name = "03_typed"
+
+[[step]]
+action = "signal"
+application = "openlde"
+signal = "SIGTERM"
+
+[[step]]
+action = "expect"
+property = "process_exit_code"
+equals = 0
+
+[[step]]
+action = "expect"
+property = "console_active"
+equals = true

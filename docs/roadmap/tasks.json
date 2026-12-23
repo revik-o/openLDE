@@ -4637,8 +4637,14 @@
         "tests/scenarios/README.md"
       ],
       "manual_check": null,
-      "status": "todo",
-      "routing": {}
+      "status": "done",
+      "routing": {
+        "reviewer": {
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "rounds": 1
+        }
+      }
     },
     {
       "id": "T-1069",

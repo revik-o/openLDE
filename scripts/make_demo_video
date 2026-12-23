@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+
+import argparse
+from pathlib import Path
+import subprocess
+import tomllib
+
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+WIDTH = 1280
+HEIGHT = 540
+CODECS = {
+    ".webm": ["-c:v", "libvpx-vp9", "-crf", "36", "-b:v", "0"],
+    ".mp4": ["-c:v", "libx264", "-crf", "28"],
+}
+
+
+def capture_names(scenario):
+    steps = tomllib.loads(scenario.read_text())["step"]
+    return [step["name"] for step in steps if step["action"] == "capture"]
+
+
+def run_scenario(scenario):
+    return subprocess.run(
+        [REPOSITORY / "scripts/run_vm_scenario", scenario.stem, "--scenarios", scenario.parent],
+        cwd=REPOSITORY, check=False,
+    ).returncode
+
+
+def frame_paths(scenario):
+    output = scenario.parent / "output" / scenario.stem
+    return [output / f"{name}.png" for name in capture_names(scenario)]
+
+
+def concat_list(frames, seconds, destination):
+    entries = [f"file '{frame}'\nduration {seconds}\n" for frame in frames]
+    destination.write_text("".join(entries) + f"file '{frames[-1]}'\n")
+
+
+def encode(list_file, output):
+    command = [
+        "ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list_file,
+        "-vf", f"scale={WIDTH}:{HEIGHT},format=yuv420p", "-r", "10", "-an",
+        *CODECS[output.suffix], output,
+    ]
+    return subprocess.run(command, check=False).returncode
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Make a slideshow video from the captures of a scenario")
+    parser.add_argument("scenario", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--seconds-per-frame", type=float, default=3.0)
+    arguments = parser.parse_args()
+    scenario = arguments.scenario.resolve()
+    if not scenario.is_file():
+        parser.error(f"no scenario file {scenario}")
+    if arguments.output.suffix not in CODECS:
+        parser.error("the output file must end in .webm or .mp4")
+    if arguments.seconds_per_frame <= 0:
+        parser.error("--seconds-per-frame must be positive")
+    status = run_scenario(scenario)
+    if status != 0:
+        parser.exit(status, f"make_demo_video: scenario {scenario.stem} exited {status}\n")
+    frames = frame_paths(scenario)
+    missing = [frame for frame in frames if not frame.is_file()]
+    if not frames or missing:
+        parser.exit(1, f"make_demo_video: missing captures {[str(frame) for frame in missing]}\n")
+    list_file = REPOSITORY / "target/demo" / f"{scenario.stem}.txt"
+    list_file.parent.mkdir(parents=True, exist_ok=True)
+    concat_list(frames, arguments.seconds_per_frame, list_file)
+    output = arguments.output.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    return encode(list_file, output)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

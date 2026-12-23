@@ -45,6 +45,6 @@ virtio-gpu always lists 5120x2160 as its largest mode, so every scenario declare
 `boot_only` checks the booted guest. `boot_to_background` starts `openlde`, expects the output lit
 with the background colour and a clean exit on SIGTERM. `type_in_terminal` types into
 `foot` through the virtual keyboard (T-1060); `open_terminal` opens the terminal with Super+Return
-(T-1061).
+(T-1061). `m1_demo` is the story of M1 for the demo video: the desktop, Super+Return, text typed into the terminal and a clean exit, with a `capture` after each visible change; `scripts/make_demo_video` turns those captures into a slideshow video.
 
 `scripts/nightly` runs every scenario here one after another and writes `target/nightly/<date>/report.md`; see `docs/testing/nightly.md`.

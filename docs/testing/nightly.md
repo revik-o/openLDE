@@ -19,6 +19,8 @@ after another through `scripts/run_vm_scenario <name> --scenarios <directory>`. 
 session of the calling user: with another user's session active, QEMU reports that no render node
 is available and every scenario ends with exit status 2.
 
+The `m1_demo` scenario is the story of the demo video in `docs/testing/demos/M1.md`; the nightly run keeps it honest, and `scripts/make_demo_video` remakes the video from it.
+
 | Exit status | Meaning |
 | --- | --- |
 | 0 | Every scenario exited 0 |
