@@ -5972,7 +5972,8 @@
       ],
       "manual_check": null,
       "status": "todo",
-      "routing": {}
+      "routing": {},
+      "notes": "From T-1066 (2026-12-23): the toolchain stayed at 1.98.0 in M1 because rust-toolchain.toml and tools/code_style_check/ are protected (Q-0091). On 1.100.1, clippy::map_unwrap_or fires in tools/code_style_check/src/macro_expressions.rs:6, public_interface_rule.rs:52, public_type_rule.rs:42, and Cargo reports unused dependencies: openlde_configuration in application_launch, input, system_services and window_management, openlde_theme in portal_backend, and the workspace entries openlde_session and openlde_portal_backend. Start the nightly from a clean committed tree (T-1066 round 2 follow-up 1)."
     },
     {
       "id": "T-2045",
@@ -13382,8 +13383,9 @@
         "T-1173"
       ],
       "acceptance_tests": [
-        "a nightly exit 2 run that never reached prepare_output has no partial/ from an earlier run",
-        "a QEMU failure before the guest starts leaves no empty partial/ and the report points at runner.log"
+        "a stale <name>.partial/ is never copied into a later run's report",
+        "a QEMU failure before the guest starts leaves no empty partial/",
+        "scripts/nightly on the four scenarios still exits 0"
       ],
       "files": [
         "scripts/nightly",

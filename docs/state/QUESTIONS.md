@@ -2189,3 +2189,18 @@ Options:
 - B: keep 1.98.0 for M1 and move the toolchain in the next milestone's upgrade task; then the brief's acceptance test 3 drops the Rust line.
 
 Answer: (lead, 2026-12-23) B for M1: Rust stays at 1.98.0; the move needs protected paths (`rust-toolchain.toml`, `tools/code_style_check/`), which need the human's approval, and the lead does not wait. The lead asks the human (Q-0091) and the next milestone's upgrade task moves the toolchain with the three `map_or_default` lines and the unused-dependency cleanup.
+
+## 2026-12-23 Q-0091 May the M2 upgrade move Rust to 1.100.1 and fix three lines in the style tool?
+
+For the human. T-1066 moved Smithay to master `907cdaa7` and every crate inside its semver
+range (all green, nightly passes), but Rust stays at 1.98.0: `rust-toolchain.toml` and
+`tools/code_style_check/` are protected, and Rust 1.100.1's clippy rejects three
+`map(...).unwrap_or(...)` lines in the style tool (`macro_expressions.rs:6`,
+`public_interface_rule.rs:52`, `public_type_rule.rs:42`; clippy suggests `map_or_default`).
+
+- A (recommended): allow the M2 upgrade task (T-2044) to set `channel = "1.100.1"` (or the newest
+  stable then) and rewrite those three lines with `map_or_default`; no rule changes, only the
+  same checks written the way the new clippy accepts.
+- B: keep 1.98.0 until you decide otherwise.
+
+Answer:
