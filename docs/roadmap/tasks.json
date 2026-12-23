@@ -4685,7 +4685,7 @@
         "docs/roadmap/tasks.json"
       ],
       "manual_check": "Log into it on the laptop, open a terminal and a browser, 30 minutes",
-      "status": "todo",
+      "status": "done",
       "routing": {}
     },
     {
@@ -5998,7 +5998,7 @@
       "manual_check": null,
       "status": "todo",
       "routing": {},
-      "notes": "From T-1066 (2026-12-23): the toolchain stayed at 1.98.0 in M1 because rust-toolchain.toml and tools/code_style_check/ are protected (Q-0091). On 1.100.1, clippy::map_unwrap_or fires in tools/code_style_check/src/macro_expressions.rs:6, public_interface_rule.rs:52, public_type_rule.rs:42, and Cargo reports unused dependencies: openlde_configuration in application_launch, input, system_services and window_management, openlde_theme in portal_backend, and the workspace entries openlde_session and openlde_portal_backend. Start the nightly from a clean committed tree (T-1066 round 2 follow-up 1)."
+      "notes": "From T-1066 (2026-12-23): the toolchain stayed at 1.98.0 in M1 because rust-toolchain.toml and tools/code_style_check/ are protected (Q-0091). On 1.100.1, clippy::map_unwrap_or fires in tools/code_style_check/src/macro_expressions.rs:6, public_interface_rule.rs:52, public_type_rule.rs:42, and Cargo reports unused dependencies: openlde_configuration in application_launch, input, system_services and window_management, openlde_theme in portal_backend, and the workspace entries openlde_session and openlde_portal_backend. Start the nightly from a clean committed tree (T-1066 round 2 follow-up 1). Q-0091 answered A (2026-12-23): the human approves the move to 1.100.1, including the rust-toolchain.toml change and the three map_or_default lines in tools/code_style_check/."
     },
     {
       "id": "T-2045",
@@ -13517,7 +13517,7 @@
       "manual_check": null,
       "status": "todo",
       "routing": {},
-      "notes": "From docs/testing/performance/M1.md proposed task 2: today's frame times are intervals between presented frames, which is idle time in a damage-driven compositor, so no frame-time budget can be judged."
+      "notes": "From docs/testing/performance/M1.md proposed task 2: today's frame times are intervals between presented frames, which is idle time in a damage-driven compositor, so no frame-time budget can be judged. Q-0092 answered A (2026-12-23): absolute budgets as recommended (200 MiB resident; frame-time budget set once this probe measures drawing)."
     },
     {
       "id": "T-1181",

@@ -2203,7 +2203,7 @@ range (all green, nightly passes), but Rust stays at 1.98.0: `rust-toolchain.tom
   same checks written the way the new clippy accepts.
 - B: keep 1.98.0 until you decide otherwise.
 
-Answer:
+Answer: (Human response) A.
 
 ## 2026-12-23 Q-0092 Absolute performance budgets for frame time and memory
 
@@ -2220,7 +2220,7 @@ budget until T-1180.
 - B: give your own numbers now.
 - C: only regressions fail until M8.
 
-Answer:
+Answer:  (Human response) A.
 
 ## 2026-12-23 Q-0093 M1 gate: do you approve milestone M1?
 
@@ -2238,4 +2238,4 @@ gate itself and T-1030 (minimize, blocked by Q-0082 B and moved to M2). Please:
   the failed lines as tasks and continues with M2.
 - B: not yet; name what must change first.
 
-Answer:
+Answer: (Human response) A.
